@@ -9,6 +9,11 @@ const LoginPage = lazy(() =>
 const RegisterPage = lazy(() =>
   import('@/pages/auth/RegisterPage').then((m) => ({ default: m.RegisterPage })),
 );
+const ForgotPasswordPage = lazy(() =>
+  import('@/pages/auth/ForgotPasswordPage').then((m) => ({
+    default: m.ForgotPasswordPage,
+  })),
+);
 const TripsListPage = lazy(() =>
   import('@/pages/trips/TripsListPage').then((m) => ({ default: m.TripsListPage })),
 );
@@ -25,6 +30,11 @@ const BalancesPage = lazy(() =>
 );
 const LedgerPage = lazy(() =>
   import('@/pages/trips/LedgerPage').then((m) => ({ default: m.LedgerPage })),
+);
+const SettingsPage = lazy(() =>
+  import('@/pages/settings/SettingsPage').then((m) => ({
+    default: m.SettingsPage,
+  })),
 );
 
 function PageFallback() {
@@ -50,10 +60,12 @@ export function App() {
         {/* Auth routes */}
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
 
         {/* Protected routes inside AppShell */}
         <Route element={<AppShell />}>
           <Route path="/trips" element={<TripsListPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
           <Route path="/trips/:tripId" element={<TripDashboardPage />} />
           <Route path="/trips/:tripId/expenses" element={<ExpensesPage />} />
           <Route path="/trips/:tripId/balances" element={<BalancesPage />} />
