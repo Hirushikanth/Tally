@@ -67,25 +67,60 @@ jobs:
         run: pnpm --filter backend exec prisma migrate deploy
 
       - name: Deploy API to Render
+        id: render-deploy
         if: steps.secrets-check.outputs.configured == 'true'
         env:
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
           RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
         run: |
           set -euo pipefail
+          RESPONSE=""
           for i in $(seq 1 5); do
-            if curl -fsS -X POST \
+            if RESPONSE=$(curl -fsS -X POST \
               "https://api.render.com/v1/services/$RENDER_SERVICE_ID/deploys" \
               -H "Authorization: Bearer $RENDER_API_KEY" \
               -H "Content-Type: application/json" \
-              -d '{}'; then
+              -d '{}'); then
               echo "Render deploy triggered (attempt $i)"
-              exit 0
+              break
             fi
             echo "Render deploy trigger failed (attempt $i) — retrying"
             sleep $((i * 15))
           done
-          echo "Render deploy trigger failed after 5 attempts"
+          DEPLOY_ID=$(echo "$RESPONSE" | jq -r '.id // empty')
+          if [ -z "$DEPLOY_ID" ]; then
+            echo "Render deploy trigger failed or response missing id"
+            exit 1
+          fi
+          echo "Render deploy id: $DEPLOY_ID"
+          echo "deploy_id=$DEPLOY_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Wait for Render deploy
+        if: steps.secrets-check.outputs.configured == 'true'
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
+          RENDER_DEPLOY_ID: ${{ steps.render-deploy.outputs.deploy_id }}
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 90); do
+            DEPLOY=$(curl -fsS \
+              "https://api.render.com/v1/services/$RENDER_SERVICE_ID/deploys/$RENDER_DEPLOY_ID" \
+              -H "Authorization: Bearer $RENDER_API_KEY" || true)
+            STATUS=$(echo "$DEPLOY" | jq -r '.status // empty' 2>/dev/null || true)
+            echo "Render deploy status: ${STATUS:-unknown} (attempt $i)"
+            case "$STATUS" in
+              live)
+                exit 0
+                ;;
+              build_failed|update_failed|deactivated|canceled|pre_deploy_failed)
+                echo "Render deploy failed with status: $STATUS"
+                exit 1
+                ;;
+            esac
+            sleep 10
+          done
+          echo "Render deploy did not become live within 15 minutes"
           exit 1
 
       - name: Wait for API health
