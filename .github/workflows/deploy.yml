@@ -119,9 +119,13 @@ jobs:
           set -euo pipefail
           EMAIL="smoke-$(date +%s)@example.com"
           PASSWORD="smoke-pass-$(date +%s)"
-          TOKEN=$(curl -fsS -X POST "$API_URL/auth/register" \
+          curl -fsS -X POST "$API_URL/auth/register" \
             -H 'Content-Type: application/json' \
-            -d "{\"name\":\"Smoke Test\",\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}" \
+            -d "{\"name\":\"Smoke Test\",\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\",\"securityQuestions\":[{\"question\":\"First pet?\",\"answer\":\"Fluffy\"},{\"question\":\"Birth city?\",\"answer\":\"Kandy\"}]}" \
+            > /dev/null
+          TOKEN=$(curl -fsS -X POST "$API_URL/auth/login" \
+            -H 'Content-Type: application/json' \
+            -d "{\"email\":\"$EMAIL\",\"password\":\"$PASSWORD\"}" \
             | jq -r .accessToken)
           test -n "$TOKEN" && test "$TOKEN" != null
           TRIP=$(curl -fsS -X POST "$API_URL/trips" \
