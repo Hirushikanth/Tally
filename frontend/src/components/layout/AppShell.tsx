@@ -1,7 +1,7 @@
 import { Navigate, Outlet, useLocation } from 'react-router';
 import { useAuthStore } from '@/store/auth.store';
 import { useUIStore } from '@/store/ui.store';
-import { Stars } from '@/components/Stars';
+import { BrandMark } from '@/components/common/BrandMark';
 import { Sidebar } from './Sidebar';
 import { ToastContainer } from './ToastContainer';
 import './AppShell.css';
@@ -18,7 +18,6 @@ export function AppShell() {
 
   return (
     <>
-      <Stars />
       <a href="#main-content" className="skip-link">
         Skip to content
       </a>
@@ -35,7 +34,8 @@ export function AppShell() {
             <span />
           </button>
           <div className="mobile-brand">
-            Tally<span>.</span>
+            <BrandMark size={22} />
+            <span className="mobile-brand-name">tally</span>
           </div>
         </header>
 

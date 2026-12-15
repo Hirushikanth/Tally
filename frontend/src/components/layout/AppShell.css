@@ -42,20 +42,22 @@
     top: 0;
     z-index: 60;
     padding: 12px 16px;
-    background: rgba(5, 6, 10, 0.82);
-    backdrop-filter: blur(12px);
-    -webkit-backdrop-filter: blur(12px);
-    border-bottom: 1px solid var(--border-glass);
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
   }
 
   .mobile-brand {
-    font-weight: 600;
-    font-size: 15px;
-    letter-spacing: 0.02em;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--tx);
   }
 
-  .mobile-brand span {
-    color: var(--gold);
+  .mobile-brand-name {
+    font-weight: 700;
+    font-size: 22px;
+    line-height: 1;
+    letter-spacing: -0.04em;
   }
 
   .mobile-menu-btn {

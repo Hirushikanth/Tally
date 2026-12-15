@@ -4,6 +4,7 @@ import { authApi } from '@/api/auth';
 import { useAuthStore } from '@/store/auth.store';
 import { useUIStore } from '@/store/ui.store';
 import { Avatar } from '@/components/common/Avatar';
+import { BrandMark } from '@/components/common/BrandMark';
 import './Sidebar.css';
 
 const NAV_ITEMS = [
@@ -49,10 +50,8 @@ export function Sidebar() {
     <aside className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
       {/* Brand */}
       <div className="sidebar-brand">
-        <div className="sidebar-brand-mark">T</div>
-        <div className="sidebar-brand-name">
-          Tally<span className="sidebar-brand-dot">.</span>
-        </div>
+        <BrandMark className="sidebar-brand-mark" size={30} />
+        <div className="sidebar-brand-name">tally</div>
         <button className="sidebar-close" onClick={closeDrawer} aria-label="Close menu">
           ✕
         </button>

@@ -22,26 +22,16 @@
 .sidebar-brand-mark {
   width: 30px;
   height: 30px;
-  border-radius: 8px;
-  background: linear-gradient(145deg, var(--gold-soft), var(--gold));
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 700;
-  color: #1a1408;
-  font-size: 14px;
   flex-shrink: 0;
+  color: var(--tx);
 }
 
 .sidebar-brand-name {
-  font-weight: 600;
-  font-size: 16px;
-  letter-spacing: 0.02em;
-  color: var(--text-hi);
-}
-
-.sidebar-brand-dot {
-  color: var(--gold);
+  font-weight: 700;
+  font-size: 28px;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: var(--tx);
 }
 
 /* Navigation */
@@ -70,14 +60,15 @@
 }
 
 .sidebar-nav-item:hover {
-  background: rgba(255, 255, 255, 0.03);
-  color: var(--text-hi);
+  background: var(--glass);
+  color: var(--tx);
 }
 
 .sidebar-nav-item.active {
-  background: var(--gold-dim);
-  color: var(--gold-soft);
-  font-weight: 500;
+  background: var(--glass);
+  color: var(--tx);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 
 .sidebar-nav-icon {
@@ -129,14 +120,14 @@
 }
 
 .sidebar-trip-chip:hover {
-  background: rgba(255, 255, 255, 0.03);
-  color: var(--text-hi);
+  background: var(--glass);
+  color: var(--tx);
 }
 
 .sidebar-trip-chip.active {
-  background: var(--bg-card);
-  border-color: var(--border-glass);
-  color: var(--text-hi);
+  background: var(--glass);
+  border-color: var(--line);
+  color: var(--tx);
 }
 
 .sidebar-trip-chip.new-trip {
@@ -218,13 +209,13 @@
 }
 
 .sidebar-settings:hover {
-  background: var(--gold-dim);
-  border-color: rgba(212, 175, 106, 0.25);
-  color: var(--gold-soft);
+  background: var(--acc-dim);
+  border-color: var(--line);
+  color: var(--acc);
 }
 
 .sidebar-logout:hover {
-  background: rgba(224, 133, 133, 0.1);
-  border-color: rgba(224, 133, 133, 0.2);
-  color: var(--red);
+  background: var(--owe-dim);
+  border-color: var(--line);
+  color: var(--owe);
 }

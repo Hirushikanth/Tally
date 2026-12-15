@@ -141,7 +141,7 @@
 }
 
 .expense-row:focus-visible {
-  outline: 2px solid rgba(212, 175, 106, 0.6);
+  outline: 2px solid var(--owed);
   outline-offset: -2px;
   border-radius: 8px;
 }

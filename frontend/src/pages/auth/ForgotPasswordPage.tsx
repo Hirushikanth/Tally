@@ -7,7 +7,7 @@ import { authApi } from '@/api/auth';
 import type { SecurityQuestion } from '@/api/types';
 import { Button } from '@/components/common/Button';
 import { PasswordInput } from '@/components/common/PasswordInput';
-import { Stars } from '@/components/Stars';
+import { BrandMark } from '@/components/common/BrandMark';
 import { getApiErrorMessage } from '@/api/errors';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { confirmPasswordSchema } from '@/lib/password';
@@ -123,14 +123,11 @@ export function ForgotPasswordPage() {
 
   return (
     <>
-      <Stars />
       <div className="auth-page">
         <div className="auth-card glass">
           <div className="auth-brand">
-            <div className="auth-brand-mark">T</div>
-            <div className="auth-brand-name">
-              Tally<span>.</span>
-            </div>
+            <BrandMark className="auth-brand-mark" size={30} />
+            <div className="auth-brand-name">tally</div>
           </div>
 
           {step === 'email' && (

@@ -7,7 +7,7 @@ import { authApi } from '@/api/auth';
 import { useAuthStore } from '@/store/auth.store';
 import { Button } from '@/components/common/Button';
 import { PasswordInput } from '@/components/common/PasswordInput';
-import { Stars } from '@/components/Stars';
+import { BrandMark } from '@/components/common/BrandMark';
 import { getApiErrorMessage } from '@/api/errors';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import './AuthPages.css';
@@ -52,15 +52,12 @@ export function LoginPage() {
 
   return (
     <>
-      <Stars />
       <div className="auth-page">
         <div className="auth-card glass">
           {/* Brand */}
           <div className="auth-brand">
-            <div className="auth-brand-mark">T</div>
-            <div className="auth-brand-name">
-              Tally<span>.</span>
-            </div>
+            <BrandMark className="auth-brand-mark" size={30} />
+            <div className="auth-brand-name">tally</div>
           </div>
 
           <div className="auth-header">

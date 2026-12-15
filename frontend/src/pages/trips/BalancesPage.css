@@ -142,10 +142,10 @@
 
 .suggestion-amount {
   font-size: 13px;
-  background: #0f1120;
+  background: var(--panel);
   padding: 2px 8px;
   border-radius: 4px;
-  border: 1px solid var(--border-glass);
+  border: 1px solid var(--line);
   margin-bottom: 4px;
 }
 
