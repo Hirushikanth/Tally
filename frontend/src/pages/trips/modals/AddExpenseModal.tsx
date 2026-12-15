@@ -8,7 +8,7 @@ import { Button } from '@/components/common/Button';
 import { Modal } from '@/components/common/Modal';
 import { Avatar } from '@/components/common/Avatar';
 import { getApiErrorMessage } from '@/api/errors';
-import { formatAmount } from '@/lib/utils';
+import { currencySymbol, formatAmount } from '@/lib/utils';
 import type { SplitDto, SplitMethod, TripMember } from '@/api/types';
 import './Modals.css';
 
@@ -257,7 +257,7 @@ export function AddExpenseModal({
               Amount ({currency})
             </label>
             <div className="amount-input-wrap">
-              <span className="amount-prefix">Rs</span>
+              <span className="amount-prefix">{currencySymbol(currency)}</span>
               <input
                 id="exp-amount"
                 type="number"
@@ -265,7 +265,6 @@ export function AddExpenseModal({
                 min="0"
                 className={`form-input form-input-mono ${errors.amount ? 'error' : ''}`}
                 placeholder="0.00"
-                style={{ paddingLeft: 40 }}
                 {...register('amount', { valueAsNumber: true })}
               />
             </div>
@@ -290,7 +289,7 @@ export function AddExpenseModal({
           {/* Category */}
           <div className="form-group">
             <label className="form-label" htmlFor="exp-category">
-              Category <span style={{ color: 'var(--text-low)' }}>(optional)</span>
+              Category <span className="form-optional">(optional)</span>
             </label>
             <select
               id="exp-category"
@@ -309,9 +308,7 @@ export function AddExpenseModal({
 
           {/* Who paid (multi-payer) */}
           <div className="form-group">
-            <div className="form-label" style={{ marginBottom: 10 }}>
-              Who paid
-            </div>
+            <div className="form-label">Who paid</div>
             <div className="payer-list">
               {members.map((m) => {
                 const isPayer = parseMinor(payerAmounts[m.id]) > 0;
@@ -320,6 +317,7 @@ export function AddExpenseModal({
                     <button
                       type="button"
                       className="payer-toggle"
+                      aria-pressed={isPayer}
                       onClick={() => togglePayer(m.id)}
                     >
                       <Avatar name={m.user.name} size="sm" />
@@ -327,7 +325,7 @@ export function AddExpenseModal({
                       <span className="payer-check" aria-hidden="true">{isPayer ? '✓' : ''}</span>
                     </button>
                     <div className="amount-input-wrap payer-amount">
-                      <span className="amount-prefix">Rs</span>
+                      <span className="amount-prefix">{currencySymbol(currency)}</span>
                       <input
                         type="number"
                         step="0.01"
@@ -359,15 +357,14 @@ export function AddExpenseModal({
 
           {/* Split method */}
           <div className="form-group">
-            <div className="form-label" style={{ marginBottom: 10 }}>
-              Split method
-            </div>
+            <div className="form-label">Split method</div>
             <div className="split-tabs">
               {SPLIT_METHODS.map((m) => (
                 <button
                   key={m.value}
                   type="button"
                   className={`split-tab ${splitMethod === m.value ? 'active' : ''}`}
+                  aria-pressed={splitMethod === m.value}
                   onClick={() => setSplitMethod(m.value)}
                 >
                   {m.label}
@@ -378,9 +375,7 @@ export function AddExpenseModal({
 
           {/* Participants + per-person inputs */}
           <div className="form-group">
-            <div className="form-label" style={{ marginBottom: 10 }}>
-              Split among
-            </div>
+            <div className="form-label">Split among</div>
             <div className="participant-grid">
               {members.map((m) => {
                 const selected = participants.includes(m.id);
@@ -389,6 +384,7 @@ export function AddExpenseModal({
                     key={m.id}
                     type="button"
                     className={`participant-chip ${selected ? 'selected' : ''}`}
+                    aria-pressed={selected}
                     onClick={() => toggleParticipant(m.id)}
                   >
                     <Avatar name={m.user.name} size="sm" />
@@ -436,14 +432,13 @@ export function AddExpenseModal({
                     <div key={id} className="split-input-row">
                       <span className="split-input-name">{m.user.name}</span>
                       <div className="amount-input-wrap split-input-field">
-                        <span className="amount-prefix">Rs</span>
+                        <span className="amount-prefix">{currencySymbol(currency)}</span>
                         <input
                           type="number"
                           step="0.01"
                           min="0"
                           className="form-input form-input-mono split-number-input"
                           placeholder="0.00"
-                          style={{ paddingLeft: 40 }}
                           value={exactValues[id] ?? ''}
                           onChange={(e) => setSplitValue('exact', id, e.target.value)}
                         />
@@ -482,7 +477,7 @@ export function AddExpenseModal({
 
             {splitMethod === 'EQUAL' && perPersonMinor > 0 && (
               <div className="split-preview">
-                Rs {(perPersonMinor / 100).toFixed(2)} per person (
+                {formatAmount(perPersonMinor, currency)} per person (
                 {participants.length} of {members.length})
               </div>
             )}

@@ -1,159 +1,171 @@
 .expenses-page {
-  padding: 30px 40px 60px;
   display: flex;
   flex-direction: column;
-  gap: 24px;
 }
 
 .expenses-header {
   display: flex;
-  align-items: flex-start;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
+  flex-wrap: wrap;
+  margin-bottom: 34px;
+}
+
+.expenses-title {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-display);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.045em;
+  color: var(--tx);
+}
+
+.expenses-sub {
+  margin: 10px 0 0;
+  color: var(--tx2);
+  font-size: 16px;
+  line-height: 1.45;
 }
 
 .expenses-actions {
   display: flex;
-  gap: 8px;
+  align-items: center;
   flex-wrap: wrap;
-}
-
-.expenses-title {
-  font-size: 22px;
-  font-weight: 600;
-}
-
-.expenses-sub {
-  font-size: 13.5px;
-  color: var(--text-mid);
-  margin-top: 5px;
+  gap: 10px;
 }
 
 .expenses-list {
-  padding: 6px 24px;
+  padding: 10px 26px;
+  border-radius: var(--radius-card);
+  min-width: 0;
+}
+
+.expenses-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 0;
+}
+
+.expenses-empty {
+  padding: 60px 0;
 }
 
 .expenses-row {
   display: grid;
-  grid-template-columns: 38px 1fr auto;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 16px;
-  padding: 16px 0;
-  width: 100%;
-  border: none;
-  border-bottom: 1px solid var(--border-glass);
+  gap: 14px;
+  width: calc(100% + 20px);
+  margin: 0 -10px;
+  padding: 14px 10px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
   background: none;
   text-align: left;
   font-family: var(--font-sans);
+  color: inherit;
   cursor: pointer;
   transition: background var(--transition-fast);
 }
 
-.expenses-row:last-child {
-  border-bottom: none;
-}
-
-.expenses-load-more {
-  padding: 14px 0 6px;
-  max-width: 260px;
-  margin: 0 auto;
+.expenses-row:last-of-type {
+  border-bottom: 0;
 }
 
 .expenses-row:hover {
-  background: rgba(255, 255, 255, 0.015);
-  margin: 0 -24px;
-  padding: 16px 24px;
-  border-radius: 8px;
+  background: var(--glass-hover);
 }
 
 .expenses-row:focus-visible {
   outline: 2px solid var(--owed);
   outline-offset: -2px;
-  border-radius: 8px;
+  border-radius: 10px;
 }
 
-.expenses-icon {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 16px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid var(--border-glass);
-  flex-shrink: 0;
+.expenses-dot {
+  align-self: center;
 }
 
 .expenses-main {
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
 }
 
 .expenses-row-title {
-  font-size: 14px;
+  display: block;
+  font-size: 15px;
   font-weight: 500;
-  color: var(--text-hi);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.35;
+  color: var(--tx);
+  overflow-wrap: anywhere;
+  transition: color var(--transition-fast);
+}
+
+.expenses-row:hover .expenses-row-title {
+  color: var(--acc);
 }
 
 .expenses-row-meta {
-  font-size: 12px;
-  color: var(--text-low);
-  margin-top: 4px;
   display: flex;
   align-items: center;
-  gap: 5px;
   flex-wrap: wrap;
+  gap: 2px 6px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--tx3);
+  overflow-wrap: anywhere;
 }
 
 .expenses-sep {
-  color: var(--text-low);
-  opacity: 0.5;
+  color: var(--tx3);
 }
 
-/* ============================================================
-   RESPONSIVE
-   ============================================================ */
+.expenses-row-amount {
+  flex-shrink: 0;
+  white-space: nowrap;
+  text-align: right;
+  font-size: 14px;
+  color: var(--tx);
+}
 
-@media (max-width: 900px) {
-  .expenses-page {
-    padding: 22px 20px 48px;
-  }
+.expenses-load-more {
+  padding: 12px 0 6px;
+  max-width: 260px;
+  margin: 0 auto;
+}
 
+@media (max-width: 820px) {
   .expenses-header {
     flex-direction: column;
     align-items: stretch;
-    gap: 14px;
+    gap: 18px;
+    margin-bottom: 28px;
   }
 
-  .expenses-list {
-    padding: 6px 14px;
-  }
-
-  .expenses-row:hover {
-    margin: 0 -14px;
-    padding: 16px 14px;
+  .expenses-actions {
+    width: 100%;
   }
 }
 
 @media (max-width: 560px) {
-  .expenses-page {
-    padding: 18px 14px 40px;
-  }
-
   .expenses-list {
-    padding: 6px 10px;
-  }
-
-  .expenses-row:hover {
-    margin: 0 -10px;
-    padding: 16px 10px;
+    padding: 8px 16px;
   }
 
   .expenses-row {
-    grid-template-columns: 34px 1fr auto;
+    grid-template-columns: 10px minmax(0, 1fr) auto;
     gap: 10px;
+    padding: 13px 6px;
+    width: calc(100% + 12px);
+    margin: 0 -6px;
+  }
+
+  .expenses-row-amount {
+    font-size: 13px;
   }
 }

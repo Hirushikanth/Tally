@@ -48,7 +48,7 @@ export function AddMemberModal({ open, tripId, onClose }: Props) {
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="Add member" panelStyle={{ maxWidth: 400 }}>
+    <Modal open={open} onClose={onClose} title="Add member">
       <form className="modal-form" onSubmit={handleSubmit(onSubmit)} noValidate>
           <div className="form-group">
             <label className="form-label" htmlFor="member-email">
@@ -65,7 +65,7 @@ export function AddMemberModal({ open, tripId, onClose }: Props) {
             {errors.email && (
               <span className="form-error">{errors.email.message}</span>
             )}
-            <span style={{ fontSize: 12, color: 'var(--text-low)', marginTop: 4 }}>
+            <span className="form-hint">
               They must already have a Tally account.
             </span>
           </div>

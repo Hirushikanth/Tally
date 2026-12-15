@@ -16,6 +16,20 @@ export function formatAmount(minorUnits: number, currency = 'LKR'): string {
   return `${currency} ${major.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
 }
 
+/** Compact currency prefix for amount inputs (falls back to the currency code). */
+export function currencySymbol(currency = 'LKR'): string {
+  const map: Record<string, string> = {
+    LKR: 'Rs',
+    USD: '$',
+    EUR: '€',
+    GBP: '£',
+    JPY: '¥',
+    IDR: 'Rp',
+  };
+  const code = currency.trim().toUpperCase();
+  return map[code] ?? code;
+}
+
 /**
  * Format a minor-unit balance with sign prefix and no currency symbol.
  * Used in balance displays where color provides the sign context.

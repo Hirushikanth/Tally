@@ -142,6 +142,54 @@ describe('ExpensesPage', () => {
     expect(screen.getByText('No expenses yet')).toBeInTheDocument();
   });
 
+  it('labels non-expense events clearly and supports loading more pages', async () => {
+    const user = userEvent.setup();
+    const fetchNextPage = vi.fn();
+    mockedUseTrip.mockReturnValue({
+      data: mockTrip({ id: 't1' }),
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    mockedUseInfiniteEvents.mockReturnValue({
+      data: {
+        pages: [
+          {
+            items: [
+              makeEvent({
+                id: 'e2',
+                type: 'LOAN',
+                notes: 'Cash for fuel',
+                category: null,
+                createdBy: { id: 'u1', name: 'Alice', email: 'alice@example.com' },
+              }),
+            ],
+            page: 1,
+            pageSize: 50,
+            total: 1,
+            totalPages: 2,
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+      isFetchingNextPage: false,
+      hasNextPage: true,
+      fetchNextPage,
+      refetch: vi.fn(),
+    } as never);
+
+    renderExpensesPage();
+
+    const row = screen.getByRole('button', { name: 'View details for Cash for fuel' });
+    expect(row).toHaveTextContent('Loan');
+    expect(row).toHaveTextContent('recorded by Alice');
+    expect(row).not.toHaveTextContent('Shared expense');
+
+    await user.click(screen.getByRole('button', { name: 'Load more' }));
+    expect(fetchNextPage).toHaveBeenCalledOnce();
+  });
+
   it('opens the details modal when an expense row is clicked', async () => {
     const user = userEvent.setup();
     mockedUseTrip.mockReturnValue({

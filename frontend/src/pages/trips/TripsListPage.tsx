@@ -10,6 +10,7 @@ import { QueryErrorState } from '@/components/common/QueryErrorState';
 import { getApiErrorMessage } from '@/api/errors';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import type { Trip, TripStatus } from '@/api/types';
+import './modals/Modals.css';
 import './TripsListPage.css';
 
 const newTripSchema = z.object({
@@ -129,7 +130,7 @@ export function TripsListPage() {
         title="New trip"
       >
         <form
-          style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
+          className="modal-form"
           onSubmit={handleSubmit(onCreateTrip)}
           noValidate
         >
@@ -150,7 +151,7 @@ export function TripsListPage() {
 
           <div className="form-group">
             <label className="form-label" htmlFor="trip-desc">
-              Description <span style={{ color: 'var(--tx3)' }}>(optional)</span>
+              Description <span className="form-optional">(optional)</span>
             </label>
             <input
               id="trip-desc"
@@ -179,7 +180,7 @@ export function TripsListPage() {
             </select>
           </div>
 
-          <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
+          <div className="modal-actions">
             <Button
               variant="ghost"
               fullWidth

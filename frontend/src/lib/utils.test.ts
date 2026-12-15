@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   categoryIcon,
+  currencySymbol,
   eventTypeLabel,
   formatAmount,
   formatBalance,
@@ -23,6 +24,22 @@ describe('formatAmount', () => {
 
   it('uses the passed currency as a prefix for non-LKR', () => {
     expect(formatAmount(1000, 'USD')).toBe('USD 10.00');
+  });
+});
+
+describe('currencySymbol', () => {
+  it('maps supported trip currencies to compact input prefixes', () => {
+    expect(currencySymbol('LKR')).toBe('Rs');
+    expect(currencySymbol('usd')).toBe('$');
+    expect(currencySymbol('EUR')).toBe('€');
+    expect(currencySymbol('GBP')).toBe('£');
+    expect(currencySymbol('JPY')).toBe('¥');
+    expect(currencySymbol('IDR')).toBe('Rp');
+  });
+
+  it('falls back to the currency code for unknown currencies', () => {
+    expect(currencySymbol('AUD')).toBe('AUD');
+    expect(currencySymbol()).toBe('Rs');
   });
 });
 

@@ -1,13 +1,47 @@
+/* ============================================================
+   Shared modal forms — Paper & Copper / Night Teal
+   ============================================================ */
+
 .modal-form {
   display: flex;
   flex-direction: column;
   gap: 18px;
+  min-width: 0;
+}
+
+.modal-form .form-group {
+  gap: 8px;
+  min-width: 0;
+}
+
+.modal-form .form-label {
+  color: var(--tx2);
+}
+
+.modal-form .form-input,
+.modal-form .form-select,
+.modal-form .form-textarea {
+  min-height: 44px;
+}
+
+.form-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+
+.form-row .form-group {
+  min-width: 0;
 }
 
 .modal-actions {
   display: flex;
   gap: 10px;
-  margin-top: 8px;
+  margin-top: 4px;
+}
+
+.modal-actions .btn {
+  min-height: 44px;
 }
 
 /* Amount input prefix */
@@ -15,6 +49,7 @@
   position: relative;
   display: flex;
   align-items: center;
+  min-width: 0;
 }
 
 .amount-prefix {
@@ -22,9 +57,13 @@
   left: 14px;
   font-family: var(--font-mono);
   font-size: 13px;
-  color: var(--text-mid);
+  color: var(--tx2);
   pointer-events: none;
   z-index: 1;
+}
+
+.amount-input-wrap .form-input {
+  padding-left: 48px;
 }
 
 /* Participant chips */
@@ -35,57 +74,74 @@
 }
 
 .participant-chip {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 7px 12px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-glass);
-  background: var(--bg-card);
-  color: var(--text-mid);
-  font-size: 13px;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--line);
+  background: var(--glass);
+  color: var(--tx2);
+  font-size: 14px;
+  font-weight: 500;
   font-family: var(--font-sans);
   cursor: pointer;
-  transition: background var(--transition-fast), border-color var(--transition-fast),
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast),
     color var(--transition-fast);
 }
 
 .participant-chip:hover {
-  background: var(--bg-card-hover);
-  color: var(--text-hi);
+  background: var(--glass-hover);
+  color: var(--tx);
 }
 
-.participant-chip.selected {
-  background: var(--gold-dim);
-  border-color: rgba(212, 175, 106, 0.3);
-  color: var(--gold-soft);
+.participant-chip.selected,
+.participant-chip[aria-pressed='true'] {
+  background: var(--acc);
+  border-color: transparent;
+  color: var(--on);
+  font-weight: 600;
+}
+
+.participant-chip.selected:hover,
+.participant-chip[aria-pressed='true']:hover {
+  background: var(--acc);
+  color: var(--on);
+  filter: brightness(1.06);
 }
 
 .participant-check {
   font-size: 11px;
-  color: var(--gold);
+  color: inherit;
 }
 
 /* Split preview */
 .split-preview {
-  margin-top: 10px;
+  margin-top: 8px;
+  padding: 10px 12px;
   font-size: 12.5px;
-  color: var(--text-mid);
+  line-height: 1.45;
+  color: var(--tx2);
   font-family: var(--font-mono);
-  background: var(--bg-card);
-  border: 1px solid var(--border-glass);
-  border-radius: var(--radius-sm);
-  padding: 8px 12px;
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  overflow-wrap: anywhere;
 }
 
 .split-preview-ok {
-  color: var(--green);
-  border-color: rgba(111, 207, 151, 0.25);
+  color: var(--owed);
+  border-color: var(--owed);
+  background: var(--owed-dim);
 }
 
 .split-preview-warn {
-  color: var(--gold-soft);
-  border-color: rgba(212, 175, 106, 0.25);
+  color: var(--acc);
+  border-color: var(--acc);
+  background: var(--acc-dim);
 }
 
 /* ============================================================
@@ -95,7 +151,7 @@
 .payer-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .payer-row {
@@ -103,47 +159,53 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 6px 8px 6px 10px;
+  min-width: 0;
+  padding: 6px 10px 6px 12px;
   border-radius: var(--radius-md);
-  border: 1px solid var(--border-glass);
-  background: var(--bg-card);
-  transition: background var(--transition-fast), border-color var(--transition-fast);
+  border: 1px solid var(--line);
+  background: var(--glass);
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast);
 }
 
 .payer-row.selected {
-  border-color: rgba(212, 175, 106, 0.3);
+  border-color: var(--acc);
+  background: var(--acc-dim);
 }
 
 .payer-toggle {
   display: flex;
   align-items: center;
   gap: 8px;
+  min-height: 44px;
   background: none;
   border: none;
-  color: var(--text-mid);
-  font-size: 13px;
+  color: var(--tx2);
+  font-size: 14px;
   font-family: var(--font-sans);
   padding: 0;
   text-align: left;
   flex: 1;
   min-width: 0;
+  cursor: pointer;
 }
 
-.payer-toggle span {
+.payer-toggle > span:not(.payer-check) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .payer-row.selected .payer-toggle {
-  color: var(--text-hi);
+  color: var(--tx);
 }
 
 .payer-check {
   margin-left: auto;
-  margin-right: 6px;
+  margin-right: 4px;
   font-size: 12px;
-  color: var(--gold);
+  color: var(--acc);
 }
 
 .payer-amount {
@@ -152,9 +214,8 @@
 }
 
 .payer-amount-input {
-  padding-left: 34px;
-  padding-top: 7px;
-  padding-bottom: 7px;
+  padding-top: 10px;
+  padding-bottom: 10px;
   font-size: 13px;
 }
 
@@ -164,32 +225,45 @@
 
 .split-tabs {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
 .split-tab {
-  padding: 7px 13px;
+  min-height: 44px;
+  padding: 10px 16px;
   border-radius: var(--radius-full);
-  border: 1px solid var(--border-glass);
-  background: var(--bg-card);
-  color: var(--text-mid);
-  font-size: 12.5px;
+  border: 1px solid var(--line);
+  background: var(--glass);
+  color: var(--tx2);
+  font-size: 13.5px;
+  font-weight: 500;
   font-family: var(--font-sans);
   cursor: pointer;
-  transition: background var(--transition-fast), border-color var(--transition-fast),
+  transition:
+    background var(--transition-fast),
+    border-color var(--transition-fast),
     color var(--transition-fast);
 }
 
 .split-tab:hover {
-  background: var(--bg-card-hover);
-  color: var(--text-hi);
+  background: var(--glass-hover);
+  color: var(--tx);
 }
 
-.split-tab.active {
-  background: var(--gold-dim);
-  border-color: rgba(212, 175, 106, 0.3);
-  color: var(--gold-soft);
+.split-tab.active,
+.split-tab[aria-pressed='true'] {
+  background: var(--acc);
+  border-color: transparent;
+  color: var(--on);
+  font-weight: 600;
+}
+
+.split-tab.active:hover,
+.split-tab[aria-pressed='true']:hover {
+  background: var(--acc);
+  color: var(--on);
+  filter: brightness(1.06);
 }
 
 /* ============================================================
@@ -199,7 +273,7 @@
 .split-input-list {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   margin-top: 10px;
 }
 
@@ -208,15 +282,17 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 6px 10px;
+  min-width: 0;
+  padding: 6px 10px 6px 12px;
   border-radius: var(--radius-md);
-  border: 1px solid var(--border-glass);
-  background: var(--bg-card);
+  border: 1px solid var(--line);
+  background: var(--glass);
 }
 
 .split-input-name {
-  font-size: 13px;
-  color: var(--text-hi);
+  min-width: 0;
+  font-size: 13.5px;
+  color: var(--tx);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -231,10 +307,15 @@
 }
 
 .split-number-input {
-  padding-top: 7px;
-  padding-bottom: 7px;
-  font-size: 13px;
   width: 100%;
+  padding-top: 10px;
+  padding-bottom: 10px;
+  padding-right: 30px;
+  font-size: 13px;
+}
+
+.amount-input-wrap.split-input-field .split-number-input {
+  padding-left: 48px;
 }
 
 .split-input-unit {
@@ -242,7 +323,7 @@
   right: 12px;
   font-family: var(--font-mono);
   font-size: 12px;
-  color: var(--text-low);
+  color: var(--tx3);
   pointer-events: none;
 }
 
@@ -251,12 +332,16 @@
    ============================================================ */
 
 @media (max-width: 560px) {
-  .payer-amount {
-    width: 108px;
+  .form-row {
+    grid-template-columns: 1fr;
   }
 
-  .split-input-field {
-    width: 108px;
+  .modal-actions {
+    flex-direction: column;
+  }
+
+  .modal-actions .btn {
+    width: 100%;
   }
 
   .payer-row {
