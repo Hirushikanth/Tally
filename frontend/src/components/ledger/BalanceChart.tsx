@@ -131,7 +131,8 @@ export function BalanceChart({
                       title={displayName}
                       aria-hidden="true"
                     >
-                      {displayName}
+                      <span className="zc-name-text">{balance.userName}</span>
+                      {isMe && <span className="zc-you">(you)</span>}
                     </span>
                     <div className="zc-track" aria-hidden="true">
                       {side !== 'square' && (

@@ -1,4 +1,7 @@
 .balance-chart {
+  --zc-name-w: clamp(140px, 23%, 172px);
+  --zc-amount-w: 112px;
+  --zc-gap: 12px;
   padding: 26px;
   min-width: 0;
   border-radius: var(--radius-card);
@@ -31,20 +34,39 @@
 
 .zc-row {
   display: grid;
-  grid-template-columns: 104px minmax(0, 1fr) 104px;
+  grid-template-columns: var(--zc-name-w) minmax(0, 1fr) var(--zc-amount-w);
   align-items: center;
-  gap: 12px;
+  gap: var(--zc-gap);
   padding: 8px 0;
 }
 
 .zc-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font-weight: 500;
   font-size: 15px;
+  line-height: 1.25;
   color: var(--tx);
+}
+
+.zc-name-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.zc-you {
+  flex-shrink: 0;
+  padding: 2px 6px;
+  border-radius: var(--radius-full);
+  background: var(--acc-dim);
+  color: var(--tx);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
 }
 
 .zc-track {
@@ -113,8 +135,8 @@
 
 .zc-axis {
   display: grid;
-  grid-template-columns: 104px minmax(0, 1fr) 104px;
-  gap: 12px;
+  grid-template-columns: var(--zc-name-w) minmax(0, 1fr) var(--zc-amount-w);
+  gap: var(--zc-gap);
   margin-top: 10px;
   color: var(--tx3);
   font-size: 13px;
@@ -155,17 +177,19 @@
 
 @media (max-width: 560px) {
   .balance-chart {
+    --zc-name-w: 92px;
+    --zc-amount-w: 78px;
+    --zc-gap: 6px;
     padding: 20px;
-  }
-
-  .zc-row,
-  .zc-axis {
-    grid-template-columns: 72px minmax(0, 1fr) 84px;
-    gap: 8px;
   }
 
   .zc-name {
     font-size: 14px;
+  }
+
+  .zc-you {
+    padding: 1px 5px;
+    font-size: 10px;
   }
 
   .zc-amount {

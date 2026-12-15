@@ -147,6 +147,37 @@ describe('SettleUpPage', () => {
     await waitFor(() => expect(bobButton).not.toBeDisabled());
   });
 
+  it('renders long member names in full', () => {
+    mockedUseSuggestions.mockReturnValue({
+      data: {
+        tripId: 't1',
+        suggestedSettlements: [
+          {
+            fromMemberId: 'm2',
+            fromMemberName: 'Alexandria Montgomery-Wellington',
+            toMemberId: 'm1',
+            toMemberName: 'Hirushikanth Manamperi',
+            amount: 50000,
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    renderSettlePage();
+
+    expect(
+      screen.getByText('Alexandria Montgomery-Wellington'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Hirushikanth Manamperi')).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', {
+        name: 'Alexandria Montgomery-Wellington pays Hirushikanth Manamperi',
+      }),
+    ).toBeInTheDocument();
+  });
+
   it('shows an error toast when recording a settlement fails', async () => {
     const user = userEvent.setup();
     mutateAsync.mockRejectedValue(new Error('Insufficient permissions'));

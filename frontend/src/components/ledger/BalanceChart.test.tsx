@@ -92,7 +92,8 @@ describe('BalanceChart', () => {
     const bobItem = itemAt(4);
 
     // Most owed first, zero in the middle, largest debtor last.
-    expect(within(aliceItem).getByText('Alice (you)')).toBeInTheDocument();
+    expect(within(aliceItem).getByText('Alice')).toBeInTheDocument();
+    expect(within(aliceItem).getByText('(you)')).toBeInTheDocument();
     expect(within(daveItem).getByText('Dave')).toBeInTheDocument();
     expect(within(carolItem).getByText('Carol')).toBeInTheDocument();
     expect(within(erinItem).getByText('Erin')).toBeInTheDocument();
@@ -154,10 +155,41 @@ describe('BalanceChart', () => {
     );
 
     const item = screen.getByRole('listitem');
-    expect(within(item).getByText('Solo (you)')).toBeInTheDocument();
+    expect(within(item).getByText('Solo')).toBeInTheDocument();
+    expect(within(item).getByText('(you)')).toBeInTheDocument();
     expect(within(item).getByText('Solo (you) is square')).toBeInTheDocument();
     expect(within(item).getByText('square')).toBeInTheDocument();
     expect(item.querySelector('.zc-bar')).toBeNull();
+  });
+
+  it('keeps long names and the (you) marker fully available', () => {
+    render(
+      <BalanceChart
+        balances={[
+          makeBalance({
+            memberId: 'm1',
+            userId: 'u1',
+            userName: 'Hirushikanth Manamperi',
+            balance: 120000,
+          }),
+          makeBalance({
+            memberId: 'm2',
+            userId: 'u2',
+            userName: 'Alexandria Montgomery',
+            balance: -120000,
+          }),
+        ]}
+        currency="LKR"
+        currentUserId="u1"
+      />,
+    );
+
+    expect(screen.getByText('Hirushikanth Manamperi')).toBeInTheDocument();
+    expect(screen.getByText('(you)')).toBeInTheDocument();
+    expect(screen.getByText('Alexandria Montgomery')).toBeInTheDocument();
+    expect(
+      screen.getByText('Hirushikanth Manamperi (you) is owed Rs 1,200'),
+    ).toBeInTheDocument();
   });
 
   it('shows loading, error and empty states', async () => {

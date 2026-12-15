@@ -121,20 +121,20 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 18px;
-  flex-wrap: wrap;
+  gap: 14px;
+  flex-wrap: nowrap;
   min-width: 0;
-  padding: 22px 26px;
+  padding: 22px 24px;
   border-radius: var(--radius-card);
 }
 
 .settle-transfer {
   display: flex;
   align-items: center;
-  gap: 14px;
-  flex: 1 1 320px;
+  gap: 10px;
+  flex: 1 1 auto;
   min-width: 0;
-  font-size: 18px;
+  font-size: clamp(16px, 1.75vw, 18px);
   font-weight: 600;
   color: var(--tx);
 }
@@ -142,7 +142,7 @@
 .settle-person {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   min-width: 0;
 }
 
@@ -154,7 +154,7 @@
 
 .settle-link {
   flex-shrink: 0;
-  width: 48px;
+  width: 36px;
   height: 2px;
   border-radius: 2px;
   background: linear-gradient(90deg, var(--owe), var(--owed));
@@ -163,9 +163,9 @@
 .settle-action {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 12px;
   flex-wrap: wrap;
-  flex-shrink: 0;
+  flex: 0 0 auto;
   margin-left: auto;
 }
 
@@ -179,6 +179,25 @@
 
 .settle-action .btn {
   min-height: 44px;
+}
+
+@media (max-width: 960px) {
+  .settle-card {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .settle-transfer {
+    flex: none;
+    width: 100%;
+  }
+
+  .settle-action {
+    justify-content: space-between;
+    margin-left: 0;
+    width: 100%;
+  }
 }
 
 @media (max-width: 820px) {

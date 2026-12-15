@@ -195,7 +195,11 @@ describe('TripDashboardPage', () => {
 
     // The chart uses backend balances.
     expect(screen.getByRole('heading', { name: 'Where everyone stands' })).toBeInTheDocument();
-    expect(screen.getByText('Alice (you)')).toBeInTheDocument();
+    const chart = screen
+      .getByRole('heading', { name: 'Where everyone stands' })
+      .closest('section') as HTMLElement;
+    expect(within(chart).getByText('Alice')).toBeInTheDocument();
+    expect(within(chart).getByText('(you)')).toBeInTheDocument();
     expect(screen.getByText('Alice (you) is owed Rs 500')).toBeInTheDocument();
 
     // Latest events are labelled by event type, not all as expenses.
