@@ -145,9 +145,10 @@
   overflow: hidden;
 }
 
+/* Swatches intentionally use literal palette values so each preview always
+   depicts its theme regardless of the active theme. */
 .theme-swatch--light {
   --sw-bg: #fcf6ee;
-  --sw-panel: #ffffff;
   --sw-line: rgba(19, 35, 42, 0.13);
   --sw-ink: #13232a;
   --sw-owe: #a14e22;
@@ -158,7 +159,6 @@
 
 .theme-swatch--dark {
   --sw-bg: #0a0f14;
-  --sw-panel: #0f1a20;
   --sw-line: rgba(252, 233, 216, 0.12);
   --sw-ink: #fce9d8;
   --sw-owe: #d2693c;

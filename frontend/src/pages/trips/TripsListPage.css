@@ -132,7 +132,8 @@
 
 .trip-status--settled {
   background: var(--acc-dim);
-  color: var(--acc);
+  border-color: var(--acc);
+  color: var(--tx);
 }
 
 .trip-status--archived {

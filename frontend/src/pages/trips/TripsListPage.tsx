@@ -145,7 +145,7 @@ export function TripsListPage() {
               {...register('name')}
             />
             {errors.name && (
-              <span className="form-error">{errors.name.message}</span>
+              <span className="form-error" role="alert">{errors.name.message}</span>
             )}
           </div>
 

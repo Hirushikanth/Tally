@@ -221,7 +221,7 @@ export function SettingsPage() {
                 {...passwordForm.register('currentPassword')}
               />
               {passwordForm.formState.errors.currentPassword && (
-                <span className="form-error">
+                <span className="form-error" role="alert">
                   {passwordForm.formState.errors.currentPassword.message}
                 </span>
               )}
@@ -238,7 +238,7 @@ export function SettingsPage() {
                 {...passwordForm.register('password')}
               />
               {passwordForm.formState.errors.password && (
-                <span className="form-error">
+                <span className="form-error" role="alert">
                   {passwordForm.formState.errors.password.message}
                 </span>
               )}
@@ -257,14 +257,14 @@ export function SettingsPage() {
                 {...passwordForm.register('confirmPassword')}
               />
               {passwordForm.formState.errors.confirmPassword && (
-                <span className="form-error">
+                <span className="form-error" role="alert">
                   {passwordForm.formState.errors.confirmPassword.message}
                 </span>
               )}
             </div>
 
             {passwordError && (
-              <div className="auth-server-error">{passwordError}</div>
+              <div className="auth-server-error" role="alert">{passwordError}</div>
             )}
             {passwordSuccess && (
               <div className="auth-success" role="status">
@@ -319,7 +319,7 @@ export function SettingsPage() {
                 {...questionsForm.register('currentPassword')}
               />
               {questionsForm.formState.errors.currentPassword && (
-                <span className="form-error">
+                <span className="form-error" role="alert">
                   {questionsForm.formState.errors.currentPassword.message}
                 </span>
               )}
@@ -345,7 +345,7 @@ export function SettingsPage() {
                 ))}
               </select>
               {questionsForm.formState.errors.question1 && (
-                <span className="form-error">
+                <span className="form-error" role="alert">
                   {questionsForm.formState.errors.question1.message}
                 </span>
               )}
@@ -364,7 +364,7 @@ export function SettingsPage() {
                 {...questionsForm.register('answer1')}
               />
               {questionsForm.formState.errors.answer1 && (
-                <span className="form-error">
+                <span className="form-error" role="alert">
                   {questionsForm.formState.errors.answer1.message}
                 </span>
               )}
@@ -390,7 +390,7 @@ export function SettingsPage() {
                 ))}
               </select>
               {questionsForm.formState.errors.question2 && (
-                <span className="form-error">
+                <span className="form-error" role="alert">
                   {questionsForm.formState.errors.question2.message}
                 </span>
               )}
@@ -409,14 +409,14 @@ export function SettingsPage() {
                 {...questionsForm.register('answer2')}
               />
               {questionsForm.formState.errors.answer2 && (
-                <span className="form-error">
+                <span className="form-error" role="alert">
                   {questionsForm.formState.errors.answer2.message}
                 </span>
               )}
             </div>
 
             {questionsError && (
-              <div className="auth-server-error">{questionsError}</div>
+              <div className="auth-server-error" role="alert">{questionsError}</div>
             )}
             {questionsSuccess && (
               <div className="auth-success" role="status">

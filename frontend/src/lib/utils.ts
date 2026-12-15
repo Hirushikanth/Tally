@@ -38,19 +38,6 @@ export function formatSignedAmount(minorUnits: number, currency = 'LKR'): string
 }
 
 /**
- * Format a minor-unit balance with sign prefix and no currency symbol.
- * Used in balance displays where color provides the sign context.
- */
-export function formatBalance(minorUnits: number): string {
-  const major = Math.abs(minorUnits) / 100;
-  const prefix = minorUnits >= 0 ? '+ Rs ' : '− Rs ';
-  if (Number.isInteger(major)) {
-    return `${prefix}${major.toLocaleString('en-IN')}`;
-  }
-  return `${prefix}${major.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
-
-/**
  * Get initials from a name (up to 2 characters).
  */
 export function getInitials(name: string): string {

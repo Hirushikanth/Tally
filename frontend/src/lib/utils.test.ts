@@ -4,7 +4,6 @@ import {
   currencySymbol,
   eventTypeLabel,
   formatAmount,
-  formatBalance,
   formatDate,
   formatSignedAmount,
   getInitials,
@@ -41,24 +40,6 @@ describe('currencySymbol', () => {
   it('falls back to the currency code for unknown currencies', () => {
     expect(currencySymbol('AUD')).toBe('AUD');
     expect(currencySymbol()).toBe('Rs');
-  });
-});
-
-describe('formatBalance', () => {
-  it('prefixes positive balances with + Rs', () => {
-    expect(formatBalance(5000)).toBe('+ Rs 50');
-  });
-
-  it('prefixes negative balances with − Rs', () => {
-    expect(formatBalance(-5000)).toBe('− Rs 50');
-  });
-
-  it('uses neutral + Rs for zero', () => {
-    expect(formatBalance(0)).toBe('+ Rs 0');
-  });
-
-  it('keeps decimals when not whole', () => {
-    expect(formatBalance(-12345)).toBe('− Rs 123.45');
   });
 });
 

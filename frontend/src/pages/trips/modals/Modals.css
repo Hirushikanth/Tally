@@ -139,7 +139,7 @@
 }
 
 .split-preview-warn {
-  color: var(--acc);
+  color: var(--tx);
   border-color: var(--acc);
   background: var(--acc-dim);
 }

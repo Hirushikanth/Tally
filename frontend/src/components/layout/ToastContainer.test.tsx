@@ -15,11 +15,12 @@ describe('ToastContainer', () => {
     expect(document.querySelector('.toast-container')).toBeEmptyDOMElement();
   });
 
-  it('renders each toast with its message', () => {
+  it('renders each toast with its message in a live region', () => {
     renderWithToasts([
       { id: '1', message: 'Trip created', type: 'success' },
       { id: '2', message: 'Something broke', type: 'error' },
     ]);
+    expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite');
     expect(screen.getByText('Trip created')).toBeInTheDocument();
     expect(screen.getByText('Something broke')).toBeInTheDocument();
   });

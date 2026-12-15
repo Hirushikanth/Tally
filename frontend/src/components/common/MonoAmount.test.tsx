@@ -27,7 +27,12 @@ describe('MonoAmount', () => {
 
   it('applies neutral coloring for zero balance', () => {
     render(<MonoAmount value={0} asBalance />);
-    expect(screen.getByText('+ Rs 0')).toHaveClass('neutral');
+    expect(screen.getByText('Rs 0')).toHaveClass('neutral');
+  });
+
+  it('formats signed balances in the given trip currency', () => {
+    render(<MonoAmount value={5000} asBalance currency="USD" />);
+    expect(screen.getByText('+ USD 50.00')).toHaveClass('positive');
   });
 
   it('merges custom className and fontSize', () => {

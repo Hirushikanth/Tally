@@ -19,7 +19,7 @@
      on both #FCF6EE and white/glass cards. */
   --tx3: #5c6a6e;
   --acc: #a14e22;
-  --acc-hover: #b45a2c;
+  --acc-hover: #ad5427;
   --acc-dim: rgba(161, 78, 34, 0.12);
   --on: #ffffff;
   --owe: #a14e22;
@@ -49,27 +49,6 @@
   --cat-misc: #8e8a80;
   --cat-settlement: #8e8a80;
 
-  /* Legacy component-facing aliases (kept so existing styles keep working) */
-  --bg-deep: var(--bg);
-  --bg-panel: var(--panel);
-  --bg-card: var(--glass);
-  --bg-card-hover: var(--glass-hover);
-  --bg-input: var(--field-bg);
-  --border-glass: var(--line);
-  --border-focus: var(--owed);
-  --gold: var(--acc);
-  --gold-soft: var(--acc);
-  --gold-bright: var(--acc-hover);
-  --gold-dim: var(--acc-dim);
-  --text-hi: var(--tx);
-  --text-mid: var(--tx2);
-  --text-low: var(--tx3);
-  --green: var(--owed);
-  --green-dim: var(--owed-dim);
-  --red: var(--owe);
-  --red-dim: var(--owe-dim);
-  --blue: var(--owed);
-
   /* Spacing scale */
   --space-1: 4px;
   --space-2: 8px;
@@ -88,10 +67,6 @@
   --radius-full: 9999px;
   --radius-card: 22px;
   --radius-modal: 24px;
-
-  /* Shadows */
-  --shadow-sm: var(--sh);
-  --shadow-glow-gold: var(--sh);
 
   /* Typography */
   --font-sans: 'Bricolage Grotesque', system-ui, sans-serif;
@@ -440,7 +415,8 @@ legend {
 }
 
 .btn-sm {
-  padding: 7px 12px;
+  min-height: 44px;
+  padding: 7px 14px;
   font-size: 12.5px;
 }
 
@@ -529,15 +505,15 @@ textarea {
 .password-toggle {
   position: absolute;
   top: 50%;
-  right: 8px;
+  right: 0;
   transform: translateY(-50%);
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 30px;
-  height: 30px;
+  width: 44px;
+  height: 44px;
   border: none;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--tx3);
   cursor: pointer;
@@ -554,7 +530,7 @@ textarea {
 }
 
 .password-input .form-input {
-  padding-right: 42px;
+  padding-right: 48px;
 }
 
 .form-input-mono {
@@ -718,24 +694,6 @@ textarea {
   border: 1px solid var(--line);
   background: var(--glass);
   color: var(--tx);
-}
-
-.badge-gold {
-  background: var(--acc-dim);
-  border-color: transparent;
-  color: var(--acc);
-}
-
-.badge-green {
-  background: var(--owed-dim);
-  border-color: transparent;
-  color: var(--owed);
-}
-
-.badge-red {
-  background: var(--owe-dim);
-  border-color: transparent;
-  color: var(--owe);
 }
 
 /* Category colour swatch used by spending/activity legends */
@@ -1144,5 +1102,11 @@ textarea {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  /* Loading spinners are the only essential motion: keep them turning. */
+  .spinner {
+    animation-duration: 1.4s !important;
+    animation-iteration-count: infinite !important;
   }
 }

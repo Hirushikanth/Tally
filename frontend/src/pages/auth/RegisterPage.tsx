@@ -116,7 +116,7 @@ export function RegisterPage() {
                 {...register('name')}
               />
               {errors.name && (
-                <span className="form-error">{errors.name.message}</span>
+                <span className="form-error" role="alert">{errors.name.message}</span>
               )}
             </div>
 
@@ -133,7 +133,7 @@ export function RegisterPage() {
                 {...register('email')}
               />
               {errors.email && (
-                <span className="form-error">{errors.email.message}</span>
+                <span className="form-error" role="alert">{errors.email.message}</span>
               )}
             </div>
 
@@ -149,7 +149,7 @@ export function RegisterPage() {
                 {...register('password')}
               />
               {errors.password && (
-                <span className="form-error">{errors.password.message}</span>
+                <span className="form-error" role="alert">{errors.password.message}</span>
               )}
             </div>
 
@@ -165,7 +165,7 @@ export function RegisterPage() {
                 {...register('confirmPassword')}
               />
               {errors.confirmPassword && (
-                <span className="form-error">
+                <span className="form-error" role="alert">
                   {errors.confirmPassword.message}
                 </span>
               )}
@@ -195,7 +195,7 @@ export function RegisterPage() {
                 ))}
               </select>
               {errors.question1 && (
-                <span className="form-error">{errors.question1.message}</span>
+                <span className="form-error" role="alert">{errors.question1.message}</span>
               )}
             </div>
 
@@ -212,7 +212,7 @@ export function RegisterPage() {
                 {...register('answer1')}
               />
               {errors.answer1 && (
-                <span className="form-error">{errors.answer1.message}</span>
+                <span className="form-error" role="alert">{errors.answer1.message}</span>
               )}
             </div>
 
@@ -236,7 +236,7 @@ export function RegisterPage() {
                 ))}
               </select>
               {errors.question2 && (
-                <span className="form-error">{errors.question2.message}</span>
+                <span className="form-error" role="alert">{errors.question2.message}</span>
               )}
             </div>
 
@@ -253,12 +253,12 @@ export function RegisterPage() {
                 {...register('answer2')}
               />
               {errors.answer2 && (
-                <span className="form-error">{errors.answer2.message}</span>
+                <span className="form-error" role="alert">{errors.answer2.message}</span>
               )}
             </div>
 
             {serverError && (
-              <div className="auth-server-error">{serverError}</div>
+              <div className="auth-server-error" role="alert">{serverError}</div>
             )}
 
             <Button

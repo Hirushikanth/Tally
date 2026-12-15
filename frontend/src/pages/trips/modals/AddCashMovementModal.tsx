@@ -87,8 +87,14 @@ export function AddCashMovementModal({
       <form className="modal-form" onSubmit={handleSubmit(onSubmit)} noValidate>
           {/* Type toggle — one shared form, label-only difference */}
           <div className="form-group">
-            <div className="form-label">What kind of payment</div>
-            <div className="split-tabs">
+            <div className="form-label" id="cash-type-label">
+              What kind of payment
+            </div>
+            <div
+              className="split-tabs"
+              role="group"
+              aria-labelledby="cash-type-label"
+            >
               <button
                 type="button"
                 className={`split-tab ${type === 'SETTLEMENT' ? 'active' : ''}`}
@@ -125,7 +131,7 @@ export function AddCashMovementModal({
                 ))}
               </select>
               {errors.cashPayerMemberId && (
-                <span className="form-error">{errors.cashPayerMemberId.message}</span>
+                <span className="form-error" role="alert">{errors.cashPayerMemberId.message}</span>
               )}
             </div>
 
@@ -146,7 +152,7 @@ export function AddCashMovementModal({
                 ))}
               </select>
               {errors.cashReceiverMemberId && (
-                <span className="form-error">{errors.cashReceiverMemberId.message}</span>
+                <span className="form-error" role="alert">{errors.cashReceiverMemberId.message}</span>
               )}
             </div>
           </div>
@@ -168,7 +174,7 @@ export function AddCashMovementModal({
               />
             </div>
             {errors.amount && (
-              <span className="form-error">{errors.amount.message}</span>
+              <span className="form-error" role="alert">{errors.amount.message}</span>
             )}
           </div>
 

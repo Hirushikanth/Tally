@@ -54,10 +54,10 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           }}
         >
           <div style={{ fontSize: 40 }}>😵</div>
-          <h1 style={{ fontSize: 20, fontWeight: 600, color: 'var(--text-hi)' }}>
+          <h1 style={{ fontSize: 20, fontWeight: 600, color: 'var(--tx)' }}>
             Something went wrong
           </h1>
-          <p style={{ fontSize: 14, color: 'var(--text-low)', maxWidth: 420 }}>
+          <p style={{ fontSize: 14, color: 'var(--tx3)', maxWidth: 420 }}>
             An unexpected error occurred while rendering this page. Reload to
             try again.
           </p>

@@ -89,7 +89,7 @@ export function AddLoanModal({ open, tripId, members, currency, currentMemberId,
                 ))}
               </select>
               {errors.lenderMemberId && (
-                <span className="form-error">{errors.lenderMemberId.message}</span>
+                <span className="form-error" role="alert">{errors.lenderMemberId.message}</span>
               )}
             </div>
 
@@ -110,7 +110,7 @@ export function AddLoanModal({ open, tripId, members, currency, currentMemberId,
                 ))}
               </select>
               {errors.borrowerMemberId && (
-                <span className="form-error">{errors.borrowerMemberId.message}</span>
+                <span className="form-error" role="alert">{errors.borrowerMemberId.message}</span>
               )}
             </div>
           </div>
@@ -132,7 +132,7 @@ export function AddLoanModal({ open, tripId, members, currency, currentMemberId,
               />
             </div>
             {errors.amount && (
-              <span className="form-error">{errors.amount.message}</span>
+              <span className="form-error" role="alert">{errors.amount.message}</span>
             )}
           </div>
 

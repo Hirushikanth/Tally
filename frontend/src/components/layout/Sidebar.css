@@ -46,8 +46,10 @@
 }
 
 .sidebar-nav-item {
-  display: block;
+  display: flex;
+  align-items: center;
   width: 100%;
+  min-height: 44px;
   text-align: left;
   padding: 10px 12px;
   border-radius: 10px;
@@ -109,7 +111,7 @@
   justify-content: space-between;
   gap: 8px;
   width: 100%;
-  min-height: 36px;
+  min-height: 44px;
   padding: 8px 10px;
   border-radius: 10px;
   border: 1px solid transparent;
@@ -143,7 +145,7 @@
 
 .sidebar-trip-chip.new-trip:hover {
   background: var(--acc-dim);
-  color: var(--acc);
+  color: var(--tx);
 }
 
 .sidebar-new-trip-label {
@@ -220,8 +222,8 @@
 }
 
 .sidebar-icon-btn {
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   border-radius: 10px;
   display: inline-flex;
   align-items: center;
@@ -284,6 +286,7 @@
   bottom: 0;
   z-index: 100;
   max-height: min(86vh, 720px);
+  max-height: min(86dvh, 720px);
   overflow-y: auto;
   background: var(--panel);
   color: var(--tx);
@@ -490,7 +493,7 @@
 
 .more-new-trip:hover {
   background: var(--acc-dim);
-  color: var(--acc);
+  color: var(--tx);
 }
 
 /* ============================================================

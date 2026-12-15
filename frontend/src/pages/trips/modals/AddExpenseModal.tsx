@@ -269,7 +269,7 @@ export function AddExpenseModal({
               />
             </div>
             {errors.amount && (
-              <span className="form-error">{errors.amount.message}</span>
+              <span className="form-error" role="alert">{errors.amount.message}</span>
             )}
           </div>
 
@@ -308,8 +308,14 @@ export function AddExpenseModal({
 
           {/* Who paid (multi-payer) */}
           <div className="form-group">
-            <div className="form-label">Who paid</div>
-            <div className="payer-list">
+            <div className="form-label" id="exp-who-paid-label">
+              Who paid
+            </div>
+            <div
+              className="payer-list"
+              role="group"
+              aria-labelledby="exp-who-paid-label"
+            >
               {members.map((m) => {
                 const isPayer = parseMinor(payerAmounts[m.id]) > 0;
                 return (
@@ -317,6 +323,7 @@ export function AddExpenseModal({
                     <button
                       type="button"
                       className="payer-toggle"
+                      aria-label={m.user.name}
                       aria-pressed={isPayer}
                       onClick={() => togglePayer(m.id)}
                     >
@@ -330,6 +337,7 @@ export function AddExpenseModal({
                         type="number"
                         step="0.01"
                         min="0"
+                        aria-label={`Amount paid by ${m.user.name}`}
                         className="form-input form-input-mono payer-amount-input"
                         placeholder="0.00"
                         value={payerAmounts[m.id] ?? ''}
@@ -357,8 +365,14 @@ export function AddExpenseModal({
 
           {/* Split method */}
           <div className="form-group">
-            <div className="form-label">Split method</div>
-            <div className="split-tabs">
+            <div className="form-label" id="exp-split-method-label">
+              Split method
+            </div>
+            <div
+              className="split-tabs"
+              role="group"
+              aria-labelledby="exp-split-method-label"
+            >
               {SPLIT_METHODS.map((m) => (
                 <button
                   key={m.value}
@@ -375,8 +389,14 @@ export function AddExpenseModal({
 
           {/* Participants + per-person inputs */}
           <div className="form-group">
-            <div className="form-label">Split among</div>
-            <div className="participant-grid">
+            <div className="form-label" id="exp-split-among-label">
+              Split among
+            </div>
+            <div
+              className="participant-grid"
+              role="group"
+              aria-labelledby="exp-split-among-label"
+            >
               {members.map((m) => {
                 const selected = participants.includes(m.id);
                 return (
@@ -410,6 +430,7 @@ export function AddExpenseModal({
                           type="number"
                           step="0.1"
                           min="0"
+                          aria-label={`Percentage for ${m.user.name}`}
                           className="form-input form-input-mono split-number-input"
                           placeholder="0"
                           value={percentValues[id] ?? ''}
@@ -437,6 +458,7 @@ export function AddExpenseModal({
                           type="number"
                           step="0.01"
                           min="0"
+                          aria-label={`Exact amount for ${m.user.name}`}
                           className="form-input form-input-mono split-number-input"
                           placeholder="0.00"
                           value={exactValues[id] ?? ''}
@@ -462,6 +484,7 @@ export function AddExpenseModal({
                           type="number"
                           step="0.5"
                           min="0"
+                          aria-label={`Shares for ${m.user.name}`}
                           className="form-input form-input-mono split-number-input"
                           placeholder="1"
                           value={shareValues[id] ?? ''}

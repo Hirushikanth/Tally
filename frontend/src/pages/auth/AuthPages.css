@@ -176,15 +176,19 @@
 }
 
 .auth-text-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  min-height: 44px;
   background: none;
   border: none;
-  padding: 0;
+  padding: 0 8px;
   color: var(--acc);
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
   transition: color var(--transition-fast);
-  align-self: center;
 }
 
 .auth-text-button:hover {

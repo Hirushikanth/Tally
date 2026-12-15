@@ -76,7 +76,7 @@ export function LoginPage() {
                 {...register('email')}
               />
               {errors.email && (
-                <span className="form-error">{errors.email.message}</span>
+                <span className="form-error" role="alert">{errors.email.message}</span>
               )}
             </div>
 
@@ -92,7 +92,7 @@ export function LoginPage() {
                 {...register('password')}
               />
               {errors.password && (
-                <span className="form-error">{errors.password.message}</span>
+                <span className="form-error" role="alert">{errors.password.message}</span>
               )}
             </div>
 
@@ -103,7 +103,7 @@ export function LoginPage() {
             </div>
 
             {serverError && (
-              <div className="auth-server-error">{serverError}</div>
+              <div className="auth-server-error" role="alert">{serverError}</div>
             )}
 
             <Button

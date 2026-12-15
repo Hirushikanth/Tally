@@ -63,7 +63,7 @@ export function AddMemberModal({ open, tripId, onClose }: Props) {
               {...register('email')}
             />
             {errors.email && (
-              <span className="form-error">{errors.email.message}</span>
+              <span className="form-error" role="alert">{errors.email.message}</span>
             )}
             <span className="form-hint">
               They must already have a Tally account.
