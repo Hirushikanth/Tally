@@ -257,7 +257,7 @@ describe('Phase 9 — Full Journey & Read Path E2E', () => {
         })
         .expect(201);
 
-      // Page 1 (newest first): +2500 at running 3500; +1000 at running 1000
+      // Page 1 (globally newest first): -1500 at running 2000; +2500 at running 3500
       const pageOne = await supertest(app.getHttpServer())
         .get(`/trips/${tripId}/ledger/members/${kasunMemberId}?page=1&pageSize=2`)
         .set('Authorization', `Bearer ${ownerToken}`)
@@ -265,19 +265,32 @@ describe('Phase 9 — Full Journey & Read Path E2E', () => {
       expect(pageOne.body.total).toBe(3);
       expect(pageOne.body.currentBalance).toBe(2000);
       expect(pageOne.body.items).toHaveLength(2);
-      expect(pageOne.body.items[0].amount).toBe(2500);
-      expect(pageOne.body.items[0].runningBalance).toBe(3500);
-      expect(pageOne.body.items[1].amount).toBe(1000);
-      expect(pageOne.body.items[1].runningBalance).toBe(1000);
+      expect(pageOne.body.items[0].amount).toBe(-1500);
+      expect(pageOne.body.items[0].runningBalance).toBe(2000);
+      expect(pageOne.body.items[1].amount).toBe(2500);
+      expect(pageOne.body.items[1].runningBalance).toBe(3500);
 
-      // Page 2: newest (and only) entry -1500 at running 2000
+      // Page 2: oldest (and only) entry +1000 at running 1000
       const pageTwo = await supertest(app.getHttpServer())
         .get(`/trips/${tripId}/ledger/members/${kasunMemberId}?page=2&pageSize=2`)
         .set('Authorization', `Bearer ${ownerToken}`)
         .expect(200);
       expect(pageTwo.body.items).toHaveLength(1);
-      expect(pageTwo.body.items[0].amount).toBe(-1500);
-      expect(pageTwo.body.items[0].runningBalance).toBe(2000);
+      expect(pageTwo.body.items[0].amount).toBe(1000);
+      expect(pageTwo.body.items[0].runningBalance).toBe(1000);
+
+      // Pages concatenate into the same order as the unpaginated ledger.
+      const fullLedger = await supertest(app.getHttpServer())
+        .get(`/trips/${tripId}/ledger/members/${kasunMemberId}?page=1&pageSize=50`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .expect(200);
+      expect(
+        [...pageOne.body.items, ...pageTwo.body.items].map(
+          (i: { postingId: string }) => i.postingId,
+        ),
+      ).toEqual(
+        fullLedger.body.items.map((i: { postingId: string }) => i.postingId),
+      );
     });
 
     it('trims trip name and description on create', async () => {

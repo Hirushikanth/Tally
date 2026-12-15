@@ -107,9 +107,12 @@ export class LedgerService {
 
   /**
    * GET /trips/:tripId/ledger/members/:memberId
-   * Returns a member's ledger: all postings where memberId = X, ordered by time with running balance.
-   * Paginated — running balances stay correct across pages (the sum of all
-   * postings before the window is fetched and accumulated from).
+   * Returns a member's ledger: all postings where memberId = X, globally
+   * newest-first, with each entry's running balance (computed chronologically
+   * up to and including that posting).
+   * Paginated — running balances stay exact on every page (the sum of all
+   * postings newer than the window is subtracted from the current balance
+   * while walking the page backwards in time).
    */
   async getMemberLedger(
     tripId: string,
@@ -141,11 +144,11 @@ export class LedgerService {
 
     const { page, pageSize, skip } = resolvePagination(query);
     const orderBy: Prisma.PostingOrderByWithRelationInput[] = [
-      { createdAt: 'asc' },
-      { id: 'asc' },
+      { createdAt: 'desc' },
+      { id: 'desc' },
     ];
 
-    const [total, postings, priorPostings, finalSum] = await Promise.all([
+    const [total, postings, newerPostings, finalSum] = await Promise.all([
       this.prisma.posting.count({ where: { memberId } }),
       this.prisma.posting.findMany({
         where: { memberId },
@@ -166,8 +169,9 @@ export class LedgerService {
           },
         },
       }),
-      // Amounts of every posting strictly before this page's window, so
-      // runningBalance stays exact no matter which page is requested.
+      // Amounts of every posting strictly newer than this page's window.
+      // Subtracting their sum from currentBalance gives the running balance
+      // immediately after the newest posting in the window.
       // take: 0 is valid and returns an empty array when skip === 0.
       this.prisma.posting.findMany({
         where: { memberId },
@@ -183,10 +187,10 @@ export class LedgerService {
     ]);
 
     const currentBalance = finalSum._sum.amount ?? 0;
-    let runningBalance = priorPostings.reduce((sum, p) => sum + p.amount, 0);
+    let runningBalance =
+      currentBalance - newerPostings.reduce((sum, p) => sum + p.amount, 0);
     const entries: MemberLedgerEntryDto[] = postings.map((posting) => {
-      runningBalance += posting.amount;
-      return {
+      const entry = {
         postingId: posting.id,
         amount: posting.amount,
         createdAt: posting.createdAt,
@@ -203,13 +207,16 @@ export class LedgerService {
           refundOfId: posting.businessEvent.refundOfId,
         },
       };
+      // Next entry is chronologically earlier, so undo this posting's amount.
+      runningBalance -= posting.amount;
+      return entry;
     });
 
     return {
       memberId: member.id,
       userName: member.user.name,
       currentBalance,
-      ...paginate(entries.reverse(), total, page, pageSize),
+      ...paginate(entries, total, page, pageSize),
     };
   }
 

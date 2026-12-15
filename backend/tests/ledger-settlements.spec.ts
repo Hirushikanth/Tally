@@ -279,7 +279,19 @@ describe('Phase 5 — Read Path & Debt Simplification', () => {
     });
 
     describe('getMemberLedger', () => {
-      it('returns paginated postings in reverse chronological order with accurately computed running balances', async () => {
+      const event = (id: string, createdAt: Date) => ({
+        id,
+        type: 'SHARED_EXPENSE',
+        notes: null,
+        category: null,
+        amount: 4000,
+        createdAt,
+        createdById: 'u1',
+        createdBy: { id: 'u1', name: 'Alice', email: 'a@t.com' },
+        refundOfId: null,
+      });
+
+      it('returns paginated postings newest-first with accurately computed running balances', async () => {
         mockPrisma.member.findFirst.mockResolvedValue({
           id: 'm1',
           user: { id: 'u1', name: 'Alice', email: 'alice@test.com' },
@@ -292,43 +304,33 @@ describe('Phase 5 — Read Path & Debt Simplification', () => {
         const createdDate1 = new Date('2026-01-01T10:00:00Z');
         const createdDate2 = new Date('2026-01-02T10:00:00Z');
 
-        const postings = [
-          {
-            id: 'p1',
-            amount: 8000,
-            createdAt: createdDate1,
-            businessEvent: {
-              id: 'e1',
-              type: 'SHARED_EXPENSE',
-              notes: 'Hotel',
-              category: 'Accommodation',
-              amount: 10000,
-              createdAt: createdDate1,
-              createdById: 'u1',
-              createdBy: { id: 'u1', name: 'Alice', email: 'alice@test.com' },
-              refundOfId: null,
-            },
+        const p1 = {
+          id: 'p1',
+          amount: 8000,
+          createdAt: createdDate1,
+          businessEvent: {
+            ...event('e1', createdDate1),
+            notes: 'Hotel',
+            category: 'Accommodation',
+            amount: 10000,
           },
-          {
-            id: 'p2',
-            amount: -2000,
-            createdAt: createdDate2,
-            businessEvent: {
-              id: 'e2',
-              type: 'SHARED_EXPENSE',
-              notes: 'Dinner',
-              category: 'Food',
-              amount: 4000,
-              createdAt: createdDate2,
-              createdById: 'u2',
-              createdBy: { id: 'u2', name: 'Bob', email: 'bob@test.com' },
-              refundOfId: null,
-            },
+        };
+        const p2 = {
+          id: 'p2',
+          amount: -2000,
+          createdAt: createdDate2,
+          businessEvent: {
+            ...event('e2', createdDate2),
+            createdById: 'u2',
+            createdBy: { id: 'u2', name: 'Bob', email: 'bob@test.com' },
+            notes: 'Dinner',
+            category: 'Food',
           },
-        ];
-        // First findMany = the page window; second = prior-sum probe (take: 0 on page 1).
+        };
+
+        // Page window query returns descending order; newer-sum probe is empty on page 1.
         mockPrisma.posting.findMany
-          .mockResolvedValueOnce(postings)
+          .mockResolvedValueOnce([p2, p1])
           .mockResolvedValueOnce([]);
 
         const result = await service.getMemberLedger('trip-1', 'm1');
@@ -340,7 +342,22 @@ describe('Phase 5 — Read Path & Debt Simplification', () => {
         expect(result.page).toBe(1);
         expect(result.pageSize).toBe(50);
 
-        // Result items are reversed (newest first)
+        expect(mockPrisma.posting.findMany).toHaveBeenNthCalledWith(
+          1,
+          expect.objectContaining({
+            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+            skip: 0,
+            take: 50,
+          }),
+        );
+        expect(mockPrisma.posting.findMany).toHaveBeenNthCalledWith(
+          2,
+          expect.objectContaining({
+            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+            take: 0,
+          }),
+        );
+
         expect(result.items).toHaveLength(2);
         expect(result.items[0].postingId).toBe('p2');
         expect(result.items[0].runningBalance).toBe(6000);
@@ -348,7 +365,7 @@ describe('Phase 5 — Read Path & Debt Simplification', () => {
         expect(result.items[1].runningBalance).toBe(8000);
       });
 
-      it('keeps running balances exact on later pages (prior-sum baseline)', async () => {
+      it('returns newest entries on page 1 and composes correctly across pages', async () => {
         mockPrisma.member.findFirst.mockResolvedValue({
           id: 'm1',
           user: { id: 'u1', name: 'Alice', email: 'alice@test.com' },
@@ -359,34 +376,56 @@ describe('Phase 5 — Read Path & Debt Simplification', () => {
         });
 
         const created = new Date('2026-01-01T10:00:00Z');
-        mockPrisma.posting.findMany
-          .mockResolvedValueOnce([
-            // Page 2 window: the two newest postings
-            {
-              id: 'p2',
-              amount: -2000,
-              createdAt: created,
-              businessEvent: { id: 'e2', type: 'SHARED_EXPENSE', notes: null, category: null, amount: 4000, createdAt: created, createdById: 'u1', createdBy: { id: 'u1', name: 'Alice', email: 'a@t.com' }, refundOfId: null },
-            },
-            {
-              id: 'p3',
-              amount: 1000,
-              createdAt: created,
-              businessEvent: { id: 'e3', type: 'LOAN', notes: null, category: null, amount: 1000, createdAt: created, createdById: 'u1', createdBy: { id: 'u1', name: 'Alice', email: 'a@t.com' }, refundOfId: null },
-            },
-          ])
-          // Prior sum probe: one older posting of +8000 sits before the window
-          .mockResolvedValueOnce([{ amount: 8000 }]);
+        const p3 = {
+          id: 'p3',
+          amount: 1000,
+          createdAt: created,
+          businessEvent: event('e3', created),
+        };
+        const p2 = {
+          id: 'p2',
+          amount: -2000,
+          createdAt: created,
+          businessEvent: event('e2', created),
+        };
+        const p1 = {
+          id: 'p1',
+          amount: 8000,
+          createdAt: created,
+          businessEvent: event('e1', created),
+        };
 
-        const result = await service.getMemberLedger('trip-1', 'm1', {
+        // Page 1 (newest window) = [p3, p2]; nothing newer than the window.
+        mockPrisma.posting.findMany
+          .mockResolvedValueOnce([p3, p2])
+          .mockResolvedValueOnce([]);
+        const pageOne = await service.getMemberLedger('trip-1', 'm1', {
+          page: 1,
+          pageSize: 2,
+        });
+        expect(pageOne.items.map((i) => i.postingId)).toEqual(['p3', 'p2']);
+        expect(pageOne.items.map((i) => i.runningBalance)).toEqual([7000, 6000]);
+
+        mockPrisma.posting.findMany.mockReset();
+        // Page 2 = only p1; newer-sum probe = p3 + p2 = -1000.
+        mockPrisma.posting.findMany
+          .mockResolvedValueOnce([p1])
+          .mockResolvedValueOnce([{ amount: 1000 }, { amount: -2000 }]);
+        const pageTwo = await service.getMemberLedger('trip-1', 'm1', {
           page: 2,
           pageSize: 2,
         });
-
-        expect(result.items).toHaveLength(2);
-        expect(result.items[0].runningBalance).toBe(7000); // 8000 - 2000 + 1000 (p3, newest)
-        expect(result.items[1].runningBalance).toBe(6000); // 8000 - 2000 (p2)
-        expect(result.currentBalance).toBe(7000);
+        expect(mockPrisma.posting.findMany).toHaveBeenNthCalledWith(
+          2,
+          expect.objectContaining({
+            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+            take: 2,
+          }),
+        );
+        expect(pageTwo.items).toHaveLength(1);
+        expect(pageTwo.items[0].postingId).toBe('p1');
+        expect(pageTwo.items[0].runningBalance).toBe(8000); // 7000 - (-1000)
+        expect(pageTwo.currentBalance).toBe(7000);
       });
 
       it('throws NotFoundException when member does not exist in trip', async () => {
