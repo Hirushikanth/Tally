@@ -139,7 +139,7 @@ export function SettingsPage() {
 
       <div className="settings-grid">
         <section className="glass settings-card settings-appearance">
-          <div className="settings-card-title">Appearance</div>
+          <h2 className="settings-card-title">Appearance</h2>
           <p className="settings-card-sub">
             Choose the look of Tally. Your choice is saved on this device.
           </p>
@@ -197,7 +197,7 @@ export function SettingsPage() {
         </section>
 
         <section className="glass settings-card">
-          <div className="settings-card-title">Change password</div>
+          <h2 className="settings-card-title">Change password</h2>
           <p className="settings-card-sub">
             You'll be asked for your current password first. Other devices are
             signed out.
@@ -283,7 +283,7 @@ export function SettingsPage() {
         </section>
 
         <section className="glass settings-card">
-          <div className="settings-card-title">Security questions</div>
+          <h2 className="settings-card-title">Security questions</h2>
           <p className="settings-card-sub">
             Used to recover your account if you forget your password.
           </p>

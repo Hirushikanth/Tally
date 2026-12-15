@@ -104,7 +104,7 @@
   --text-display: clamp(36px, 5.4vw, 60px);
 
   /* Layout */
-  --sidebar-width: 230px;
+  --sidebar-width: 208px;
 
   /* Transitions */
   --transition-fast: 0.15s ease;
@@ -565,6 +565,25 @@ textarea {
   font-size: 12px;
   color: var(--owe);
   margin-top: 2px;
+}
+
+.auth-success,
+.auth-server-error {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  font-size: 13px;
+  line-height: 1.45;
+  padding: 10px 14px;
+}
+
+.auth-success {
+  background: var(--owed-dim);
+  color: var(--owed);
+}
+
+.auth-server-error {
+  background: var(--owe-dim);
+  color: var(--owe);
 }
 
 .form-select {
@@ -1046,9 +1065,11 @@ textarea {
   .modal {
     padding: var(--space-6);
   }
+}
 
+@media (max-width: 820px) {
   .toast-container {
-    bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
     width: calc(100vw - 32px);
     align-items: center;
   }
@@ -1069,14 +1090,6 @@ textarea {
     max-height: 92vh;
     border-radius: var(--radius-modal) var(--radius-modal) 0 0;
     padding: var(--space-6) var(--space-5);
-  }
-
-  .auth-page {
-    padding: 16px;
-  }
-
-  .auth-card {
-    padding: 28px 24px;
   }
 }
 

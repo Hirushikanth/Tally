@@ -7,10 +7,9 @@ import { authApi } from '@/api/auth';
 import { useAuthStore } from '@/store/auth.store';
 import { Button } from '@/components/common/Button';
 import { PasswordInput } from '@/components/common/PasswordInput';
-import { BrandMark } from '@/components/common/BrandMark';
+import { AuthLayout } from './AuthLayout';
 import { getApiErrorMessage } from '@/api/errors';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
-import './AuthPages.css';
 
 const loginSchema = z.object({
   email: z.string().trim().email('Enter a valid email'),
@@ -51,15 +50,7 @@ export function LoginPage() {
   };
 
   return (
-    <>
-      <div className="auth-page">
-        <div className="auth-card glass">
-          {/* Brand */}
-          <div className="auth-brand">
-            <BrandMark className="auth-brand-mark" size={30} />
-            <div className="auth-brand-name">tally</div>
-          </div>
-
+    <AuthLayout>
           <div className="auth-header">
             <h1 className="auth-title">Welcome back</h1>
             <p className="auth-subtitle">Sign in to your account to continue</p>
@@ -132,8 +123,6 @@ export function LoginPage() {
               Create an account
             </Link>
           </p>
-        </div>
-      </div>
-    </>
+    </AuthLayout>
   );
 }

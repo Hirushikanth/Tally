@@ -7,7 +7,7 @@ import { authApi } from '@/api/auth';
 import { useAuthStore } from '@/store/auth.store';
 import { Button } from '@/components/common/Button';
 import { PasswordInput } from '@/components/common/PasswordInput';
-import { BrandMark } from '@/components/common/BrandMark';
+import { AuthLayout } from './AuthLayout';
 import { getApiErrorMessage } from '@/api/errors';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import {
@@ -15,7 +15,6 @@ import {
   SECURITY_QUESTIONS,
 } from './securityQuestions';
 import { passwordSchema } from '@/lib/password';
-import './AuthPages.css';
 
 const registerSchema = z
   .object({
@@ -95,15 +94,7 @@ export function RegisterPage() {
   };
 
   return (
-    <>
-      <div className="auth-page">
-        <div className="auth-card glass">
-          {/* Brand */}
-          <div className="auth-brand">
-            <BrandMark className="auth-brand-mark" size={30} />
-            <div className="auth-brand-name">tally</div>
-          </div>
-
+    <AuthLayout>
           <div className="auth-header">
             <h1 className="auth-title">Create your account</h1>
             <p className="auth-subtitle">
@@ -287,8 +278,6 @@ export function RegisterPage() {
               Sign in
             </Link>
           </p>
-        </div>
-      </div>
-    </>
+    </AuthLayout>
   );
 }

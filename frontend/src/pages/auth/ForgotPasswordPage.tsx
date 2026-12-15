@@ -7,11 +7,10 @@ import { authApi } from '@/api/auth';
 import type { SecurityQuestion } from '@/api/types';
 import { Button } from '@/components/common/Button';
 import { PasswordInput } from '@/components/common/PasswordInput';
-import { BrandMark } from '@/components/common/BrandMark';
+import { AuthLayout } from './AuthLayout';
 import { getApiErrorMessage } from '@/api/errors';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { confirmPasswordSchema } from '@/lib/password';
-import './AuthPages.css';
 
 type Step = 'email' | 'answers' | 'new-password' | 'done';
 
@@ -122,14 +121,7 @@ export function ForgotPasswordPage() {
   };
 
   return (
-    <>
-      <div className="auth-page">
-        <div className="auth-card glass">
-          <div className="auth-brand">
-            <BrandMark className="auth-brand-mark" size={30} />
-            <div className="auth-brand-name">tally</div>
-          </div>
-
+    <AuthLayout>
           {step === 'email' && (
             <>
               <div className="auth-header">
@@ -333,8 +325,6 @@ export function ForgotPasswordPage() {
               </Link>
             </p>
           )}
-        </div>
-      </div>
-    </>
+    </AuthLayout>
   );
 }
