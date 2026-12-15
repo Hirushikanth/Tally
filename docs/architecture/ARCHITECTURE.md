@@ -2,7 +2,7 @@
 
 > This document describes how TripLedger is built, not what it must guarantee.
 > For the non-negotiable accounting rules this architecture must never violate,
-> see `ACCOUNTING.md`. If this document and ACCOUNTING.md conflict, ACCOUNTING.md wins.
+> see `docs/accounting/ACCOUNTING.md`. If this document and docs/accounting/ACCOUNTING.md conflict, docs/accounting/ACCOUNTING.md wins.
 
 Version: 1.0
 Stack: React/Vite/TS (frontend) · NestJS/TS (backend) · PostgreSQL via Prisma (database) · Neon / Render / Vercel (hosting)
@@ -75,7 +75,7 @@ Four layers, one direction of dependency: **Controllers → Services → Posting
 This is where request handling actually happens:
 
 - **Authorization** (can *this* member perform *this* action on *this* trip? — see §7 Permissions).
-- **Splitting up the incoming payload** into (a) financial facts passed to the Posting Engine and (b) metadata (`category`, `notes`, `attachments`) attached directly to the `BusinessEvent` row — this is ACCOUNTING.md §3.8.1's data-isolation rule, enforced structurally here.
+- **Splitting up the incoming payload** into (a) financial facts passed to the Posting Engine and (b) metadata (`category`, `notes`, `attachments`) attached directly to the `BusinessEvent` row — this is docs/accounting/ACCOUNTING.md §3.8.1's data-isolation rule, enforced structurally here.
 - **Calling the Posting Engine** to compute postings.
 - **Calling the Repository layer** to persist the `BusinessEvent` + `Posting[]` atomically.
 - Translating domain errors (e.g. "zero-sum violated") into clean HTTP error responses.
@@ -85,14 +85,14 @@ Services are the only layer allowed to know about both "the outside world" (HTTP
 ### 3.3 Posting Engine (the accounting core)
 
 - **Pure functions.** Given a Business Event's financial facts, return an array of `{ memberId, amount }` postings. No database access, no HTTP, no side effects.
-- One function per event type (`computeSharedExpensePostings`, `computeCashMovementPostings`, `computeRefundPostings`, `computeAdjustmentPostings`), all funneled through a single `validateZeroSum(postings)` guard before anything is returned (ACCOUNTING.md §3.4.1).
+- One function per event type (`computeSharedExpensePostings`, `computeCashMovementPostings`, `computeRefundPostings`, `computeAdjustmentPostings`), all funneled through a single `validateZeroSum(postings)` guard before anything is returned (docs/accounting/ACCOUNTING.md §3.4.1).
 - **Repayment and Settlement share `computeCashMovementPostings`** — the event `type` string is passed through only as a label for the DB row, never branched on inside the function (§3.5.1).
 - This layer is the easiest to unit-test exhaustively (see §8) precisely because it has no side effects — every test is `input in → postings out`, no mocking required.
 
 ### 3.4 Repository Layer (persistence)
 
 - Wraps Prisma. The **only** place `PrismaClient` is imported outside of this layer.
-- Responsible for the atomic transaction: `BusinessEvent` create + `Posting[]` createMany, in one `db.$transaction(...)` block (ACCOUNTING.md §3.4.2). If the Posting Engine or the zero-sum check throws, the transaction rolls back — no partial state, ever.
+- Responsible for the atomic transaction: `BusinessEvent` create + `Posting[]` createMany, in one `db.$transaction(...)` block (docs/accounting/ACCOUNTING.md §3.4.2). If the Posting Engine or the zero-sum check throws, the transaction rolls back — no partial state, ever.
 - Never calls `.update()` or `.delete()` on `Posting` or `BusinessEvent` tables — this is enforced twice: once here by convention/lint rule, and again at the database level by the `REVOKE` statements in `migration_enforce_invariants.sql`. Defense in depth, not redundancy for its own sake.
 
 ---
@@ -151,9 +151,9 @@ This is the *only* path by which a Posting is ever created. There is no admin pa
 
 Reads are architecturally simpler and deliberately kept separate from the write path (a lightweight CQRS split, without the full ceremony of a separate read database):
 
-- **Member balance** = `SELECT SUM(amount) FROM "Posting" WHERE "memberId" = X`, optionally served from `BalanceSnapshot` for speed, always reconcilable against the live sum (ACCOUNTING.md §3.2).
-- **Member ledger view** = `SELECT * FROM "Posting" WHERE "memberId" = X ORDER BY "createdAt"`, joined to `BusinessEvent` for display context. This *is* "the member's ledger" — a filtered query, not a separate stored structure (§3.1 of ACCOUNTING.md).
-- **Debt simplification / settlement suggestions** = computed on demand from current balances, never persisted as a transaction unless the user actually acts on it (ACCOUNTING.md §3.7). This lives in its own `SettlementSuggestionService`, which reads balances but never writes postings.
+- **Member balance** = `SELECT SUM(amount) FROM "Posting" WHERE "memberId" = X`, optionally served from `BalanceSnapshot` for speed, always reconcilable against the live sum (docs/accounting/ACCOUNTING.md §3.2).
+- **Member ledger view** = `SELECT * FROM "Posting" WHERE "memberId" = X ORDER BY "createdAt"`, joined to `BusinessEvent` for display context. This *is* "the member's ledger" — a filtered query, not a separate stored structure (§3.1 of docs/accounting/ACCOUNTING.md).
+- **Debt simplification / settlement suggestions** = computed on demand from current balances, never persisted as a transaction unless the user actually acts on it (docs/accounting/ACCOUNTING.md §3.7). This lives in its own `SettlementSuggestionService`, which reads balances but never writes postings.
 - **BalanceSnapshot rebuild job** = a scheduled/triggerable job that recomputes and overwrites the cache table from `Posting`. It's the only code path allowed to write to `BalanceSnapshot`, and it's safe to run at any time or delete the whole table, because it's a pure projection.
 
 ---
@@ -224,7 +224,7 @@ backend/
 │       └── ..._enforce_invariants.sql
 │
 ├── tests/
-│   ├── posting-engine.spec.ts         # maps 1:1 to ACCOUNTING.md §3.9
+│   ├── posting-engine.spec.ts         # maps 1:1 to docs/accounting/ACCOUNTING.md §3.9
 │   ├── events.service.spec.ts
 │   └── events.e2e-spec.ts
 │
@@ -252,11 +252,11 @@ Carried over from the original concept doc, made concrete:
 
 ---
 
-## 8. Testing Strategy (maps directly to ACCOUNTING.md §3.9)
+## 8. Testing Strategy (maps directly to docs/accounting/ACCOUNTING.md §3.9)
 
 | Layer | What's tested | How |
 |---|---|---|
-| Posting Engine | Every posting rule in ACCOUNTING.md §3.5, table-driven | Pure unit tests, no mocks, no DB — fastest and most valuable tests in the codebase |
+| Posting Engine | Every posting rule in docs/accounting/ACCOUNTING.md §3.5, table-driven | Pure unit tests, no mocks, no DB — fastest and most valuable tests in the codebase |
 | Repository | Zero-sum and append-only invariants actually reject bad writes | Integration tests against a real (test) Postgres instance — these must NOT mock Prisma, since the whole point is confirming the DB triggers fire |
 | Service | Authorization rules, metadata/financial-fact splitting | Unit tests with a mocked Repository and Posting Engine |
 | E2E | Full HTTP round trip for each event type, plus the "member not found," "refund without refundOfId," "postings don't sum to zero" rejection paths | Supertest against a running Nest app + test DB |
@@ -299,9 +299,9 @@ frontend/
 └── package.json
 ```
 
-**Critical rule carried from ACCOUNTING.md §3.8:** no component, store, or API function on the frontend ever references "debit," "credit," "posting," or "journal entry." The UI vocabulary is strictly: paid, owes, is owed, lent, borrowed, refunded, settled. If a design mock or component name introduces accounting jargon, that's a sign the abstraction is leaking.
+**Critical rule carried from docs/accounting/ACCOUNTING.md §3.8:** no component, store, or API function on the frontend ever references "debit," "credit," "posting," or "journal entry." The UI vocabulary is strictly: paid, owes, is owed, lent, borrowed, refunded, settled. If a design mock or component name introduces accounting jargon, that's a sign the abstraction is leaking.
 
-**State split**: Zustand owns things the server doesn't know about (which form tab is open, draft input). TanStack Query owns everything that comes from the API (balances, ledger entries, trip data) and handles caching/invalidation/refetch — these are not interchangeable, and mixing them (e.g. storing fetched balances in Zustand) reintroduces manual cache-sync bugs of exactly the kind ACCOUNTING.md's single-ledger model was designed to avoid at the data layer.
+**State split**: Zustand owns things the server doesn't know about (which form tab is open, draft input). TanStack Query owns everything that comes from the API (balances, ledger entries, trip data) and handles caching/invalidation/refetch — these are not interchangeable, and mixing them (e.g. storing fetched balances in Zustand) reintroduces manual cache-sync bugs of exactly the kind docs/accounting/ACCOUNTING.md's single-ledger model was designed to avoid at the data layer.
 
 ---
 
@@ -343,7 +343,7 @@ A `DomainErrorFilter` (Nest exception filter) is the single place that maps inte
 
 ## 12. What This Architecture Deliberately Does Not Do (yet)
 
-Consistent with ACCOUNTING.md §4's non-goals:
+Consistent with docs/accounting/ACCOUNTING.md §4's non-goals:
 
 - No event bus / message queue — everything is a synchronous request/response cycle. There's exactly one writer (the app itself) and no need for async processing at this scale.
 - No microservices — this is a single deployable backend. Splitting the Posting Engine into its own service would add network calls to the one part of the system that most benefits from being a simple, fast, in-process pure function.

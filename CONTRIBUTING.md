@@ -56,7 +56,7 @@ Conventional-style prefixes, matching existing history:
   `.github/workflows/deploy.yml`. Be deliberate; every merge ships.
 - Migrations are applied by the pipeline with the **owner** DB connection
   before the API deploys. Never write data-mutating logic that bypasses the
-  posting engine or the DB-invariant triggers (see `ACCOUNTING.md`).
+  posting engine or the DB-invariant triggers (see `docs/accounting/ACCOUNTING.md`).
 - Add a picture to the release milestone, not to `main`.
 
 ## Gotchas

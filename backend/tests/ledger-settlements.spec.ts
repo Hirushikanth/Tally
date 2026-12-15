@@ -188,7 +188,7 @@ describe('Phase 5 — Read Path & Debt Simplification', () => {
       expect(suggestions[0].toMemberId).toBe('m3');
     });
 
-    it('ACCOUNTING.md §3.7 invariant: pure function with zero database access', () => {
+    it('docs/accounting/ACCOUNTING.md §3.7 invariant: pure function with zero database access', () => {
       // SettlementSuggestionService is instantiated with zero dependencies
       const keys = Object.keys(service);
       expect(keys).toHaveLength(0);

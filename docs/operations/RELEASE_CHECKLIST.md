@@ -1,7 +1,7 @@
 # Release Checklist
 
 Run through every item before a production release. Anything unchecked is a
-blocker. Companion to `DEPLOYMENT.md` (runbook) and `PRODUCTION_HARDENING.md`
+blocker. Companion to `docs/operations/DEPLOYMENT.md` (runbook) and `docs/planning/PRODUCTION_HARDENING.md`
 (the work this checklist verifies).
 
 > **Status for the v1.0.0 release:** **DEPLOYED to production, verified live**
@@ -38,7 +38,7 @@ blocker. Companion to `DEPLOYMENT.md` (runbook) and `PRODUCTION_HARDENING.md`
       refund-reference triggers, append-only revokes) — verified via
       `prisma migrate deploy` output and live ledger zero-sum.
 - [ ] Backups: Neon PITR enabled, latest weekly snapshot branch exists, last
-      restore drill ≤ 3 months old (see `DEPLOYMENT.md` → Backups).
+      restore drill ≤ 3 months old (see `docs/operations/DEPLOYMENT.md` → Backups).
 
 ## 3. API health & security
 
@@ -72,7 +72,7 @@ blocker. Companion to `DEPLOYMENT.md` (runbook) and `PRODUCTION_HARDENING.md`
 - [x] `pnpm audit --prod` reports no known vulnerabilities (react-router
       upgraded to 8.3.0 for GHSA-qwww-vcr4-c8h2).
 
-## 6. Manual QA journey (Phase 9 of DEVELOPMENT_TIMELINE.md)
+## 6. Manual QA journey (Phase 9 of docs/planning/DEVELOPMENT_TIMELINE.md)
 
 On the **live** deployment, in a fresh browser profile:
 
@@ -97,7 +97,7 @@ On the **live** deployment, in a fresh browser profile:
 
 ## 7. Release
 
-- [x] `DEPLOYMENT.md` matches the actual topology (URLs, service names).
+- [x] `docs/operations/DEPLOYMENT.md` matches the actual topology (URLs, service names).
 - [x] Rollback plan known: Render → previous deploy; Vercel → Promote
       previous; DB → PITR restore branch (never roll the DB back before the
       code).

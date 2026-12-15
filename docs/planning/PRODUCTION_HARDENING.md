@@ -1,6 +1,6 @@
 # Tally — Production Hardening Plan
 
-> Companion to `ARCHITECTURE.md` and `DEVELOPMENT_TIMELINE.md`. Covers the work
+> Companion to `docs/architecture/ARCHITECTURE.md` and `docs/planning/DEVELOPMENT_TIMELINE.md`. Covers the work
 > required to take Tally from *feature-complete prototype* (Phases 0–8 of the
 > implementation timeline) to *production-ready*: security hardening,
 > reliability, observability, testing, performance, and deployment.
@@ -723,7 +723,7 @@ deployment steps.
      token) + apply `prisma migrate deploy` (with a DB migration step using the
      owner connection) + smoke test the live `/health` and a register/login
      round-trip.
-5. **Runbook** — add `DEPLOYMENT.md` (or a README section) documenting:
+5. **Runbook** — add `docs/operations/DEPLOYMENT.md` (or a README section) documenting:
    - environment variable table,
    - one-time provisioning steps (Neon project, roles, Render service, Vercel
      project, secrets),
@@ -740,7 +740,7 @@ deployment steps.
   create trip → add expense → balances).
 - A real deploy to Render + Vercel + Neon completed at least once; live
   `/health` green; CI/CD automatically deploys on `main`.
-- DEPLOYMENT.md exists and is accurate enough for a fresh engineer to
+- docs/operations/DEPLOYMENT.md exists and is accurate enough for a fresh engineer to
   reproduce the stack in < 1 hour.
 
 ### Verification
@@ -787,11 +787,11 @@ curl -s localhost:8080/ | head   # SPA served
   `docker-compose.yml` (db + migrate + backend + frontend; `migrate` applies
   `prisma migrate deploy` from the same image before the API starts; host ports
   5433/8080 to avoid the local dev stack). Neon pooled-vs-owner role split is
-  documented in DEPLOYMENT.md (README already documents `app_runtime`).
+  documented in docs/operations/DEPLOYMENT.md (README already documents `app_runtime`).
 - **CI/CD** (`.github/workflows/deploy.yml`, on push to `main` + manual
   dispatch): `prisma migrate deploy` (owner connection) → Render deploy via
   API → poll `/health` → Vercel `--prod` → live smoke (register → trip →
-  shared-expense → ledger/balances). Secrets table in DEPLOYMENT.md.
+  shared-expense → ledger/balances). Secrets table in docs/operations/DEPLOYMENT.md.
 - **`start:prod` fix (task 6):** kept as `node dist/main` + ConfigModule (the
   H1-approved mechanism) — ConfigModule loads `.env` itself and container
   envs come from Docker/Render, so no `--env-file` flag is needed. Verified
@@ -807,7 +807,7 @@ curl -s localhost:8080/ | head   # SPA served
   and the live Render/Vercel/Neon deploy require Docker + account credentials,
   which are not available on this machine — the DoD's "compose up locally" and
   "real deploy once" items are the remaining manual steps (commands in
-  DEPLOYMENT.md and the H10 Verification block above).
+  docs/operations/DEPLOYMENT.md and the H10 Verification block above).
 - **Green at hand-off:** `pnpm lint`, `pnpm test`, `pnpm --filter backend build`,
   `pnpm --filter frontend build` all pass; frontend bundle check unchanged.
 
@@ -828,14 +828,14 @@ curl -s localhost:8080/ | head   # SPA served
    to the runbook. Nothing to code.
 3. **README updates:**
    - Roadmap status: move "deployment (Render + Vercel + Neon)" to *done*,
-     link DEPLOYMENT.md.
+     link docs/operations/DEPLOYMENT.md.
    - Add "Production hardening" pointer to this document.
    - Document the refresh-token flow and new env vars.
 4. **Full regression:** run the entire suite (posting engine + integration +
-   e2e + frontend tests) plus the manual QA journey from `DEVELOPMENT_TIMELINE.md`
+   e2e + frontend tests) plus the manual QA journey from `docs/planning/DEVELOPMENT_TIMELINE.md`
    Phase 9.
-5. **Release checklist** — add `RELEASE_CHECKLIST.md` (or a section in
-   DEPLOYMENT.md):
+5. **Release checklist** — add `docs/operations/RELEASE_CHECKLIST.md` (or a section in
+   docs/operations/DEPLOYMENT.md):
    - [ ] env vars set (no fallbacks), `JWT_SECRET` ≥ 32 chars, rotated
    - [ ] migrations applied, `prisma migrate status` clean
    - [ ] `/health` + `/health/ready` green
@@ -851,7 +851,7 @@ curl -s localhost:8080/ | head   # SPA served
 ### Definition of Done
 
 - Sentry captures a test exception in staging.
-- README + DEPLOYMENT.md accurate; release checklist complete and used for the
+- README + docs/operations/DEPLOYMENT.md accurate; release checklist complete and used for the
   first production deploy.
 - Full suite green one final time.
 
@@ -886,19 +886,19 @@ pnpm --filter backend exec prisma migrate status
   546 kB raw / **128.3 kB gzip** — inside the H9 budgets (warn 550/130).
   Therefore the CI frontend build now sets a dummy
   `VITE_SENTRY_DSN` (`.github/workflows/ci.yml`) so `check:bundle` guards the
-  real production payload, and DEPLOYMENT.md's Vercel provisioning tells the
+  real production payload, and docs/operations/DEPLOYMENT.md's Vercel provisioning tells the
   operator to set `VITE_SENTRY_DSN` in the Vercel project env *before* build.
-- **Backups (task 2):** new `Backups` section in `DEPLOYMENT.md` — Neon PITR
+- **Backups (task 2):** new `Backups` section in `docs/operations/DEPLOYMENT.md` — Neon PITR
   as the primary backup, weekly snapshot-branch schedule (keep ≥ 4, tag
   `weekly-YYYY-MM-DD`), and a mandatory quarterly restore drill (restore →
   `migrate deploy` → smoke → delete), plus the "restore is a new branch,
   production is never overwritten" safety note.
 - **README (task 3):** roadmap moved to "deployment + ops done", new "Auth
   model" section (access/refresh rotation, hashed refresh tokens, logout
-  revocation, email normalization), `PRODUCTION_HARDENING.md` +
-  `DEPLOYMENT.md` linked, stale "Framer Motion" tech-stack rows corrected to
+  revocation, email normalization), `docs/planning/PRODUCTION_HARDENING.md` +
+  `docs/operations/DEPLOYMENT.md` linked, stale "Framer Motion" tech-stack rows corrected to
   CSS animations + refresh-token auth + Sentry.
-- **Release checklist (task 5):** `RELEASE_CHECKLIST.md` — env/secrets,
+- **Release checklist (task 5):** `docs/operations/RELEASE_CHECKLIST.md` — env/secrets,
   DB/migrations/backups, API health & security probes, Sentry verification,
   test gates (incl. bundle budgets), the Phase 9 manual QA journey (refresh
   flow, error states, keyboard/a11y, reduced-motion), and release/rollback
@@ -930,4 +930,4 @@ pnpm --filter backend exec prisma migrate status
 
 - Multi-currency support, attachments/file upload, email verification, 2FA,
   real-time presence, offline mode (service worker) — noted as future work in
-  `PROJECT_CONTEXT.md`.
+  `docs/architecture/PROJECT_CONTEXT.md`.

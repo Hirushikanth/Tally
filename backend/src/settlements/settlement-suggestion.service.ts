@@ -24,7 +24,7 @@ export class SettlementSuggestionService {
    *   positive balance = should RECEIVE money (Creditor)
    *   negative balance = OWES money (Debtor)
    *
-   * CRITICAL RULE (ACCOUNTING.md §3.7):
+   * CRITICAL RULE (docs/accounting/ACCOUNTING.md §3.7):
    * This is a READ-ONLY projection. It MUST NOT write any database rows.
    */
   computeSuggestedSettlements(

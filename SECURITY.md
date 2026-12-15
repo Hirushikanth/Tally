@@ -39,7 +39,7 @@ Production runs from `main`. Older tags are not patched individually.
 
 ## Hardening context
 
-For what the project does about attacks, see `PRODUCTION_HARDENING.md`
+For what the project does about attacks, see `docs/planning/PRODUCTION_HARDENING.md`
 (Helmet/CORS/rate limiting/Prisma error mapping, refresh-token rotation,
 DB-enforced financial invariants). For the invariants themselves, see
-`ACCOUNTING.md`.
+`docs/accounting/ACCOUNTING.md`.

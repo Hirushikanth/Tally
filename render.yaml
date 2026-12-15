@@ -11,7 +11,7 @@
 #   nginx container) — update the values below before first deploy.
 #
 # Migrations are NOT run here: CI/CD applies them with the owner connection
-# before triggering a deploy (see .github/workflows/deploy.yml + DEPLOYMENT.md).
+# before triggering a deploy (see .github/workflows/deploy.yml + docs/operations/DEPLOYMENT.md).
 
 services:
   - type: web

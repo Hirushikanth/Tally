@@ -8,10 +8,10 @@
 > beyond what is written.
 >
 > Companion documents (already produced, should be treated as authoritative
-> and consistent with this file): `ACCOUNTING.md`, `ARCHITECTURE.md`,
-> `schema.prisma`, `migration_enforce_invariants.sql`, `DEVELOPMENT_TIMELINE.md`.
-> If any statement in this document ever conflicts with `ACCOUNTING.md`
-> specifically, `ACCOUNTING.md` wins — it is the accounting constitution.
+> and consistent with this file): `docs/accounting/ACCOUNTING.md`, `docs/architecture/ARCHITECTURE.md`,
+> `schema.prisma`, `migration_enforce_invariants.sql`, `docs/planning/DEVELOPMENT_TIMELINE.md`.
+> If any statement in this document ever conflicts with `docs/accounting/ACCOUNTING.md`
+> specifically, `docs/accounting/ACCOUNTING.md` wins — it is the accounting constitution.
 
 ---
 
@@ -486,7 +486,7 @@ A feature, or the project as a whole, is not complete until:
 
 ## 15. Roadmap Reference
 
-See `DEVELOPMENT_TIMELINE.md` for the full phase-by-phase implementation schedule (~10 weeks, 12 phases). Critical path: Foundation → Posting Engine → Persistence Layer → Core Domain APIs → Business Event APIs → Read Path → Frontend Features → Testing & QA → Deployment. The Posting Engine (Phase 1) is the highest-priority phase in the entire project — it has zero external dependencies, is the fastest thing to get provably correct, and everything else in the system is built on top of it being right first.
+See `docs/planning/DEVELOPMENT_TIMELINE.md` for the full phase-by-phase implementation schedule (~10 weeks, 12 phases). Critical path: Foundation → Posting Engine → Persistence Layer → Core Domain APIs → Business Event APIs → Read Path → Frontend Features → Testing & QA → Deployment. The Posting Engine (Phase 1) is the highest-priority phase in the entire project — it has zero external dependencies, is the fastest thing to get provably correct, and everything else in the system is built on top of it being right first.
 
 ---
 

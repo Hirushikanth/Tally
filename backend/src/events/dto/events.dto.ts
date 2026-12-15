@@ -229,7 +229,7 @@ export class CreateCashMovementDto {
   amount: number;
 
   // Only REPAYMENT and SETTLEMENT are valid labels for a cash movement —
-  // other event types must go through their own endpoints (ACCOUNTING.md §3.5.1).
+  // other event types must go through their own endpoints (docs/accounting/ACCOUNTING.md §3.5.1).
   @IsEnum(BusinessEventType)
   @IsIn([BusinessEventType.REPAYMENT, BusinessEventType.SETTLEMENT])
   type: BusinessEventType;

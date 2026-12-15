@@ -46,7 +46,7 @@ Controllers → Application Services → Posting Engine (pure) → Repository (P
 - **Repository** — the *only* place Prisma is called for events/postings; persists `BusinessEvent` + `Posting[]` in one atomic `$transaction`.
 - **Metadata isolation** — `category`, `notes`, and `attachments` are split off at the Service boundary and never reach the Posting Engine.
 
-See `ACCOUNTING.md` (the accounting constitution) and `ARCHITECTURE.md` for the full design. `PROJECT_CONTEXT.md` is the single source of truth; `DEVELOPMENT_TIMELINE.md` tracks the phase-by-phase build.
+See [`ACCOUNTING.md`](docs/accounting/ACCOUNTING.md) (the accounting constitution) and [`ARCHITECTURE.md`](docs/architecture/ARCHITECTURE.md) for the full design. [`PROJECT_CONTEXT.md`](docs/architecture/PROJECT_CONTEXT.md) is the single source of truth; [`DEVELOPMENT_TIMELINE.md`](docs/planning/DEVELOPMENT_TIMELINE.md) tracks the phase-by-phase build. All project documentation is indexed in [`docs/README.md`](docs/README.md).
 
 ## Repository layout
 
@@ -73,6 +73,12 @@ See `ACCOUNTING.md` (the accounting constitution) and `ARCHITECTURE.md` for the 
 │       ├── hooks/           TanStack Query hooks (server state)
 │       ├── pages/           auth, trips list, dashboard, expenses, balances, ledger
 │       └── components/      shared presentational components (incl. animated Modal)
+├── docs/
+│   ├── README.md            documentation index
+│   ├── accounting/          accounting specification
+│   ├── architecture/        system architecture and project context
+│   ├── operations/          deployment and release runbooks
+│   └── planning/            implementation timeline and hardening plan
 ├── .github/workflows/       CI: lint + tests on push
 └── pnpm-workspace.yaml
 ```
@@ -178,8 +184,8 @@ hardening pass (H1–H10: secrets/config validation, security headers, rate
 limiting, error standardization, pino logging, health checks, auth hardening,
 pagination, strict frontend TS, error boundaries, tests, a11y, performance,
 Docker + Render/Vercel/Neon deployment). See
-[`PRODUCTION_HARDENING.md`](PRODUCTION_HARDENING.md) for the phase-by-phase
-record, and [`DEPLOYMENT.md`](DEPLOYMENT.md) for the deploy runbook.
+[`PRODUCTION_HARDENING.md`](docs/planning/PRODUCTION_HARDENING.md) for the phase-by-phase
+record, and [`DEPLOYMENT.md`](docs/operations/DEPLOYMENT.md) for the deploy runbook.
 
 - Foundation, Posting Engine, persistence layer with DB-enforced invariants
 - Auth (JWT access + refresh rotation), Trips/Members APIs, all six Business
@@ -192,9 +198,9 @@ record, and [`DEPLOYMENT.md`](DEPLOYMENT.md) for the deploy runbook.
   Postgres with CI/CD, live smoke test
 - Ops: Sentry error reporting (optional), backup runbook, release checklist
 
-Remaining: full QA sign-off per [`RELEASE_CHECKLIST.md`](RELEASE_CHECKLIST.md). A
+Remaining: full QA sign-off per [`RELEASE_CHECKLIST.md`](docs/operations/RELEASE_CHECKLIST.md). A
 `v1.0.0` release is deployed and live (SPA on Vercel, API on Render, Postgres
-on Neon); see [`DEPLOYMENT.md`](DEPLOYMENT.md) for the runbook.
+on Neon); see [`DEPLOYMENT.md`](docs/operations/DEPLOYMENT.md) for the runbook.
 
 ## License
 

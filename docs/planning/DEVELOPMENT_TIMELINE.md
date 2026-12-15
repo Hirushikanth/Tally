@@ -1,8 +1,8 @@
 # Tally — Implementation Development Timeline
 
 > Covers the **Implementation** phase of the SDLC only. Planning, Requirements
-> Analysis, and System Design are treated as complete, per `PROJECT_CONTEXT.md`
-> and `ARCHITECTURE.md`. This document sequences the *build*.
+> Analysis, and System Design are treated as complete, per `docs/architecture/PROJECT_CONTEXT.md`
+> and `docs/architecture/ARCHITECTURE.md`. This document sequences the *build*.
 
 Assumption: timeline is expressed in **relative weeks (W1, W2, ...)** starting from
 whenever implementation actually begins, since no fixed FYP submission date was
@@ -104,9 +104,9 @@ gantt
 | Implement `computeRefundPostings` (proportional, `refundOf`-scoped) | Pure function | — |
 | Implement `computeAdjustmentPostings` | Pure function | — |
 | Implement `validateZeroSum` shared guard | Pure function | All above |
-| Write `posting-engine.spec.ts`, one `describe` block per ACCOUNTING.md §3.9 bullet | Full green test suite | All above |
+| Write `posting-engine.spec.ts`, one `describe` block per docs/accounting/ACCOUNTING.md §3.9 bullet | Full green test suite | All above |
 
-**Exit criteria:** every rule in ACCOUNTING.md §3.5's table has a passing, non-mocked unit test. This is the single most important exit criterion in the entire timeline — do not proceed to Phase 2 with a red or incomplete Posting Engine suite.
+**Exit criteria:** every rule in docs/accounting/ACCOUNTING.md §3.5's table has a passing, non-mocked unit test. This is the single most important exit criterion in the entire timeline — do not proceed to Phase 2 with a red or incomplete Posting Engine suite.
 
 ---
 
@@ -233,7 +233,7 @@ Build one full vertical slice at a time — Controller → Service → Posting E
 |---|---|---|
 | `README.md` (setup, run, deploy instructions) | Onboarding doc | Phase 10 |
 | API documentation (endpoints, request/response shapes per event type) | Reference doc | Phase 4 |
-| Dissertation alignment pass — cross-check implementation against `PROJECT_CONTEXT.md` and `ACCOUNTING.md` for any drift, document deliberate deviations | Consistency report | All prior phases |
+| Dissertation alignment pass — cross-check implementation against `docs/architecture/PROJECT_CONTEXT.md` and `docs/accounting/ACCOUNTING.md` for any drift, document deliberate deviations | Consistency report | All prior phases |
 
 **Exit criteria:** someone with no prior context could clone the repo, follow the README, and run the full system locally and in production.
 

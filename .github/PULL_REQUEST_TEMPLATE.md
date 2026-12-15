@@ -33,4 +33,4 @@
 - Any env var / secret change? (Update `backend/.env.example`, not a real
   `.env`.)
 - Any behavior change that affects accounting invariants? If so, link the
-  relevant `ACCOUNTING.md` rule.
+  relevant `docs/accounting/ACCOUNTING.md` rule.

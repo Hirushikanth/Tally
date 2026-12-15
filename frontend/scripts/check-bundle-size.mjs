@@ -9,7 +9,7 @@
 //   2. Initial-load gzip (the .js files modulepreloaded in index.html).
 //
 // Soft thresholds print a warning; hard thresholds fail the run.
-// Adjust numbers in PRODUCTION_HARDENING.md when the budget moves.
+// Adjust numbers in docs/planning/PRODUCTION_HARDENING.md when the budget moves.
 
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -81,7 +81,7 @@ for (const { name, value, budget, format } of results) {
 
 if (failed) {
   console.error(
-    '[check-bundle-size] Budget exceeded — see PRODUCTION_HARDENING.md (H9) for the audit baseline and expectations.\n',
+    '[check-bundle-size] Budget exceeded — see docs/planning/PRODUCTION_HARDENING.md (H9) for the audit baseline and expectations.\n',
   );
   process.exit(1);
 }

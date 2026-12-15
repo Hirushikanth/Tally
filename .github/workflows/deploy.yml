@@ -6,7 +6,7 @@
 #     on ci.yml having run green).
 #   - Secrets: RENDER_API_KEY, RENDER_SERVICE_ID, VERCEL_ORG_ID,
 #     VERCEL_PROJECT_ID, VERCEL_TOKEN, DATABASE_URL_OWNER, API_URL.
-#   See DEPLOYMENT.md for provisioning steps.
+#   See docs/operations/DEPLOYMENT.md for provisioning steps.
 
 name: Deploy
 
@@ -41,7 +41,7 @@ jobs:
         run: |
           if [ -z "$RENDER_API_KEY" ] || [ -z "$RENDER_SERVICE_ID" ] || [ -z "$DATABASE_URL_OWNER" ] || [ -z "$API_URL" ]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Deploy secrets not configured; deployment skipped. See DEPLOYMENT.md."
+            echo "::notice::Deploy secrets not configured; deployment skipped. See docs/operations/DEPLOYMENT.md."
           else
             echo "configured=true" >> "$GITHUB_OUTPUT"
           fi
