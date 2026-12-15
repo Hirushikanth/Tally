@@ -1,17 +1,15 @@
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTrips, useCreateTrip } from '@/hooks/useTrips';
 import { useUIStore } from '@/store/ui.store';
 import { Button } from '@/components/common/Button';
-import { GlassCard } from '@/components/common/GlassCard';
 import { Modal } from '@/components/common/Modal';
 import { QueryErrorState } from '@/components/common/QueryErrorState';
 import { getApiErrorMessage } from '@/api/errors';
-import { formatDate } from '@/lib/utils';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
-import type { Trip } from '@/api/types';
+import type { Trip, TripStatus } from '@/api/types';
 import './TripsListPage.css';
 
 const newTripSchema = z.object({
@@ -21,6 +19,12 @@ const newTripSchema = z.object({
 });
 
 type NewTripForm = z.infer<typeof newTripSchema>;
+
+const STATUS_LABELS: Record<TripStatus, string> = {
+  ACTIVE: 'Active',
+  SETTLED: 'Settled',
+  ARCHIVED: 'Archived',
+};
 
 export function TripsListPage() {
   useDocumentTitle('Your Trips');
@@ -65,16 +69,17 @@ export function TripsListPage() {
       <div className="trips-list-header">
         <div>
           <h1 className="trips-list-title">Your Trips</h1>
-          <p className="trips-list-sub">Manage group expenses across all your adventures</p>
+          <p className="trips-list-sub">Pick one to see who owes whom.</p>
         </div>
         <Button variant="primary" onClick={() => setNewTripModalOpen(true)}>
-          + New trip
+          <span aria-hidden="true">+</span> New trip
         </Button>
       </div>
 
       {isLoading ? (
-        <div style={{ display: 'flex', justifyContent: 'center', padding: '80px 0' }}>
-          <div className="spinner spinner-lg" />
+        <div className="trips-list-loading">
+          <div className="spinner spinner-lg" aria-hidden="true" />
+          <span className="sr-only">Loading trips…</span>
         </div>
       ) : isError ? (
         <QueryErrorState
@@ -82,44 +87,34 @@ export function TripsListPage() {
           onRetry={() => refetch()}
         />
       ) : activeTrips.length === 0 && archivedTrips.length === 0 ? (
-        <div className="empty-state glass" style={{ margin: '40px 0', borderRadius: 16, padding: '80px 40px' }}>
+        <div className="empty-state glass trips-empty">
           <div className="empty-state-icon" aria-hidden="true">🗺️</div>
           <div className="empty-state-title">No trips yet</div>
           <div className="empty-state-desc">
             Create your first trip to start tracking group expenses together.
           </div>
           <Button variant="primary" onClick={() => setNewTripModalOpen(true)}>
-            + Create your first trip
+            <span aria-hidden="true">+</span> Create your first trip
           </Button>
         </div>
       ) : (
         <div>
           {activeTrips.length > 0 && (
-            <section className="trips-section">
+            <section className="trips-section" aria-label="Active trips">
               <div className="trips-section-label">Active trips</div>
               <div className="trips-grid">
                 {activeTrips.map((trip, idx) => (
-                  <TripCard
-                    key={trip.id}
-                    trip={trip}
-                    index={idx}
-                    onClick={() => navigate(`/trips/${trip.id}`)}
-                  />
+                  <TripCard key={trip.id} trip={trip} index={idx} />
                 ))}
               </div>
             </section>
           )}
           {archivedTrips.length > 0 && (
-            <section className="trips-section">
+            <section className="trips-section" aria-label="Archived trips">
               <div className="trips-section-label">Archived</div>
               <div className="trips-grid">
                 {archivedTrips.map((trip, idx) => (
-                  <TripCard
-                    key={trip.id}
-                    trip={trip}
-                    index={idx}
-                    onClick={() => navigate(`/trips/${trip.id}`)}
-                  />
+                  <TripCard key={trip.id} trip={trip} index={idx} />
                 ))}
               </div>
             </section>
@@ -134,116 +129,116 @@ export function TripsListPage() {
         title="New trip"
       >
         <form
-              style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
-              onSubmit={handleSubmit(onCreateTrip)}
-              noValidate
+          style={{ display: 'flex', flexDirection: 'column', gap: 16 }}
+          onSubmit={handleSubmit(onCreateTrip)}
+          noValidate
+        >
+          <div className="form-group">
+            <label className="form-label" htmlFor="trip-name">
+              Trip name
+            </label>
+            <input
+              id="trip-name"
+              className={`form-input ${errors.name ? 'error' : ''}`}
+              placeholder="e.g. Kandy → Ella"
+              {...register('name')}
+            />
+            {errors.name && (
+              <span className="form-error">{errors.name.message}</span>
+            )}
+          </div>
+
+          <div className="form-group">
+            <label className="form-label" htmlFor="trip-desc">
+              Description <span style={{ color: 'var(--tx3)' }}>(optional)</span>
+            </label>
+            <input
+              id="trip-desc"
+              className="form-input"
+              placeholder="A quick description"
+              {...register('description')}
+            />
+          </div>
+
+          <div className="form-group">
+            <label className="form-label" htmlFor="trip-currency">
+              Currency
+            </label>
+            <select
+              id="trip-currency"
+              className="form-select"
+              {...register('currency')}
+              defaultValue="LKR"
             >
-              <div className="form-group">
-                <label className="form-label" htmlFor="trip-name">
-                  Trip name
-                </label>
-                <input
-                  id="trip-name"
-                  className={`form-input ${errors.name ? 'error' : ''}`}
-                  placeholder="e.g. Kandy → Ella"
-                  {...register('name')}
-                />
-                {errors.name && (
-                  <span className="form-error">{errors.name.message}</span>
-                )}
-              </div>
+              <option value="LKR">LKR — Sri Lankan Rupee</option>
+              <option value="USD">USD — US Dollar</option>
+              <option value="EUR">EUR — Euro</option>
+              <option value="GBP">GBP — British Pound</option>
+              <option value="JPY">JPY — Japanese Yen</option>
+              <option value="IDR">IDR — Indonesian Rupiah</option>
+            </select>
+          </div>
 
-              <div className="form-group">
-                <label className="form-label" htmlFor="trip-desc">
-                  Description <span style={{ color: 'var(--text-low)' }}>(optional)</span>
-                </label>
-                <input
-                  id="trip-desc"
-                  className="form-input"
-                  placeholder="A quick description"
-                  {...register('description')}
-                />
-              </div>
-
-              <div className="form-group">
-                <label className="form-label" htmlFor="trip-currency">
-                  Currency
-                </label>
-                <select
-                  id="trip-currency"
-                  className="form-select"
-                  {...register('currency')}
-                  defaultValue="LKR"
-                >
-                  <option value="LKR">LKR — Sri Lankan Rupee</option>
-                  <option value="USD">USD — US Dollar</option>
-                  <option value="EUR">EUR — Euro</option>
-                  <option value="GBP">GBP — British Pound</option>
-                  <option value="JPY">JPY — Japanese Yen</option>
-                  <option value="IDR">IDR — Indonesian Rupiah</option>
-                </select>
-              </div>
-
-              <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
-                <Button
-                  variant="ghost"
-                  fullWidth
-                  onClick={() => { setNewTripModalOpen(false); reset(); }}
-                  type="button"
-                >
-                  Cancel
-                </Button>
-                <Button
-                  variant="primary"
-                  fullWidth
-                  loading={isSubmitting}
-                  type="submit"
-                >
-                  Create trip
-                </Button>
-              </div>
-            </form>
+          <div style={{ display: 'flex', gap: 10, marginTop: 8 }}>
+            <Button
+              variant="ghost"
+              fullWidth
+              onClick={() => {
+                setNewTripModalOpen(false);
+                reset();
+              }}
+              type="button"
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              fullWidth
+              loading={isSubmitting}
+              type="submit"
+            >
+              Create trip
+            </Button>
+          </div>
+        </form>
       </Modal>
     </div>
   );
 }
 
-function TripCard({
-  trip,
-  index,
-  onClick,
-}: {
-  trip: Trip;
-  index: number;
-  onClick: () => void;
-}) {
+function TripCard({ trip, index }: { trip: Trip; index: number }) {
   const memberCount = trip.members.length;
   const eventCount = trip._count?.businessEvents ?? 0;
+  const statusLabel = STATUS_LABELS[trip.status] ?? trip.status;
 
   return (
-    <div
-      className="enter-fade-up"
+    <article
+      className="trip-card-wrap enter-fade-up"
       style={{ animationDelay: `${index * 50}ms` }}
     >
-      <GlassCard className="trip-card" onClick={onClick}>
-        <div className="trip-card-status">
-          <span className={`badge ${trip.status === 'ACTIVE' ? 'badge-green' : ''}`}>
-            {trip.status === 'ACTIVE' ? 'Active' : trip.status === 'ARCHIVED' ? 'Archived' : 'Settled'}
+      <Link to={`/trips/${trip.id}`} className="glass trip-card">
+        <div className="trip-card-top">
+          <span className={`trip-status trip-status--${trip.status.toLowerCase()}`}>
+            {statusLabel}
           </span>
-          <span className="trip-card-currency badge">{trip.currency}</span>
+          <span className="trip-card-currency">{trip.currency}</span>
         </div>
-        <h3 className="trip-card-name">{trip.name}</h3>
+        <h2 className="trip-card-name">{trip.name}</h2>
         {trip.description && (
           <p className="trip-card-desc">{trip.description}</p>
         )}
         <div className="trip-card-meta">
-          <span>{memberCount} traveler{memberCount !== 1 ? 's' : ''}</span>
-          <span>·</span>
-          <span>{eventCount} expense{eventCount !== 1 ? 's' : ''}</span>
-          <span>·</span>
-          <span>{formatDate(trip.createdAt)}</span>
+          <span>
+            {memberCount} traveler{memberCount !== 1 ? 's' : ''}
+          </span>
+          <span className="trip-card-sep" aria-hidden="true">
+            ·
+          </span>
+          <span>
+            {eventCount} expense{eventCount !== 1 ? 's' : ''}
+          </span>
         </div>
-      </GlassCard>
-    </div>
+      </Link>
+    </article>
   );
 }

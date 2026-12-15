@@ -45,6 +45,7 @@
   --cat-transport: #7fb3b8;
   --cat-food: #e8a067;
   --cat-activities: #2e6f73;
+  --cat-shopping: #9a6b7d;
   --cat-misc: #8e8a80;
   --cat-settlement: #8e8a80;
 
@@ -723,6 +724,16 @@ textarea {
   background: var(--owe-dim);
   border-color: transparent;
   color: var(--owe);
+}
+
+/* Category colour swatch used by spending/activity legends */
+.category-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--c, var(--cat-misc));
+  flex-shrink: 0;
 }
 
 /* ============================================================
