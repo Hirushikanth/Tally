@@ -6,6 +6,7 @@ import {
   formatAmount,
   formatBalance,
   formatDate,
+  formatSignedAmount,
   getInitials,
 } from '@/lib/utils';
 
@@ -58,6 +59,18 @@ describe('formatBalance', () => {
 
   it('keeps decimals when not whole', () => {
     expect(formatBalance(-12345)).toBe('− Rs 123.45');
+  });
+});
+
+describe('formatSignedAmount', () => {
+  it('signs positive and negative amounts with the trip currency', () => {
+    expect(formatSignedAmount(5000)).toBe('+ Rs 50');
+    expect(formatSignedAmount(-5000)).toBe('− Rs 50');
+    expect(formatSignedAmount(250000, 'USD')).toBe('+ USD 2,500.00');
+  });
+
+  it('omits the sign for zero', () => {
+    expect(formatSignedAmount(0)).toBe('Rs 0');
   });
 });
 

@@ -1,13 +1,17 @@
-import { useState } from 'react';
-import { useParams, Navigate } from 'react-router';
+import type { CSSProperties } from 'react';
+import { useParams, Navigate, useSearchParams } from 'react-router';
 import { useTrip } from '@/hooks/useTrips';
 import { useMemberLedger } from '@/hooks/useLedger';
 import { useAuthStore } from '@/store/auth.store';
 import { GlassCard } from '@/components/common/GlassCard';
 import { Avatar } from '@/components/common/Avatar';
-import { MonoAmount } from '@/components/common/MonoAmount';
 import { QueryErrorState } from '@/components/common/QueryErrorState';
-import { formatDate, eventTypeLabel, categoryIcon } from '@/lib/utils';
+import {
+  formatDate,
+  formatSignedAmount,
+  eventTypeLabel,
+} from '@/lib/utils';
+import { categoryColor, normalizeCategoryLabel } from '@/lib/categories';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import type { MemberLedgerEntry } from '@/api/types';
 import './LedgerPage.css';
@@ -16,60 +20,105 @@ export function LedgerPage() {
   const { tripId } = useParams<{ tripId: string }>();
   useDocumentTitle('Member Ledger');
   const user = useAuthStore((s) => s.user);
-  const { data: trip } = useTrip(tripId ?? null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const {
+    data: trip,
+    isLoading: tripLoading,
+    isError: tripError,
+    refetch: refetchTrip,
+  } = useTrip(tripId ?? null);
 
-  const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
-
-  // Default to the current user's member row (computed before hooks below)
+  const requestedMemberId = searchParams.get('member');
+  const requestedMember = requestedMemberId
+    ? trip?.members.find((m) => m.id === requestedMemberId)
+    : undefined;
   const activeMemberId =
-    selectedMemberId ??
+    requestedMember?.id ??
     trip?.members.find((m) => m.userId === user?.id)?.id ??
     trip?.members[0]?.id ??
     null;
 
-  const { data: ledger, isLoading, isError, refetch } = useMemberLedger(tripId ?? '', activeMemberId ?? '');
+  const { data: ledger, isLoading, isError, refetch } = useMemberLedger(
+    tripId ?? '',
+    activeMemberId ?? '',
+  );
 
   if (!tripId) return <Navigate to="/trips" replace />;
 
-  const activeMember = trip?.members.find((m) => m.id === activeMemberId);
+  if (tripLoading) {
+    return (
+      <div className="ledger-state" role="status">
+        <div className="spinner spinner-lg" aria-hidden="true" />
+        <span className="sr-only">Loading trip…</span>
+      </div>
+    );
+  }
+
+  if (tripError || !trip) {
+    return (
+      <QueryErrorState
+        message="We could not load this trip."
+        onRetry={() => refetchTrip()}
+      />
+    );
+  }
+
+  const activeMember = trip.members.find((m) => m.id === activeMemberId);
+  const currency = trip.currency;
+
+  const selectMember = (memberId: string) => {
+    const next = new URLSearchParams(searchParams);
+    next.set('member', memberId);
+    setSearchParams(next, { replace: true });
+  };
 
   return (
     <div className="ledger-page">
       <div className="ledger-header">
-        <div>
+        <div className="ledger-heading">
           <h1 className="ledger-title">Member Ledger</h1>
           <p className="ledger-sub">
-            Every money movement for one person, in order, with the running total
+            Every money movement for one person in {trip.name}, in order, with
+            the running total.
           </p>
         </div>
       </div>
 
       {/* Member selector */}
-      {trip && (
-        <div className="ledger-members">
-          {trip.members.map((m) => {
-            const isActive = m.id === activeMemberId;
-            return (
-              <button
-                key={m.id}
-                className={`ledger-member-chip ${isActive ? 'active' : ''}`}
-                onClick={() => setSelectedMemberId(m.id)}
-              >
-                <Avatar name={m.user.name} size="sm" />
-                <span>{m.user.name.split(' ')[0]}</span>
-                {isActive && <span className="ledger-member-check">✓</span>}
-              </button>
-            );
-          })}
-        </div>
-      )}
+      <div className="ledger-members" role="group" aria-label="Choose member">
+        {trip.members.map((m) => {
+          const isActive = m.id === activeMemberId;
+          return (
+            <button
+              key={m.id}
+              type="button"
+              className={`ledger-member-chip${isActive ? ' active' : ''}`}
+              aria-label={m.user.name}
+              aria-pressed={isActive}
+              onClick={() => selectMember(m.id)}
+            >
+              <Avatar name={m.user.name} size="sm" />
+              <span className="ledger-member-name">{m.user.name}</span>
+              {isActive && (
+                <span className="ledger-member-check" aria-hidden="true">
+                  ✓
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
 
       {/* Summary strip */}
       {ledger && (
         <div className="ledger-summary">
           <GlassCard className="ledger-summary-card">
             <span className="ledger-summary-label">Current position</span>
-            <MonoAmount value={ledger.currentBalance} asBalance size="22px" />
+            <span
+              className={`ledger-summary-value ${balanceTone(ledger.currentBalance)}`}
+            >
+              {formatSignedAmount(ledger.currentBalance, currency)}
+            </span>
             <span className="ledger-summary-sub">
               {ledger.currentBalance > 0
                 ? `${ledger.userName} should receive this`
@@ -91,8 +140,9 @@ export function LedgerPage() {
       {/* Entries */}
       <GlassCard className="ledger-list">
         {isLoading ? (
-          <div style={{ padding: 40, display: 'flex', justifyContent: 'center' }}>
-            <div className="spinner" />
+          <div className="ledger-list-state" role="status">
+            <div className="spinner" aria-hidden="true" />
+            <span className="sr-only">Loading member ledger…</span>
           </div>
         ) : isError ? (
           <QueryErrorState
@@ -100,8 +150,10 @@ export function LedgerPage() {
             onRetry={() => refetch()}
           />
         ) : !ledger || ledger.items.length === 0 ? (
-          <div className="empty-state" style={{ padding: '60px 0' }}>
-            <div className="empty-state-icon" aria-hidden="true">🪙</div>
+          <div className="empty-state ledger-empty">
+            <div className="empty-state-icon" aria-hidden="true">
+              🪙
+            </div>
             <div className="empty-state-title">No activity yet</div>
             <div className="empty-state-desc">
               {activeMember
@@ -111,7 +163,12 @@ export function LedgerPage() {
           </div>
         ) : (
           ledger.items.map((entry, idx) => (
-            <LedgerRow key={entry.entryId} entry={entry} index={idx} />
+            <LedgerRow
+              key={entry.entryId}
+              entry={entry}
+              currency={currency}
+              index={idx}
+            />
           ))
         )}
       </GlassCard>
@@ -119,49 +176,70 @@ export function LedgerPage() {
   );
 }
 
-function LedgerRow({ entry, index }: { entry: MemberLedgerEntry; index: number }) {
+function balanceTone(value: number): string {
+  if (value > 0) return 'positive';
+  if (value < 0) return 'negative';
+  return 'neutral';
+}
+
+function LedgerRow({
+  entry,
+  currency,
+  index,
+}: {
+  entry: MemberLedgerEntry;
+  currency: string;
+  index: number;
+}) {
   const event = entry.businessEvent;
-  const isInflow = entry.amount > 0;
+  const typeLabel = eventTypeLabel(event.type);
+  const title = event.notes?.trim() || typeLabel;
+  const category = event.category?.trim()
+    ? normalizeCategoryLabel(event.category)
+    : null;
+  const creator = event.createdBy?.name ?? 'Unknown';
 
   return (
     <div
       className="ledger-row enter-fade-up"
       style={{ animationDelay: `${index * 40}ms` }}
     >
-      <div className="ledger-icon" aria-hidden="true">{categoryIcon(event.category)}</div>
+      <span
+        className="category-dot ledger-dot"
+        style={{ '--c': categoryColor(event.category) } as CSSProperties}
+        aria-hidden="true"
+      />
       <div className="ledger-main">
-        <div className="ledger-row-title">
-          {event.notes || eventTypeLabel(event.type)}
-        </div>
+        <div className="ledger-row-title">{title}</div>
         <div className="ledger-row-meta">
-          <span className="badge" style={{ fontSize: 11, marginRight: 6 }}>
-            {eventTypeLabel(event.type)}
-          </span>
-          {event.category && (
-            <span className="ledger-row-meta-text">{event.category} · </span>
+          <span className="badge ledger-type-badge">{typeLabel}</span>
+          {category && (
+            <>
+              <span>{category}</span>
+              <span className="ledger-sep" aria-hidden="true">
+                ·
+              </span>
+            </>
           )}
-          <span className="ledger-row-meta-text">
-            by {event.createdBy?.name ?? 'Unknown'} · {formatDate(event.createdAt)}
+          <span>recorded by {creator}</span>
+          <span className="ledger-sep" aria-hidden="true">
+            ·
           </span>
+          <span>{formatDate(event.createdAt)}</span>
         </div>
       </div>
       <div className="ledger-amounts">
-        <MonoAmount
-          value={entry.amount}
-          asBalance
-          className="ledger-row-amount"
-          size="14px"
-        />
-        <span className={`ledger-running ${isInflow ? 'positive' : 'negative'}`}>
-          running {formatSigned(entry.runningBalance)}
+        <span
+          className={`ledger-row-amount ${balanceTone(entry.amount)}`}
+        >
+          {formatSignedAmount(entry.amount, currency)}
+        </span>
+        <span
+          className={`ledger-running ${balanceTone(entry.runningBalance)}`}
+        >
+          running {formatSignedAmount(entry.runningBalance, currency)}
         </span>
       </div>
     </div>
   );
-}
-
-function formatSigned(minorUnits: number): string {
-  const major = Math.abs(minorUnits) / 100;
-  const prefix = minorUnits >= 0 ? '+Rs ' : '−Rs ';
-  return `${prefix}${major.toLocaleString('en-IN')}`;
 }
