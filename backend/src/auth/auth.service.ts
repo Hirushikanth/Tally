@@ -7,7 +7,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import ms from 'ms';
 import { PrismaService } from '../common/prisma/prisma.service';
 import {
@@ -237,7 +237,13 @@ export class AuthService {
     if (!stored) {
       throw new UnauthorizedException('Invalid refresh token');
     }
-    if (stored.revokedAt || stored.expiresAt < new Date()) {
+    if (stored.revokedAt) {
+      // Replay of an already-rotated/revoked token: the family may be
+      // compromised, so revoke every active token in that family.
+      await this.revokeFamily(stored.userId, stored.familyId);
+      throw new UnauthorizedException('Invalid refresh token');
+    }
+    if (stored.expiresAt < new Date()) {
       throw new UnauthorizedException('Invalid refresh token');
     }
 
@@ -248,24 +254,41 @@ export class AuthService {
       throw new UnauthorizedException('Invalid refresh token');
     }
 
-    // Rotate: create the replacement, then revoke the presented token and
-    // link it to its replacement (rotation chain).
+    // Rotate atomically: conditionally revoke the presented token inside the
+    // transaction before creating its child. Concurrent losers fail the
+    // conditional update and must not create a second child.
     const { token: newToken, tokenHash: newHash } = generateRefreshTokenPair();
-    const replacement = await this.prisma.$transaction(async (tx) => {
+    const rotated = await this.prisma.$transaction(async (tx) => {
+      const now = new Date();
+      const claimed = await tx.refreshToken.updateMany({
+        where: {
+          id: stored.id,
+          revokedAt: null,
+          expiresAt: { gt: now },
+        },
+        data: { revokedAt: now },
+      });
+      if (claimed.count !== 1) {
+        return false;
+      }
+
       const created = await tx.refreshToken.create({
         data: {
           userId: user.id,
+          familyId: stored.familyId,
           tokenHash: newHash,
           expiresAt: this.refreshExpiry(),
         },
       });
       await tx.refreshToken.update({
         where: { id: stored.id },
-        data: { revokedAt: new Date(), replacedByTokenId: created.id },
+        data: { replacedByTokenId: created.id },
       });
-      return created;
+      return true;
     });
-    void replacement;
+    if (!rotated) {
+      throw new UnauthorizedException('Invalid refresh token');
+    }
 
     return this.buildAuthResponse(user, newToken);
   }
@@ -307,7 +330,7 @@ export class AuthService {
     const passwordHash = await bcrypt.hash(dto.newPassword, BCRYPT_ROUNDS);
     const { token, tokenHash } = generateRefreshTokenPair();
     await this.prisma.$transaction([
-      // Revoke every session, then issue a fresh one for this device.
+      // Revoke every session, then issue a fresh family for this device.
       this.prisma.refreshToken.updateMany({
         where: { userId, revokedAt: null },
         data: { revokedAt: new Date() },
@@ -315,6 +338,7 @@ export class AuthService {
       this.prisma.refreshToken.create({
         data: {
           userId,
+          familyId: randomUUID(),
           tokenHash,
           expiresAt: this.refreshExpiry(),
         },
@@ -364,6 +388,13 @@ export class AuthService {
     return { success: true };
   }
 
+  private async revokeFamily(userId: string, familyId: string): Promise<void> {
+    await this.prisma.refreshToken.updateMany({
+      where: { userId, familyId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  }
+
   private async buildAuthResponse(
     user: { id: string; name: string; email: string },
     refreshToken?: string,
@@ -378,6 +409,7 @@ export class AuthService {
       await this.prisma.refreshToken.create({
         data: {
           userId: user.id,
+          familyId: randomUUID(),
           tokenHash,
           expiresAt: this.refreshExpiry(),
         },

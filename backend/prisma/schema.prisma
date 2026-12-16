@@ -37,12 +37,14 @@ model User {
 // ------------------------------------------------------------
 // Refresh tokens — opaque, stored as SHA-256 hashes only.
 // Rotation chain: a refreshed token is revoked and linked to its
-// replacement via replacedByTokenId.
+// replacement via replacedByTokenId. familyId groups a whole rotation
+// chain so replaying a revoked token can revoke the family.
 // ------------------------------------------------------------
 
 model RefreshToken {
   id                String    @id @default(cuid())
   userId            String
+  familyId          String
   tokenHash         String    @unique
   expiresAt         DateTime
   revokedAt         DateTime?
@@ -52,6 +54,7 @@ model RefreshToken {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+  @@index([familyId])
   @@index([expiresAt])
 }
 

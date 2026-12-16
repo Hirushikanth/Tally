@@ -4,6 +4,7 @@ import { INestApplication, ValidationPipe } from '@nestjs/common';
 const supertest = require('supertest') as (app: unknown) => import('supertest').SuperTest<import('supertest').Test>;
 import * as bcrypt from 'bcrypt';
 import { AppModule } from '../src/app.module';
+import { hashToken } from '../src/auth/auth.service';
 import { PrismaService } from '../src/common/prisma/prisma.service';
 
 /**
@@ -664,12 +665,60 @@ describe('Phase 3 — Auth, Trips & Members E2E', () => {
         .send({ refreshToken: res.body.refreshToken })
         .expect(200);
     });
+
+    it('issues a fresh token family on change-password, isolated from revoked families', async () => {
+      await registerUser(server, 'Alice', 'alice@example.com');
+      const loginA = await loginUser(server, 'alice@example.com').expect(200);
+      const loginB = await loginUser(server, 'alice@example.com').expect(200);
+      const oldTokenA = loginA.body.refreshToken as string;
+      const oldTokenB = loginB.body.refreshToken as string;
+
+      const oldRowA = await prisma.refreshToken.findUnique({
+        where: { tokenHash: hashToken(oldTokenA) },
+      });
+      const oldRowB = await prisma.refreshToken.findUnique({
+        where: { tokenHash: hashToken(oldTokenB) },
+      });
+      expect(oldRowA?.familyId).toBeTruthy();
+      expect(oldRowB?.familyId).toBeTruthy();
+      expect(oldRowA?.familyId).not.toBe(oldRowB?.familyId);
+
+      const res = await supertest(app.getHttpServer())
+        .post('/auth/change-password')
+        .set('Authorization', `Bearer ${loginA.body.accessToken}`)
+        .send({ currentPassword: 'password123', newPassword: 'newpassword456' })
+        .expect(200);
+      const freshToken = res.body.refreshToken as string;
+      const freshRow = await prisma.refreshToken.findUnique({
+        where: { tokenHash: hashToken(freshToken) },
+      });
+
+      expect(freshRow?.familyId).toBeTruthy();
+      expect(freshRow?.familyId).not.toBe(oldRowA?.familyId);
+      expect(freshRow?.familyId).not.toBe(oldRowB?.familyId);
+
+      // Replaying revoked sessions revokes only their own old families.
+      await supertest(app.getHttpServer())
+        .post('/auth/refresh')
+        .send({ refreshToken: oldTokenA })
+        .expect(401);
+      await supertest(app.getHttpServer())
+        .post('/auth/refresh')
+        .send({ refreshToken: oldTokenB })
+        .expect(401);
+
+      // The fresh family is still valid and rotates normally.
+      await supertest(app.getHttpServer())
+        .post('/auth/refresh')
+        .send({ refreshToken: freshToken })
+        .expect(200);
+    });
   });
 
   // ─── Refresh tokens ───────────────────────────────────────────────────────
 
   describe('POST /auth/refresh', () => {
-    it('rotates the refresh token and issues a fresh access token', async () => {
+    it('rotates the refresh token and inherits the family id', async () => {
       await registerUser(server, 'Dana', 'dana@example.com');
       const login = await loginUser(server, 'dana@example.com').expect(200);
       const firstRefresh = login.body.refreshToken as string;
@@ -683,23 +732,130 @@ describe('Phase 3 — Auth, Trips & Members E2E', () => {
       expect(res.body.refreshToken).toBeDefined();
       expect(res.body.refreshToken).not.toBe(firstRefresh);
       expect(res.body.user.email).toBe('dana@example.com');
+
+      const firstRow = await prisma.refreshToken.findUnique({
+        where: { tokenHash: hashToken(firstRefresh) },
+      });
+      const rotatedRow = await prisma.refreshToken.findUnique({
+        where: { tokenHash: hashToken(res.body.refreshToken) },
+      });
+      expect(firstRow?.familyId).toBeTruthy();
+      expect(rotatedRow?.familyId).toBe(firstRow?.familyId);
+      expect(rotatedRow?.revokedAt).toBeNull();
     });
 
-    it('rejects a rotated (reused) refresh token', async () => {
+    it('rejects a rotated (reused) refresh token and revokes its family', async () => {
       await registerUser(server, 'Eve', 'eve@example.com');
       const login = await loginUser(server, 'eve@example.com').expect(200);
       const firstRefresh = login.body.refreshToken as string;
+      const firstRow = await prisma.refreshToken.findUnique({
+        where: { tokenHash: hashToken(firstRefresh) },
+      });
 
-      await supertest(app.getHttpServer())
+      const rotated = await supertest(app.getHttpServer())
         .post('/auth/refresh')
         .send({ refreshToken: firstRefresh })
         .expect(200);
+      const secondRefresh = rotated.body.refreshToken as string;
 
-      // Replay of the presented token after rotation must fail
+      // Replay of the presented token after rotation must fail and revoke
+      // every still-active token in that family.
       await supertest(app.getHttpServer())
         .post('/auth/refresh')
         .send({ refreshToken: firstRefresh })
         .expect(401);
+
+      const familyRows = await prisma.refreshToken.findMany({
+        where: {
+          userId: login.body.user.id,
+          familyId: firstRow?.familyId,
+        },
+      });
+      expect(familyRows).toHaveLength(2);
+      expect(familyRows.every((row) => row.revokedAt !== null)).toBe(true);
+
+      await supertest(app.getHttpServer())
+        .post('/auth/refresh')
+        .send({ refreshToken: secondRefresh })
+        .expect(401);
+    });
+
+    it('leaves other login families valid when one family is replayed', async () => {
+      await registerUser(server, 'Eve', 'eve@example.com');
+      const sessionA = await loginUser(server, 'eve@example.com').expect(200);
+      const sessionB = await loginUser(server, 'eve@example.com').expect(200);
+      const tokenA1 = sessionA.body.refreshToken as string;
+      const tokenB1 = sessionB.body.refreshToken as string;
+      const rowA1 = await prisma.refreshToken.findUnique({
+        where: { tokenHash: hashToken(tokenA1) },
+      });
+      const rowB1 = await prisma.refreshToken.findUnique({
+        where: { tokenHash: hashToken(tokenB1) },
+      });
+      expect(rowA1?.familyId).not.toBe(rowB1?.familyId);
+
+      const rotatedA = await supertest(app.getHttpServer())
+        .post('/auth/refresh')
+        .send({ refreshToken: tokenA1 })
+        .expect(200);
+      const tokenA2 = rotatedA.body.refreshToken as string;
+
+      // Replay in family A must revoke A's active child but not family B.
+      await supertest(app.getHttpServer())
+        .post('/auth/refresh')
+        .send({ refreshToken: tokenA1 })
+        .expect(401);
+
+      const rowA2 = await prisma.refreshToken.findUnique({
+        where: { tokenHash: hashToken(tokenA2) },
+      });
+      const rowB1After = await prisma.refreshToken.findUnique({
+        where: { tokenHash: hashToken(tokenB1) },
+      });
+      expect(rowA2?.revokedAt).not.toBeNull();
+      expect(rowB1After?.revokedAt).toBeNull();
+
+      await supertest(app.getHttpServer())
+        .post('/auth/refresh')
+        .send({ refreshToken: tokenA2 })
+        .expect(401);
+      await supertest(app.getHttpServer())
+        .post('/auth/refresh')
+        .send({ refreshToken: tokenB1 })
+        .expect(200);
+    });
+
+    it('allows at most one of two concurrent refreshes of the same token to succeed', async () => {
+      await registerUser(server, 'Racer', 'racer@example.com');
+      const login = await loginUser(server, 'racer@example.com').expect(200);
+      const firstRefresh = login.body.refreshToken as string;
+      const firstRow = await prisma.refreshToken.findUnique({
+        where: { tokenHash: hashToken(firstRefresh) },
+      });
+
+      const responses = await Promise.all([
+        supertest(app.getHttpServer())
+          .post('/auth/refresh')
+          .send({ refreshToken: firstRefresh }),
+        supertest(app.getHttpServer())
+          .post('/auth/refresh')
+          .send({ refreshToken: firstRefresh }),
+      ]);
+
+      expect(responses.map((res) => res.status).sort()).toEqual([200, 401]);
+
+      const familyRows = await prisma.refreshToken.findMany({
+        where: {
+          userId: login.body.user.id,
+          familyId: firstRow?.familyId,
+        },
+      });
+      // Original row + at most one child; the loser never persists a child.
+      expect(familyRows).toHaveLength(2);
+      const activeChildren = familyRows.filter(
+        (row) => row.id !== firstRow?.id && row.revokedAt === null,
+      );
+      expect(activeChildren.length).toBeLessThanOrEqual(1);
     });
 
     it('returns 401 for an unknown token', async () => {
