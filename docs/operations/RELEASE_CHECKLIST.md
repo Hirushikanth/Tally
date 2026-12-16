@@ -179,17 +179,20 @@ accepted trade-offs).
 
 ### Phase 3 product surface (v1.1.0)
 
-> **Local automated evidence (2026-12-16, `feat/phase3-product-surface`,
-> uncommitted — not a v1.1.0 release/live verification):** `pnpm lint` passed;
-> backend `pnpm --filter backend test` passed sequentially (posting-engine 7
-> suites / 104 tests, integration 4 suites / 85 tests, e2e 5 suites / 59
-> tests); `prisma migrate deploy` applied
+> **Local evidence (2026-12-16/17, `feat/phase3-product-surface` @ `2eb0dab` +
+> working-tree modal portal fix — not a v1.1.0 release/live verification):**
+> `pnpm lint` passed; backend `pnpm --filter backend test` passed sequentially
+> (posting-engine 7 suites / 104 tests, integration 4 suites / 85 tests, e2e 5
+> suites / 59 tests); `prisma migrate deploy` applied
 > `20261217090000_add_read_path_indexes`, `prisma migrate status` reports 13
 > migrations with schema up to date, and `prisma migrate diff` is empty;
-> frontend tests passed 41 files / 270 tests, build passed, and bundle check
-> passed (total JS 534 kB raw, initial-load 103.4 kB gzip, under the 550 kB /
-> 130 kB warning thresholds). Manual browser smoke and live
-> Neon/Render/Vercel checks were **not** performed.
+> frontend tests passed 41 files / 271 tests, lint/build/bundle check passed
+> (total JS 534 kB raw, initial-load 103.4 kB gzip, under the 550 kB / 130 kB
+> warning thresholds). Local Phase 3 manual browser verification passed 19/19
+> on 2026-12-17 after the modal portal fix (see
+> [MANUAL_TEST_REPORT.md](../testing/manual/phase-3/MANUAL_TEST_REPORT.md)).
+> Deployed/live manual browser smoke and live Neon/Render/Vercel checks were
+> **not** performed.
 
 - [ ] Release-commit automated gate (Phase 3): rerun lint, backend
       unit/integration/e2e, frontend tests/build/bundle check, and migration

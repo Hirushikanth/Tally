@@ -3,8 +3,9 @@
 > **Source:** Phase 3 of [`FEATURE_READINESS_PLAN.md`](FEATURE_READINESS_PLAN.md)
 > **Baseline:** `554dad4` on `Dev` (2026-12-16)
 > **Status:** Complete — implemented and locally verified 2026-12-16 on
-> `feat/phase3-product-surface` (uncommitted; no commits made); manual browser
-> smoke and live deployment checks pending
+> `feat/phase3-product-surface` (`2eb0dab`); Phase 3 manual browser verification
+> passed locally on 2026-12-17 (19/19) after a working-tree modal portal fix;
+> live deployment checks pending
 > **Estimated effort:** ~1 working week (original Phase 3 estimate); several
 > weeks elapsed at the recorded D7 capacity of under 5 hours/week
 > **Constraints:** small tested slices; backend remains authoritative for
@@ -45,8 +46,11 @@ Exit when:
       events; the dashboard uses it instead of fetching all event pages.
 - [x] Backend and frontend share-resolution implementations pass one shared
       test-vector file.
-- [ ] `pnpm lint`, backend unit/integration/e2e tests, frontend tests/build,
-      and the documented manual smoke checks pass locally.
+- [x] `pnpm lint`, backend unit/integration/e2e tests, frontend tests/build,
+      and the documented manual smoke checks pass locally. Manual Phase 3
+      verification passed 19/19 on 2026-12-17 after fixing the pre-existing
+      modal-overlay containing-block defect (portal `Modal` to `document.body`;
+      frontend 41 files / 271 tests, lint, build, bundle check re-passed).
 
 ---
 
@@ -621,14 +625,18 @@ checklist, `DECISIONS.md` (non-ADR Phase 3 notes), and this plan.
   tests (`percentage-remainder-tie-by-member-id` and
   `shares-remainder-tie-by-member-id`). Production files were restored
   (`git diff --quiet` clean).
-- **Not performed / still unchecked:** no manual browser smoke QA and no live
-  Neon/Render/Vercel/deployment checks were run. The exit-criterion item that
-  bundles automated gates with local manual smoke remains unchecked for the
-  manual-smoke portion; the W4 tie-breaker-removal mutation test is not
-  separately recorded (ordering is covered by the tied-timestamp e2e and
-  service assertions); and all five §4 manual smoke items and the release
-  checklist's Phase 3 manual/live items remain unchecked. W7 docs changed only
-  documentation/planning files, not application code, tests, or config.
+- **Manual browser QA (2026-12-17 local):** all 19 cases in
+  [MANUAL_TEST_PLAN.md](../testing/manual/phase-3/MANUAL_TEST_PLAN.md) passed
+  after fixing the single pre-existing modal-overlay containing-block defect
+  found in the initial run (portal `Modal` to `document.body`; failed cases
+  T4/T6–T10/T19 re-tested with 66/66 assertions plus T19 keyboard check;
+  frontend 41 files / 271 tests, lint, build, bundle check re-passed). See
+  [MANUAL_TEST_REPORT.md](../testing/manual/phase-3/MANUAL_TEST_REPORT.md).
+- **Not performed / still unchecked:** no live Neon/Render/Vercel/deployment
+  checks were run. The W4 tie-breaker-removal mutation test is not separately
+  recorded (ordering is covered by the tied-timestamp e2e and service
+  assertions), and the release checklist's deployed/manual live-stack Phase 3
+  items remain unchecked.
 
 ---
 
