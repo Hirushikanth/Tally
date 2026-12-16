@@ -93,7 +93,7 @@ Services are the only layer allowed to know about both "the outside world" (HTTP
 
 - Wraps Prisma. The **only** place `PrismaClient` is imported outside of this layer.
 - Responsible for the atomic transaction: `BusinessEvent` create + `Posting[]` createMany, in one `db.$transaction(...)` block (docs/accounting/ACCOUNTING.md §3.4.2). If the Posting Engine or the zero-sum check throws, the transaction rolls back — no partial state, ever.
-- Never calls `.update()` or `.delete()` on `Posting` or `BusinessEvent` tables — this is enforced twice: once here by convention/lint rule, and again at the database level by the `REVOKE` statements in `migration_enforce_invariants.sql`. Defense in depth, not redundancy for its own sake.
+- Never calls `.update()` or `.delete()` on `Posting` or `BusinessEvent` tables — this is enforced twice: once here by convention/lint rule, and again at the database level by the append-only triggers (with a conditional `REVOKE UPDATE, DELETE` from `app_runtime` when that role exists, as defense in depth; see `docs/DECISIONS.md` D1). Defense in depth, not redundancy for its own sake.
 
 ---
 

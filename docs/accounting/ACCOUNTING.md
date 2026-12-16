@@ -151,7 +151,7 @@ Any "A owes B, B owes C → suggest A pays C" simplification is a **read-model /
 
 - [ ] Every Business Event has ≥1 Posting, and postings sum to exactly 0.
 - [ ] Every Posting references exactly one valid Member and one valid Business Event.
-- [ ] No Posting or Business Event row is ever updated after creation (append-only at the database level, ideally enforced with revoked UPDATE/DELETE privileges on those tables).
+- [ ] No Posting or Business Event row is ever updated after creation (append-only at the database level via triggers; conditional revoked UPDATE/DELETE privileges on `app_runtime` add defense in depth when that role exists).
 - [ ] Every `REFUND` event has a valid `refundOfId` pointing to a real prior event.
 - [ ] A member's displayed balance always equals `SUM(Posting.amount)` for that member — any cached value must be reconcilable to this on demand.
 

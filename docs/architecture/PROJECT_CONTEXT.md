@@ -167,7 +167,7 @@ Sum = −32+8+8+8+8 = **0** ✓. This guarantees a refund can never be "invented
 
 - [ ] Every Business Event has ≥1 Posting, and postings sum to exactly 0.
 - [ ] Every Posting references exactly one valid Member and one valid Business Event.
-- [ ] No Posting or Business Event row is ever updated after creation (enforced via revoked DB privileges, not a code comment).
+- [ ] No Posting or Business Event row is ever updated after creation (enforced by append-only triggers, with conditional privilege revokes from `app_runtime` as defense in depth — not a code comment).
 - [ ] Every `REFUND` event has a valid, non-null `refundOfId` pointing to a real prior event (enforced via a database CHECK constraint).
 - [ ] A member's displayed balance always equals `SUM(Posting.amount)` for that member; any cached value must be reconcilable to this on demand.
 
@@ -306,7 +306,7 @@ model Posting {
 
 Applied via a SQL migration (`migration_enforce_invariants.sql`), run after Prisma's own migrations:
 
-1. **Append-only enforcement:** `REVOKE UPDATE, DELETE` on `Posting` and `BusinessEvent` from the application's runtime DB role (`app_runtime`, or whatever the actual role is named — must be distinct from the database owner/admin role, or the revoke enforces nothing).
+1. **Append-only enforcement:** `BEFORE UPDATE OR DELETE` triggers on `Posting` and `BusinessEvent` are the guaranteed mechanism for all connections, including owner/superuser. When the restricted runtime role `app_runtime` exists, a separate conditional migration also revokes `UPDATE`/`DELETE` on both tables from it as defense in depth; if the role is absent the revoke no-ops (see `docs/DECISIONS.md` D1).
 2. **Zero-sum trigger:** a `DEFERRABLE INITIALLY DEFERRED` constraint trigger on `Posting`, firing at transaction commit, checking `SUM(amount) WHERE businessEventId = X == 0`. Deferred so multiple Posting rows from one event can be inserted within a single transaction without tripping the check on intermediate states.
 3. **"≥1 posting" trigger:** a separate deferred constraint trigger on `BusinessEvent`, closing the gap where an event with zero postings would otherwise pass the zero-sum check vacuously (empty sum = 0).
 4. **Refund reference constraint:** a `CHECK` constraint on `BusinessEvent`: `type != 'REFUND' OR refundOfId IS NOT NULL`.
@@ -446,7 +446,7 @@ A single `DomainErrorFilter` (Nest exception filter) maps internal errors to HTT
 
 | Layer | Provider | Notes |
 |---|---|---|
-| Database | Neon | Permanent free tier, no card required; scales to zero after inactivity; standard Postgres connection string, so trigger/constraint SQL runs unmodified. Create a separate restricted `app_runtime` role distinct from the project owner role, or the `REVOKE` privilege trick enforces nothing. |
+| Database | Neon | Permanent free tier, no card required; scales to zero after inactivity; standard Postgres connection string, so trigger/constraint SQL runs unmodified. Append-only triggers enforce immutability for all roles; create a separate restricted `app_runtime` role distinct from the project owner so the conditional `REVOKE UPDATE, DELETE` adds defense in depth. |
 | Backend | Render | Free web service tier; sleeps after 15 min idle, ~30–60s cold start on next request. Railway and Fly.io no longer offer comparable ongoing free tiers (trial-credit only) as of this writing — reverify if this document is used much later, since hosting free tiers change. |
 | Frontend | Vercel or Netlify | Static hosting, permanent free tier, no cold-start penalty since there's no server process. |
 
@@ -487,7 +487,7 @@ See `docs/planning/DEVELOPMENT_TIMELINE.md` for the full phase-by-phase implemen
 4. Business Event → Posting Engine → Journal Entries separation adopted specifically to keep the UI ignorant of debit/credit and to make the posting engine unit-testable in total isolation.
 5. Repayment and Settlement collapsed into one `createCashMovement` implementation — identical posting logic, differentiated only by a label, to prevent future logic drift between two conceptually identical operations.
 6. Refunds must reference their source event (`refundOfId`) and are always proportionally derived from it — refunds are never independently invented.
-7. Zero-sum and append-only invariants enforced at the database level (triggers + revoked privileges), not only in application code, because the project's explicit goal is that users "can make no mistakes" — application-only validation can be bypassed by a bug or an unreviewed code path; a database constraint cannot.
+7. Zero-sum and append-only invariants enforced at the database level (triggers, plus conditional revoked privileges for `app_runtime`), not only in application code, because the project's explicit goal is that users "can make no mistakes" — application-only validation can be bypassed by a bug or an unreviewed code path; a database constraint cannot.
 8. Business Event creation and Posting creation must be one atomic transaction — a partial write (event without postings) would itself violate the system's core invariant.
 9. Multi-currency explicitly dropped for v1, simplifying the chart of accounts, removing FX concerns, and allowing plain integer minor-unit (cents) arithmetic everywhere.
 10. NestJS chosen over plain Express specifically because its structural conventions reinforce the required Controller/Service/Engine/Repository layering rather than relying purely on developer discipline.

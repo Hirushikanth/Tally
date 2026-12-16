@@ -7,6 +7,12 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { validateEnv } from './config/env.validation';
+import {
+  AUTH_THROTTLE,
+  DEFAULT_THROTTLE,
+  shouldSkipAuthThrottler,
+  shouldSkipDefaultThrottler,
+} from './config/throttling';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { PrismaModule } from './common/prisma/prisma.module';
 import { HealthModule } from './health/health.module';
@@ -48,20 +54,12 @@ import { SettlementsModule } from './settlements/settlements.module';
     }),
     ThrottlerModule.forRoot([
       {
-        name: 'default',
-        ttl: 60_000,
-        limit: 100,
-        // Global DoS guard; disabled under test so e2e suites can run fast.
-        skipIf: () => process.env.NODE_ENV === 'test',
+        ...DEFAULT_THROTTLE,
+        skipIf: () => shouldSkipDefaultThrottler(),
       },
       {
-        name: 'auth',
-        ttl: 60_000,
-        limit: 5,
-        // Brute-force protection on auth endpoints in production only.
-        skipIf: (context) =>
-          process.env.NODE_ENV !== 'production' ||
-          context.getClass().name !== 'AuthController',
+        ...AUTH_THROTTLE,
+        skipIf: (context) => shouldSkipAuthThrottler(context.getClass().name),
       },
     ]),
     PrismaModule,

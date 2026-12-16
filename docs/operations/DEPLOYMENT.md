@@ -29,7 +29,7 @@ runs migrations before releasing.
 |---|---|---|
 | `DATABASE_URL` | yes | Postgres URL. In production: Neon **pooled** URL with the restricted `app_runtime` role (`?sslmode=require`; host `<project>-pooler.neon.tech`). |
 | `JWT_SECRET` | yes | `openssl rand -base64 48`. Must be ≥ 32 chars when `NODE_ENV=production` (the app refuses to boot otherwise). |
-| `NODE_ENV` | no | `development` / `test` / `production`. The Docker image sets `production`; set it explicitly on Render. |
+| `NODE_ENV` | no | `development` / `test` / `production`. The Render blueprint, backend Docker image, and compose backend service set `production`. Required in production for auth-specific rate limiting; the global throttler is disabled only in `test`. |
 | `PORT` | no | Default `3000`. |
 | `JWT_EXPIRES_IN` | no | Default `15m`. |
 | `REFRESH_TOKEN_EXPIRES_IN` | no | Default `30d`. |
@@ -57,23 +57,51 @@ runs migrations before releasing.
 | `VERCEL_PROJECT_ID` | `.vercel/project.json` after linking. |
 | `API_URL` | Live smoke tests. This deployment: `https://tally-api-f95d.onrender.com`. |
 
+## Rate limiting and instance scope
+
+- **Global throttler:** 100 requests/min per client bucket; disabled only when
+  `NODE_ENV=test` (e2e suites rely on this). It is active in development and
+  production.
+- **Auth-specific throttler:** 5 requests/min on auth endpoints (20/min for
+  refresh/logout), enabled only when `NODE_ENV=production` and only for
+  `AuthController`. In development/test this bucket is skipped; the global
+  bucket still applies in development.
+- **Production config check:** confirm `NODE_ENV=production` on the deployed API
+  service. `render.yaml`, `backend/Dockerfile`, and `docker-compose.yml` set it;
+  `backend/tests/ops-config.spec.ts` asserts those deployment files, and
+  `backend/tests/throttling.e2e-spec.ts` verifies the production vs non-production
+  behavior.
+- **In-memory only:** throttler counters live in each API process. Rate limits
+  are per instance, not shared across replicas. If the API scales horizontally,
+  configure a shared `ThrottlerStorage` backend (for example Redis) so replicas
+  share counters.
+
 ## One-time provisioning
 
 ### 1. Neon (Postgres)
 
 1. Create a project (any region close to the API; free tier is fine to start).
 2. Create two roles in the SQL editor (or dashboard):
-   - `app_runtime` — restricted: `SELECT, INSERT, UPDATE, DELETE` on the app
-     tables only (the codebase ships `REVOKE UPDATE, DELETE` enforcement —
-     `backend/prisma/migrations`). Grant on `public` schema for the app's
-     tables, plus usage on sequences.
+   - `app_runtime` — restricted runtime role: `SELECT, INSERT, UPDATE, DELETE`
+     on the app tables plus usage on sequences. Grant on the `public` schema for
+     the app's tables. Append-only immutability is guaranteed by the
+     `BEFORE UPDATE OR DELETE` triggers on `Posting` and `BusinessEvent`,
+     including for owner/superuser connections. When `app_runtime` exists, the
+     conditional migration `20261216160000_conditional_revoke_append_only_privileges`
+     additionally revokes `UPDATE`/`DELETE` on those two tables from
+     `app_runtime` as defense in depth; if the role is absent that migration
+     no-ops and the triggers remain the guaranteed mechanism.
    - owner role — the project owner is fine for migrations.
 3. Connection strings:
    - Runtime `DATABASE_URL`: pooled endpoint
      `postgresql://app_runtime:***@<project>-pooler.neon.tech/tally?sslmode=require`
    - Migrations `DATABASE_URL_OWNER`: direct/owner endpoint
      `postgresql://owner:***@ep-…amazonaws.com/tally?sslmode=require`
-4. Backups: Neon PITR (default, daily) covers disaster recovery — see
+4. **D1 operating check (Neon):** run `\du`, `\dp "Posting"`, and
+   `\dp "BusinessEvent"` and confirm the runtime `DATABASE_URL` uses
+   `app_runtime` rather than the project owner. Migration success alone does not
+   verify production role grants; record this manual check at deploy time.
+5. Backups: Neon PITR (default, daily) covers disaster recovery — see
    Rollback below.
 
 ### 2. Render (API)
@@ -84,7 +112,9 @@ runs migrations before releasing.
    service via the API** (dashboard → Billing → add a card; free-tier services
    are not charged).
 2. Set the two secrets (`sync: false` vars): `DATABASE_URL` (pooled) and
-   `JWT_SECRET` (`openssl rand -base64 48`).
+   `JWT_SECRET` (`openssl rand -base64 48`). Keep the blueprint's
+   `NODE_ENV=production` — auth-specific rate limiting is disabled outside
+   production.
 3. Update `CORS_ORIGINS` / `FRONTEND_URL` in `render.yaml` to the SPA origin
    before the first deploy (Vercel URL, or the nginx container host if
    self-hosted).

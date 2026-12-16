@@ -65,6 +65,39 @@ a uniform failure message for unknown accounts and existing active members.
 A successful add still proves account existence; this is accepted as lower risk
 because the route is restricted to trip admins (D6).
 
+## Rate limiting and production configuration (P1.3B)
+
+- **Global throttler:** 100 requests/min per client bucket; disabled only when
+  `NODE_ENV=test` so e2e suites run fast. Active in development and production;
+  `/health` is skipped with `@SkipThrottle()`.
+- **Auth-specific throttler:** production-only brute-force protection for
+  `AuthController` — 5/min on register/login/recovery/change-password routes and
+  20/min on refresh/logout. Outside production (`development`, `test`) this
+  bucket is skipped, while the global throttler remains active outside test.
+- **Production `NODE_ENV`:** `render.yaml`, `backend/Dockerfile`, and
+  `docker-compose.yml` set `NODE_ENV=production`; this is required for the
+  auth-specific limits to apply. Config files are checked by
+  `backend/tests/ops-config.spec.ts`, and behavior in production vs
+  non-production is exercised by `backend/tests/throttling.e2e-spec.ts`.
+- **Per-instance storage:** throttling uses in-memory storage inside each API
+  process. Limits are enforced per instance and are not shared across replicas;
+  scaling the API horizontally requires a shared `ThrottlerStorage` backend
+  (for example Redis). Without it, the effective limit multiplies by the number
+  of instances.
+
+## Append-only ledger enforcement (D1)
+
+`Posting` and `BusinessEvent` immutability is guaranteed by the
+`BEFORE UPDATE OR DELETE` append-only triggers, which apply to every database
+connection including the table owner and superuser. When a restricted
+`app_runtime` role exists, a separate conditional migration additionally
+revokes `UPDATE`/`DELETE` on both tables from `app_runtime` as defense in
+depth; if the role is absent the migration no-ops. The triggers remain the
+official enforcement mechanism. Production role/grant verification (`\du`,
+`\dp "Posting"`, `\dp "BusinessEvent"`, and confirming the runtime URL does not
+use the owner role) is a manual D1 operating check documented in
+[docs/DECISIONS.md](docs/DECISIONS.md) and `docs/operations/DEPLOYMENT.md`.
+
 ## Content Security Policy and browser token storage (P1.3A)
 
 The SPA sends a strict `Content-Security-Policy` header from both deployment

@@ -6,7 +6,8 @@
     "<rootDir>/tests/ledger-settlements.spec.ts",
     "<rootDir>/tests/env-validation.spec.ts",
     "<rootDir>/tests/all-exceptions.filter.spec.ts",
-    "<rootDir>/tests/events.service.spec.ts"
+    "<rootDir>/tests/events.service.spec.ts",
+    "<rootDir>/tests/ops-config.spec.ts"
   ],
   "transform": {
     "^.+\\.(t|j)s$": "ts-jest"

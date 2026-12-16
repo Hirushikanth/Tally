@@ -16,7 +16,7 @@ A ledger-based collaborative expense management platform for trips, roommates, a
   - postings for every event sum to exactly **zero** (deferred constraint trigger)
   - every event has **≥ 1 posting** (deferred constraint trigger)
   - a `REFUND` must reference a real prior event (`refundOfId` CHECK constraint)
-  - `Posting` / `BusinessEvent` rows are **append-only** (`UPDATE`/`DELETE` revoked from the runtime DB role)
+  - `Posting` / `BusinessEvent` rows are **append-only** (`BEFORE UPDATE OR DELETE` triggers; `UPDATE`/`DELETE` also conditionally revoked from `app_runtime` when present as defense in depth)
 - Debt simplification is a **read-only suggestion** (minimal-transfers algorithm) — it becomes a real ledger entry only when you record an actual settlement.
 - `REPAYMENT` and `SETTLEMENT` share one posting implementation; the type is a label only, never branched on in accounting logic.
 - A cinematic dark UI: deep-space palette, glassmorphism, gold accents, CSS micro-animations, and a fully responsive mobile layout.
@@ -120,9 +120,9 @@ pnpm --filter backend exec prisma generate
 pnpm --filter backend exec prisma migrate deploy
 ```
 
-The invariant migration (`..._enforce_invariants/migration.sql`) runs as part of `migrate deploy` and installs the zero-sum / ≥1-posting / refund-reference triggers and the append-only privilege revokes.
+The invariant migration (`..._enforce_invariants/migration.sql`) runs as part of `migrate deploy` and installs the append-only and zero-sum / ≥1-posting / refund-reference triggers. A separate conditional migration (`..._conditional_revoke_append_only_privileges/migration.sql`) revokes `UPDATE`/`DELETE` on `Posting` and `BusinessEvent` from `app_runtime` when that role exists; if absent it no-ops. Triggers remain the guaranteed enforcement, including for owner/superuser connections.
 
-> **Neon note:** create a separate restricted `app_runtime` role (distinct from the project owner) for `DATABASE_URL`, or the `REVOKE UPDATE, DELETE` enforcement has no effect.
+> **Neon note:** create a separate restricted `app_runtime` role (distinct from the project owner) for `DATABASE_URL` so the conditional `REVOKE UPDATE, DELETE` adds defense in depth. The append-only triggers enforce immutability regardless of role, but owner connections bypass privilege revokes. Run the D1 role/grant check (`\du`, `\dp "Posting"`, `\dp "BusinessEvent"`) at deploy time.
 
 ### 4. Run
 
