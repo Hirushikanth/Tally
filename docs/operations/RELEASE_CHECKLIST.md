@@ -1,123 +1,239 @@
 # Release Checklist
 
 Run through every item before a production release. Anything unchecked is a
-blocker. Companion to `docs/operations/DEPLOYMENT.md` (runbook) and `docs/planning/PRODUCTION_HARDENING.md`
-(the work this checklist verifies).
+blocker. Companion to `docs/operations/DEPLOYMENT.md` (runbook),
+`docs/DECISIONS.md` (D1–D7 decisions), and `SECURITY.md` (security posture and
+accepted trade-offs).
 
-> **Status for the v1.0.0 release:** **DEPLOYED to production, verified live**
-> on 2026-08-03:
-> - SPA: https://tally-spa.vercel.app — API: https://tally-api-f95d.onrender.com
-> - Neon DB migrated; restricted `app_runtime` role (`SELECT/INSERT/UPDATE/
->   DELETE` + sequence usage, future tables auto-granted via default ACLs)
-> - Full pipeline green on `main`: migrations → API deploy → SPA deploy →
->   live smoke test (register → trip → expense → balances)
-> - Sentry is **deliberately omitted** (no DSNs set anywhere) — §4 items are
->   skipped; add later if desired.
-> - Remaining unchecked items are: manual browser QA (§6) and the Neon
->   backup/restore-drill item (§2) — task automation cannot do these.
+## Previous release (v1.0.0)
+
+- **Status:** Deployed to production and verified live on **2026-08-03**.
+  - SPA: https://tally-spa.vercel.app — API: https://tally-api-f95d.onrender.com
+  - Neon DB migrated; restricted `app_runtime` role configured
+    (`SELECT/INSERT/UPDATE/DELETE` + sequence usage, future tables via default
+    ACLs).
+  - Full pipeline green on `main`: migrations → API deploy → SPA deploy → live
+    smoke test (register → trip → expense → balances).
+- **Known omissions at v1.0.0:** Sentry was **deliberately omitted** (no DSNs
+  set anywhere); manual browser QA and the Neon backup restore drill remained
+  unchecked. A production D1 `\du`/`\dp` role/grant verification was not
+  recorded as a completed manual check.
+
+## Release checklist — v1.1.0
+
+> **Status for the v1.1.0 release:** **Not yet released.** Re-baselined to
+> v1.1.0 on 2026-12-16 from `main` at `45bfe53` (merge of PR #31,
+> `feat/v1.1-phase1-remediation`). Nothing below is checked until verified
+> against the v1.1.0 build and the deployed live stack. In particular, live
+> deployment, the production Neon role/grant check (`\du`/`\dp`), the backup
+> restore drill, and live manual browser QA have **not** been performed for
+> v1.1.0.
 
 ## 1. Configuration & secrets
 
-- [x] `backend/.env.example` is the source of truth and matches what is set in
-      Render; `frontend/.env.example` matches Vercel.
-- [x] `JWT_SECRET` set in Render (64-char), no fallback anywhere in `src/`,
-      **≥ 32 characters**, never committed, generated fresh for this release.
-- [x] `DATABASE_URL` in Render is the Neon **pooled** URL with the restricted
-      `app_runtime` role (not the owner).
-- [x] `CORS_ORIGINS` / `FRONTEND_URL` in Render match the SPA origin exactly
-      (`https://tally-spa.vercel.app`).
-- [x] `NODE_ENV=production` in Render; the Docker image and compose backend
-      service set it too (`backend/tests/ops-config.spec.ts` locks these configs;
-      auth-specific throttling requires production).
-- [x] `VITE_API_URL` left unset on Vercel (same-origin `/api` proxy).
-- [x] Boot-refusal verified: `node dist/main` with `JWT_SECRET=` exits non-zero
-      (CI enforces this too).
+- [ ] `backend/.env.example` is the source of truth and matches what is set in
+      Render; `frontend/.env.example` matches Vercel/local settings.
+- [ ] Set `JWT_SECRET` in Render (fresh for this release, `openssl rand -base64
+      48`, **≥ 32 characters** with `NODE_ENV=production`, never committed) and
+      verify boot refusal (`node dist/main` exits non-zero with an absent or
+      short secret).
+- [ ] `DATABASE_URL` in Render is the Neon **pooled** URL using the restricted
+      `app_runtime` role (not the owner); `DATABASE_URL_OWNER` is the
+      direct/owner URL for migrations.
+- [ ] Confirm `REFRESH_REPLAY_GRACE_MS` is configured or defaulted (`10000`
+      ms) as intended; duplicate/replay inside grace returns `401` without
+      revoking the family, and `0` disables grace (see `SECURITY.md`).
+- [ ] **Node 24 everywhere:** `.nvmrc` is `24`; root `engines.node` is `>=24`;
+      `.github/workflows/ci.yml` and `.github/workflows/deploy.yml` use
+      `node-version: 24`; `backend/Dockerfile` builder/runner and
+      `frontend/Dockerfile` builder use `node:24-alpine`.
+- [ ] `CORS_ORIGINS` / `FRONTEND_URL` in Render match the SPA origin exactly.
+- [ ] `VITE_API_URL` left unset (or `/api`) on Vercel so the SPA uses the
+      same-origin `/api` proxy/rewrite.
+- [ ] **Confirm CSP headers at both deployment targets:**
+      `frontend/vercel.json` and `frontend/nginx/default.conf.template` carry
+      the identical strict policy (asserted by
+      `frontend/src/lib/csp.test.ts`), including Sentry ingest wildcards and
+      the repeated nginx location headers.
+- [ ] Confirm `NODE_ENV=production` is set in Render, `backend/Dockerfile`, and
+      `docker-compose.yml` backend service (required for production auth
+      throttling), and verify the production config checks against the deployed
+      service.
+- [ ] Record the Sentry decision for v1.1.0. If enabled: set `SENTRY_DSN` on
+      Render and `VITE_SENTRY_DSN` in Vercel **before the build**
+      (build-time only; unset tree-shakes Sentry out of the bundle), and
+      reflect custom/self-hosted Sentry origins in CSP `connect-src`.
 
 ## 2. Database
 
-- [x] `prisma migrate deploy` applied; `prisma migrate status` is clean.
-- [x] Production DB migrations applied: invariant triggers (zero-sum /
-      ≥1-posting / refund-reference) and the conditional append-only `REVOKE`
-      migration. Append-only immutability is guaranteed by the triggers
-      (including owner/superuser connections); the `UPDATE`/`DELETE` revoke on
-      `Posting`/`BusinessEvent` from `app_runtime` is defense in depth when
-      that role exists. The D1 role/grant check (`\du`, `\dp`) is a manual
-      operating step documented in `DEPLOYMENT.md` / `docs/DECISIONS.md` D1;
-      migration output alone does not verify production role grants.
-- [ ] Backups: Neon PITR enabled, latest weekly snapshot branch exists, last
-      restore drill ≤ 3 months old (see `docs/operations/DEPLOYMENT.md` → Backups).
+- [ ] Apply `prisma migrate deploy` using the owner connection; verify all
+      **12** migrations are applied and `prisma migrate status` is clean:
+      - `20260730100000_init`
+      - `20260730110000_enforce_invariants`
+      - `20260802100000_add_auth_and_roles`
+      - `20260802172804_add_refresh_tokens`
+      - `20260804000000_add_security_questions_and_password_reset`
+      - `20260804120000_add_event_metadata`
+      - `20261216120000_enforce_member_leave_zero_balance`
+      - `20261216130000_remove_settled_trip_status`
+      - `20261216140000_enforce_refund_and_posting_integrity`
+      - `20261216150000_add_refresh_token_family_id`
+      - `20261216160000_conditional_revoke_append_only_privileges`
+      - `20261216170000_drop_balance_snapshot`
+- [ ] **D1 manual role/grant check on production Neon (owner connection):**
+      run `\du`, `\dp "Posting"`, and `\dp "BusinessEvent"` and confirm the
+      runtime `DATABASE_URL` uses `app_runtime`, not the owner role. Migration
+      success alone does not verify production grants. **Remains unchecked
+      until performed on production Neon.**
+- [ ] Append-only enforcement understood as documented: triggers are
+      guaranteed for all connections including owner/superuser; the
+      conditional `app_runtime` revoke is defense in depth and no-ops when the
+      role is absent.
+- [ ] Spot-check migration behavior: leave-zero-balance trigger
+      (`20261216120000`), `TripStatus` uses only `ACTIVE`/`ARCHIVED`
+      (`20261216130000`), refund source/type and cumulative-cap guards
+      (`20261216140000`), refresh-family backfill
+      (`20261216150000`), conditional revoke idempotent/no-op
+      (`20261216160000`), and `BalanceSnapshot` table absent
+      (`20261216170000`).
 
 ## 3. API health & security
 
-- [x] `GET /health` → 200 and `GET /health/ready` → 200 (DB reachable).
-- [x] Rate limits active: `POST /auth/login` throttled (5/min in production;
-      global throttler disabled only in test; auth bucket production-only —
-      covered by `backend/tests/throttling.e2e-spec.ts`). In-memory storage is
-      per API instance; horizontal scaling requires shared storage (e.g. Redis)
-      — see `docs/operations/DEPLOYMENT.md`.
-- [x] CORS allowlist correct: SPA origin accepted on the live API.
-- [x] Helmet headers present on responses; no `X-Powered-By`.
-- [x] Duplicate email registration → 409 (not 500); invalid trip id → 404
-      with the standardized error shape (e2e suite).
-- [x] 5xx responses return the masked body in production (no internal details).
+- [ ] Deployed v1.1.0 `GET /health` → 200 and `GET /health/ready` → 200 (DB
+      reachable).
+- [ ] Rate limits active in production: global 100/min (disabled only when
+      `NODE_ENV=test`; `/health` skipped via `@SkipThrottle`) and
+      auth-specific 5/min (20/min for refresh/logout) production-only on
+      `AuthController`. In-memory per-instance storage limitation is known
+      (horizontal scaling needs shared storage such as Redis).
+- [ ] CORS allowlist accepts the SPA origin on the live API; verify Helmet
+      headers are present and `X-Powered-By` is absent.
+- [ ] Confirm live error mapping: duplicate email → 409, invalid trip/missing
+      resource → 404, validation → 400, domain/invariant → 422/400 as
+      documented; 5xx responses return the masked production body with
+      `requestId` and no internal details.
+- [ ] Confirm recovery behavior: verification requires all stored security
+      questions (partial/duplicate/extra/unknown rejected with 401), reset
+      token is single-use/atomic, and public recovery endpoints
+      (`/auth/forgot-password`, `/auth/verify-answers`,
+      `/auth/reset-password`) do not trigger the SPA 401 redirect and show
+      errors inline. Accepted account/question enumeration per D6 is expected.
+- [ ] CSP/header smoke on deployed SPA (Vercel and nginx where applicable):
+      `curl -sI` on `/`, `/theme-init.js`, and a hashed `/assets/*.js` returns
+      the strict `Content-Security-Policy` (matching configs), with no inline
+      scripts and the external theme bootstrap present. **Unchecked until run
+      against the live deployment.**
 
 ## 4. Error reporting (Sentry)
 
-- [x] `SENTRY_DSN` deliberately omitted (no DSNs configured) — remaining
-      Sentry items skipped for v1.0.0.
-- [x] `VITE_SENTRY_DSN` deliberately omitted; the SPA ships without Sentry.
-- [ ] Test error fires: trigger a 500 (or frontend render error) in the
-      deployed environment and confirm the event appears in the Sentry
-      project for the right environment tag (`production`).
+- [ ] Record the Sentry outcome: either deliberately omit Sentry for v1.1.0
+      (as in v1.0.0) or enable and verify it. If enabled, trigger a production
+      500 (and a frontend render error) and confirm events appear in the
+      correct Sentry project with the `production` environment tag.
 
-## 5. Testing
+## 5. Testing & security coverage
 
-- [x] CI green on `main`: `pnpm lint`, `pnpm test` (posting engine +
-      integration + e2e), `pnpm --filter frontend build`, `pnpm --filter
-      frontend test`, `pnpm --filter frontend check:bundle`.
-- [x] Bundle budgets met (H9): initial gzip ≤ 160 kB hard fail, total raw JS
-      ≤ 700 kB hard fail. (v1.0.0 measured: 103.9 kB gzip initial, 472 kB raw.)
-- [x] `pnpm --filter frontend test:coverage` meets the thresholds in
-      `vitest.config.ts`.
-- [x] `pnpm audit --prod` reports no known vulnerabilities (react-router
-      upgraded to 8.3.0 for GHSA-qwww-vcr4-c8h2).
+- [ ] CI is green on `main` for the v1.1.0 release commit: `pnpm lint`,
+      `pnpm test` (all workspace tests: backend posting engine + integration +
+      e2e and frontend Vitest), `pnpm --filter frontend test:coverage`,
+      `pnpm --filter frontend build`, `pnpm --filter frontend check:bundle`.
+- [ ] Recovery coverage passes: complete stored-answer set enforcement,
+      partial/duplicate/extra rejection, atomic single-use reset redemption,
+      and inline recovery error handling without the session-expiry redirect.
+- [ ] Refresh-token coverage passes: reuse detection revokes the family,
+      atomic rotation allows one winner under concurrency, and the
+      `REFRESH_REPLAY_GRACE_MS` duplicate/replay grace keeps the winning child
+      valid without revoking the family.
+- [ ] Ledger/domain security coverage passes: leave blocked at non-zero
+      balance at service and DB trigger level; archived trips reject all
+      writes with `409 Trip is archived and read-only` (archive idempotent,
+      reads available); refund allowed only from `SHARED_EXPENSE`/`LOAN` with
+      per-refund and cumulative caps enforced in service and raw-SQL DB
+      guards; adjustment amount derived from positive postings (caller
+      `amount` rejected).
+- [ ] D1 automated coverage passes: append-only triggers plus conditional
+      `app_runtime` revoke migration, both role-absent no-op and role-present
+      revoke/idempotent paths
+      (`conditional-revoke-migration.integration-spec.ts`).
+- [ ] D2 static/manual check complete: `BalanceSnapshot` model/table and
+      `rebuild-snapshots` endpoint are absent; balances read live from
+      `Posting` (no dedicated automated test currently).
+- [ ] D3 static/manual check complete: Node 24 is set in `.nvmrc`,
+      `engines.node`, Dockerfiles (`node:24-alpine`), and CI/deploy workflows
+      (no dedicated automated test currently).
+- [ ] CSP/config coverage passes: `csp.test.ts` asserts Vercel and nginx
+      policies are identical and strict; verify header smoke checks locally and
+      on the live deployment.
+- [ ] Throttling coverage passes: production vs development auth limits
+      (`throttling.e2e-spec.ts`) and deployment `NODE_ENV=production` config
+      assertions (`ops-config.spec.ts`).
+- [ ] Frontend unit/a11y coverage gates pass; bundle budgets met (initial
+      gzip ≤ 160 kB hard fail, total raw JS ≤ 700 kB hard fail);
+      `pnpm audit --prod` reports no known vulnerabilities.
 
-## 6. Manual QA journey (Phase 9 of docs/planning/DEVELOPMENT_TIMELINE.md)
+## 6. Manual QA
 
-On the **live** deployment, in a fresh browser profile:
+> **Prior local evidence (not a v1.1 live verification):** Phase 1 local
+> manual verification passed on **2026-12-16** — **36/36 cases**, run against
+> local dev and local Docker Compose stacks only. Report:
+> [MANUAL_TEST_REPORT.md](../testing/manual/phase-1/MANUAL_TEST_REPORT.md).
+> Do not treat this as covering the v1.1.0 live deployment.
 
-- [ ] Register → logout → login (case-insensitive email) → stays logged in.
-- [ ] Create a trip → add a second member by email.
-- [ ] Record: shared expense (EQUAL split), loan, repayment, refund, cash
-      movement, adjustment.
-- [ ] Verify balances/ledger reflect every entry (debit = credit); a recorded
-      settlement appears in the ledger.
-- [ ] Refresh flow: wait past access-token expiry (or shorten
-      `JWT_EXPIRES_IN` in dev) → the app silently refreshes and continues
-      without logging out.
-- [ ] Logout revokes the refresh token: logging in again works; refreshing
-      with a stale token → 401.
-- [ ] Error states: kill the backend → every page shows an error card with a
-      working Retry (never "No X yet"); restore backend → retry recovers.
-- [ ] Responsive: mobile layout (off-canvas sidebar, bottom-sheet modals),
+On the deployed v1.1.0 stack, in a fresh browser profile (all unchecked until
+run):
+
+- [ ] Manual browser journey: register → logout → login (case-insensitive
+      email) → stays logged in; recovery flow with complete stored answers,
+      inline error on wrong answers, atomic reset revoking old sessions.
+- [ ] Create a trip → add a second member by email; record shared expense
+      (EQUAL split), loan, repayment, refund, cash movement, and adjustment;
+      verify balances/ledger reflect every entry (debit = credit) and a
+      settled suggestion appears in the ledger.
+- [ ] Archived trip shows read-only rejection for writes; leave at non-zero
+      balance is blocked and leave at zero succeeds; refund disallowed
+      sources/caps behave as expected in the UI/API.
+- [ ] Refresh flow: silent refresh past access-token expiry; logout revokes
+      the refresh token; stale/replayed refresh returns 401, with replay grace
+      behavior verified for concurrent refreshes.
+- [ ] Error states: stop the backend → every page shows an error card with a
+      working Retry (never "No X yet"); restore backend → Retry recovers.
+- [ ] Responsive: mobile layout (off-canvas sidebar, bottom-sheet modals) and
       keyboard walkthrough of a modal (focus trap, Escape, focus restore).
 - [ ] axe scan (devtools or `@axe-core/cli`) on login + trips + dashboard:
       0 critical/serious violations.
-- [ ] Reduced-motion: with the OS setting enabled, page/modals don't animate.
+- [ ] Reduced-motion: with the OS setting enabled, pages/modals do not animate.
+- [ ] Live smoke: deploy workflow smoke (register → trip → shared expense →
+      balances) passes on v1.1.0 and CSP/header smoke checks pass on the live
+      Vercel/nginx origins.
 
-## 7. Release
+## 7. Backups & restore drill
 
-- [x] `docs/operations/DEPLOYMENT.md` matches the actual topology (URLs, service names).
-- [x] Rollback plan known: Render → previous deploy; Vercel → Promote
-      previous; DB → PITR restore branch (never roll the DB back before the
-      code).
-- [x] Tag the release: `git tag v1.0.0 && git push origin v1.0.0`.
-- [x] Deploy via the CI/CD pipeline (push to `main` or workflow dispatch) —
-      not manually.
-- [x] Post-deploy: `/health` green, live smoke journey in the deploy log
-      passed (register → trip → expense → balances).
-- [x] Live stock verified independently: register → trip → expense → balances
-      through the SPA proxy (`https://tally-spa.vercel.app/api`).
+- [ ] Neon PITR enabled (default) and retention understood.
+- [ ] Weekly snapshot branch exists for the release period (documented
+      schedule: create weekly, tag `weekly-YYYY-MM-DD`, keep ≥ 4).
+- [ ] Quarterly restore drill completed within 3 months: restore latest
+      snapshot to a throwaway branch, run `prisma migrate deploy` + smoke
+      journey against it, then delete the branch.
+- [ ] **Honest v1.0.0 status:** the v1.0.0 record left the backup restore drill
+      unchecked and no restore drill was recorded; this item remains unchecked
+      until actually performed.
+
+## 8. Release
+
+- [ ] `docs/operations/DEPLOYMENT.md` matches the actual v1.1.0 topology
+      (URLs, service names, deploy flow).
+- [ ] Rollback plan known: Render previous deploy; Vercel Promote previous;
+      DB via Neon PITR/snapshot restore branch (never roll the DB back before
+      the code; API/SPA first).
+- [ ] Tag the release only after merge/checks: `git tag v1.1.0 && git push
+      origin v1.1.0`.
+- [ ] Deploy via the CI/CD pipeline (push to `main` or `workflow_dispatch`) —
+      not manually; confirm owner `prisma migrate deploy` ran before the API
+      release, Render deploy reached `live`, `/health` passed, SPA deployed,
+      and live smoke passed.
+- [ ] Post-deploy: `/health` and `/health/ready` green; live smoke journey and
+      live CSP/header smoke passed; record verification date/evidence here
+      (do not pre-check).
 
 ---
 
@@ -125,8 +241,9 @@ On the **live** deployment, in a fresh browser profile:
 
 ```bash
 pnpm lint
-pnpm test                                  # backend: posting engine + integration + e2e
+pnpm test                                  # all workspace tests: backend + frontend
 pnpm --filter frontend test                # frontend unit + a11y suites
+pnpm --filter frontend test:coverage       # coverage thresholds
 pnpm --filter frontend build
 pnpm --filter frontend check:bundle
 pnpm --filter backend exec prisma migrate status

@@ -26,15 +26,18 @@ pnpm --filter backend exec prisma migrate dev
 | Command | What it runs |
 |---|---|
 | `pnpm lint` | ESLint (backend) + oxlint (frontend) |
-| `pnpm test` | Backend posting engine + integration + e2e |
+| `pnpm test` | All workspace tests: backend posting engine + integration + e2e and frontend Vitest |
 | `pnpm --filter frontend test` | Frontend unit + a11y suites |
 | `pnpm --filter frontend test:coverage` | Coverage gate (thresholds in `vitest.config.ts`) |
 | `pnpm --filter frontend build` | Type-check + production build |
 | `pnpm --filter frontend check:bundle` | JS bundle budgets (H9) |
 | `pnpm audit --prod` | No known vulnerable production deps |
 
-CI (`.github/workflows/ci.yml`) runs all of these on every push/PR. A PR is
-not ready until the check is green.
+CI (`.github/workflows/ci.yml`) runs lint, tests, builds, and bundle checks on
+pushes to `main` and manual `workflow_dispatch`; it does not run on pull
+requests. Run the relevant suites locally before opening a PR. Deploys run
+independently on `main`/dispatch (`.github/workflows/deploy.yml`); verify CI is
+green before tagging or releasing.
 
 ## How to contribute
 
