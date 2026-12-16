@@ -7,26 +7,8 @@
     <meta name="color-scheme" content="light dark" />
     <meta name="description" content="Tally — Smart group expense splitting for trips. Track spending, split costs, and settle debts effortlessly." />
     <title>Tally — Trip Expense Tracker</title>
-    <script>
-      // Apply the saved/OS theme before first paint to avoid a theme flash.
-      (function () {
-        try {
-          var stored = window.localStorage.getItem('tally-theme');
-          var theme =
-            stored === 'light' || stored === 'dark'
-              ? stored
-              : window.matchMedia &&
-                  window.matchMedia('(prefers-color-scheme: dark)').matches
-                ? 'dark'
-                : 'light';
-          document.documentElement.dataset.theme = theme;
-          document.documentElement.style.colorScheme = theme;
-        } catch (error) {
-          document.documentElement.dataset.theme = 'light';
-          document.documentElement.style.colorScheme = 'light';
-        }
-      })();
-    </script>
+    <!-- Blocking same-origin script applies the saved/OS theme before first paint. -->
+    <script src="/theme-init.js"></script>
   </head>
   <body>
     <div id="root"></div>

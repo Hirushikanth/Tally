@@ -65,6 +65,65 @@ a uniform failure message for unknown accounts and existing active members.
 A successful add still proves account existence; this is accepted as lower risk
 because the route is restricted to trip admins (D6).
 
+## Content Security Policy and browser token storage (P1.3A)
+
+The SPA sends a strict `Content-Security-Policy` header from both deployment
+targets (`frontend/vercel.json` and `frontend/nginx/default.conf.template`).
+The two policies are kept identical and are checked by
+`frontend/src/lib/csp.test.ts`.
+
+Key choices and trade-offs:
+
+- **No inline scripts.** `script-src 'self'` is used without `'unsafe-inline'`
+  or `'unsafe-eval'`. The pre-paint theme script is an external same-origin
+  file (`frontend/public/theme-init.js`, served as `/theme-init.js`) loaded
+  synchronously in `<head>` so it still applies the saved/OS theme before first
+  paint without a flash.
+- **Styles are split deliberately.** `style-src 'self'` allows same-origin
+  stylesheets and blocks inline `<style>` elements; `style-src-attr
+  'unsafe-inline'` is allowed because the React UI uses inline `style` props
+  and the theme script sets `document.documentElement.style.colorScheme`.
+  This is narrower than `style-src 'unsafe-inline'`, but injected style
+  attributes would still be possible if an XSS bug existed; script execution
+  remains disallowed.
+- **Self-hosted assets and API.** `img-src 'self' data:`, `font-src 'self'`,
+  and `connect-src 'self'` cover self-hosted fonts/icons and the same-origin
+  `/api` proxy/rewrite. If `VITE_API_URL` is configured to a cross-origin API,
+  add that origin to `connect-src` in both deployment configs.
+- **Optional Sentry.** `connect-src` includes Sentry ingest wildcards
+  (`https://*.ingest.sentry.io`, `https://*.ingest.us.sentry.io`,
+  `https://*.ingest.de.sentry.io`, `https://*.ingest.eu.sentry.io`) so a
+  build-time `VITE_SENTRY_DSN` works without editing static headers. If a
+  self-hosted or different-region Sentry endpoint is used, replace these with
+  the DSN's exact ingest origin in both configs.
+- **Hardening directives.** `default-src 'self'`, `object-src 'none'`,
+  `frame-src 'none'`, `base-uri 'self'`, `form-action 'self'`, and
+  `frame-ancestors 'none'` are set. `upgrade-insecure-requests` is omitted so
+  the same nginx template works for local HTTP Docker smoke tests.
+- **nginx inheritance gotcha.** Because a location-level `add_header` stops
+  inheritance of server-level `add_header` directives, the CSP header is
+  repeated alongside `Cache-Control` in the `/assets/`, static-file, and SPA
+  fallback locations.
+
+**`localStorage` token trade-off:** auth tokens remain in `localStorage` and
+are readable by JavaScript. CSP reduces the impact of many XSS injection
+attempts (no inline scripts, no third-party/eval script origins), but it does
+**not** make `localStorage` equivalent to `httpOnly` cookies: if an attacker
+achieves script execution in the app origin, or a same-origin dependency is
+compromised, tokens can still be read or exfiltrated to an allowed origin.
+Moving session tokens to `httpOnly` cookies remains a longer-term hardening
+option.
+
+### Header smoke checks
+
+```bash
+# Vercel SPA or local nginx compose
+curl -sI https://<spa-origin>/ | grep -i '^content-security-policy:'
+curl -sI localhost:8080/theme-init.js | grep -i '^content-security-policy:'
+ASSET=$(curl -s localhost:8080/ | grep -o '/assets/[^"]*\.js' | head -1)
+curl -sI "localhost:8080$ASSET" | grep -i '^content-security-policy:'
+```
+
 ## Hardening context
 
 For what the project does about attacks, see `docs/planning/PRODUCTION_HARDENING.md`

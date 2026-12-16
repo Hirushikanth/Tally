@@ -104,7 +104,10 @@ runs migrations before releasing.
    Variables, add `VITE_SENTRY_DSN` for the Production environment (Preview/
    Development optional). This is a *build-time* variable — it must exist
    before the build runs or Sentry is omitted from the bundle. A dummy value
-   builds the bundle identically but sends nothing.
+   builds the bundle identically but sends nothing. The CSP `connect-src`
+   allows the standard Sentry ingest hosts; if you use a self-hosted or
+   different-region Sentry endpoint, update `connect-src` in both
+   `frontend/vercel.json` and `frontend/nginx/default.conf.template`.
 5. Edit `frontend/vercel.json` → replace the `destination` with your real
    Render API URL. This deployment: `https://tally-api-f95d.onrender.com/:path*`.
 6. Link locally for the CI token:
@@ -141,6 +144,18 @@ docker compose up --build -d
 curl -s localhost:8080/api/health        # liveness (through nginx)
 curl -s localhost:8080/api/health/ready  # readiness incl. DB ping
 curl -s localhost:8080/ | head           # SPA served
+
+# CSP header on SPA HTML, static script, and hashed assets (through nginx)
+curl -sI localhost:8080/ | grep -i '^content-security-policy:'
+curl -sI localhost:8080/theme-init.js | grep -i '^content-security-policy:'
+ASSET=$(curl -s localhost:8080/ | grep -o '/assets/[^"]*\.js' | head -1)
+curl -sI "localhost:8080$ASSET" | grep -i '^content-security-policy:'
+```
+
+For Vercel, run the same header check against the deployed SPA origin:
+
+```bash
+curl -sI https://<spa-origin>/ | grep -i '^content-security-policy:'
 ```
 
 The smoke journey (register → create trip → add expense → balances) can be
