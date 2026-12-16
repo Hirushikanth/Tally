@@ -1,0 +1,35 @@
+# Tally Testing Documentation
+
+Quality-assurance records for Tally, kept separate from the operations runbooks
+and architecture references. Product behaviour is documented in the core
+reference docs; these folders contain test plans, execution reports, and
+follow-up fixes for specific remediation phases.
+
+## Structure
+
+```
+docs/testing/
+└── manual/
+    └── phase-<N>/
+        ├── README.md               # phase summary and artifact index
+        ├── MANUAL_TEST_PLAN.md     # test cases, fixtures, expected results
+        ├── MANUAL_TEST_REPORT.md   # results table, evidence, verdict
+        └── FIX_PLAN.md             # findings, fixes, re-test criteria
+```
+
+Add one `manual/phase-<N>/` folder per remediation or release phase rather than
+mixing artifacts into `docs/operations/` or `docs/planning/`. Keep historical
+reports as written; note later status changes in the phase `README.md`.
+
+## Manual testing phases
+
+| Phase | Status | Folder |
+|---|---|---|
+| v1.1 Phase 1 remediation (P1.1–P1.3) | PASS locally on 2026-12-16; fixes merged via PR #31 (`45bfe53`) | [manual/phase-1](manual/phase-1/README.md) |
+
+## Related docs
+
+- [v1.1 Readiness Remediation Plan](../planning/FEATURE_READINESS_PLAN.md) — phase scope and follow-up work
+- [Phase 2 Documentation Reconciliation Plan](../planning/PHASE2_DOCUMENTATION_PLAN.md) — reconciled current-behavior docs and linked these QA artifacts
+- [Release Checklist](../operations/RELEASE_CHECKLIST.md) — release gates and manual QA journey
+- [Security Policy](../../SECURITY.md) — security hardening context referenced by test cases

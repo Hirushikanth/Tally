@@ -16,15 +16,29 @@ the app, start with the root [README](../README.md).
 
 ## Planning records
 
-These documents record the implementation and production-hardening plans and
-are kept for project history.
+These documents record the implementation, hardening, redesign, and readiness
+plans. Historical planning records intentionally retain earlier plans and
+terminology; the core references above describe current behavior.
 
 | Document | Purpose |
 |---|---|
-| [Development Timeline](planning/DEVELOPMENT_TIMELINE.md) | Phase-by-phase implementation schedule and critical path |
-| [Production Hardening](planning/PRODUCTION_HARDENING.md) | Hardening phases H1–H10, audits, and verification records |
-| [Frontend Redesign](planning/FRONTEND_REDESIGN.md) | Template redesign decisions, accessibility coverage, and follow-up backlog |
-| [v1.1 Readiness Remediation Plan](planning/FEATURE_READINESS_PLAN.md) | Correctness, security, documentation, product-surface, and launch-readiness plan |
+| [Development Timeline](planning/DEVELOPMENT_TIMELINE.md) | Historical record — phase-by-phase implementation schedule and critical path |
+| [Production Hardening](planning/PRODUCTION_HARDENING.md) | Historical record — hardening phases H1–H11, audits, and verification records |
+| [Frontend Redesign](planning/FRONTEND_REDESIGN.md) | Design system record — Paper & Copper / Night Teal decisions, accessibility coverage, and follow-up backlog |
+| [v1.1 Readiness Remediation Plan](planning/FEATURE_READINESS_PLAN.md) | Phase 0 decisions and Phase 1–5 correctness, security, documentation, product-surface, and launch-readiness plan |
+| [Phase 2 Documentation Reconciliation Plan](planning/PHASE2_DOCUMENTATION_PLAN.md) | Executed 2026-12-16 — baseline drift audit, work packages, verification, and acceptance mapping |
+
+Status: Phase 0 decisions are resolved and the v1.1 Phase 1 remediation is
+implemented in code (D1–D6; local manual verification passed on 2026-12-16,
+not live production checks). Phase 2 documentation reconciliation is complete
+on `docs/phase2-documentation-reconciliation` (pending merge); Phases 3–5
+remain open.
+
+## Testing & QA
+
+| Document | Purpose |
+|---|---|
+| [Testing Documentation](testing/README.md) | Manual test plans, reports, fix plans, and phase-folder conventions |
 
 ## Repository docs
 
