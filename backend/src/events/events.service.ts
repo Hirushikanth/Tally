@@ -8,6 +8,7 @@ import { PrismaService } from '../common/prisma/prisma.service';
 import { resolvePagination, paginate } from '../common/pagination/paginate';
 import { PaginationQueryDto } from '../common/pagination/pagination.dto';
 import { EventsRepository } from './events.repository';
+import { attachRefundedTotals, EVENT_PAYLOAD_INCLUDE } from './event-payload';
 import { assertTripWritable } from '../trips/trip-writable';
 import {
   computeSharedExpensePostings,
@@ -282,50 +283,35 @@ export class EventsService {
       this.prisma.businessEvent.count({ where: { tripId } }),
       this.prisma.businessEvent.findMany({
         where: { tripId },
-        include: {
-          postings: {
-            include: {
-              member: {
-                include: {
-                  user: { select: { id: true, name: true, email: true } },
-                },
-              },
-            },
-          },
-          createdBy: { select: { id: true, name: true, email: true } },
-          refundOf: { select: { id: true, type: true, amount: true } },
-        },
-        orderBy: { createdAt: 'desc' },
+        include: EVENT_PAYLOAD_INCLUDE,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip,
         take: pageSize,
       }),
     ]);
 
-    return paginate(items, total, page, pageSize);
+    const itemsWithRefundedTotals = await attachRefundedTotals(
+      this.prisma,
+      items,
+    );
+
+    return paginate(itemsWithRefundedTotals, total, page, pageSize);
   }
 
   async findEventById(tripId: string, eventId: string) {
     const event = await this.prisma.businessEvent.findFirst({
       where: { id: eventId, tripId },
-      include: {
-        postings: {
-          include: {
-            member: {
-              include: {
-                user: { select: { id: true, name: true, email: true } },
-              },
-            },
-          },
-        },
-        createdBy: { select: { id: true, name: true, email: true } },
-        refundOf: { select: { id: true, type: true, amount: true } },
-      },
+      include: EVENT_PAYLOAD_INCLUDE,
     });
 
     if (!event) {
       throw new NotFoundException(`Event ${eventId} not found in this trip`);
     }
 
-    return event;
+    const refundedTotal = await this.eventsRepository.getRefundedTotal(
+      event.id,
+    );
+
+    return { ...event, refundedTotal };
   }
 }

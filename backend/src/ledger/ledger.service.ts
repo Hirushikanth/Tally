@@ -243,7 +243,7 @@ export class LedgerService {
       this.prisma.posting.count({ where: { member: { tripId } } }),
       this.prisma.posting.findMany({
         where: { member: { tripId } },
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip,
         take: pageSize,
         include: {

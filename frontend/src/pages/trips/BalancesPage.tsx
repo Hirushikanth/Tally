@@ -4,6 +4,7 @@ import { useTrip } from '@/hooks/useTrips';
 import { useAuthStore } from '@/store/auth.store';
 import { Avatar } from '@/components/common/Avatar';
 import { QueryErrorState } from '@/components/common/QueryErrorState';
+import { ArchivedTripBanner } from '@/components/trips/ArchivedTripBanner';
 import { BalanceChart } from '@/components/ledger/BalanceChart';
 import { formatSignedAmount } from '@/lib/utils';
 import { classifyBalance } from '@/lib/balanceChart';
@@ -86,6 +87,8 @@ export function BalancesPage() {
           </Link>
         </div>
       </div>
+
+      <ArchivedTripBanner status={trip.status} />
 
       <BalanceChart
         balances={balances}

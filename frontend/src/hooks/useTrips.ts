@@ -5,6 +5,7 @@ import type { CreateTripDto } from '@/api/types';
 export const tripKeys = {
   all: ['trips'] as const,
   detail: (id: string) => ['trips', id] as const,
+  summary: (id: string) => ['trips', id, 'summary'] as const,
 };
 
 export function useTrips() {
@@ -18,6 +19,14 @@ export function useTrip(tripId: string | null) {
   return useQuery({
     queryKey: tripKeys.detail(tripId ?? ''),
     queryFn: () => tripsApi.getTripById(tripId!),
+    enabled: Boolean(tripId),
+  });
+}
+
+export function useTripSummary(tripId: string | null) {
+  return useQuery({
+    queryKey: tripKeys.summary(tripId ?? ''),
+    queryFn: () => tripsApi.getSummary(tripId!),
     enabled: Boolean(tripId),
   });
 }

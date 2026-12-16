@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 interface ModalProps {
   open: boolean;
@@ -105,7 +106,10 @@ export function Modal({
 
   if (!mounted) return null;
 
-  return (
+  // Portal to <body> so the fixed overlay is positioned against the viewport.
+  // Route containers use CSS entrance animations that retain a transform, which
+  // would otherwise become the containing block for position: fixed children.
+  return createPortal(
     <div
       className={`modal-overlay${leaving ? ' modal-overlay-leaving' : ''}`}
       onClick={onClose}
@@ -142,6 +146,7 @@ export function Modal({
         )}
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

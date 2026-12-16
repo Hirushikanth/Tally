@@ -433,5 +433,37 @@ describe('Phase 5 — Read Path & Debt Simplification', () => {
         ).rejects.toThrow(NotFoundException);
       });
     });
+
+    describe('getTripLedger', () => {
+      it('orders by createdAt DESC then id DESC for deterministic pagination', async () => {
+        mockPrisma.trip.findUnique.mockResolvedValue({ id: 'trip-1' });
+        mockPrisma.posting.count.mockResolvedValue(2);
+        mockPrisma.posting.findMany.mockResolvedValue([{ id: 'posting-b' }]);
+
+        const result = await service.getTripLedger('trip-1', {
+          page: 1,
+          pageSize: 1,
+        });
+
+        expect(mockPrisma.posting.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { member: { tripId: 'trip-1' } },
+            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+            skip: 0,
+            take: 1,
+          }),
+        );
+        expect(result.total).toBe(2);
+        expect(result.items).toEqual([{ id: 'posting-b' }]);
+      });
+
+      it('throws NotFoundException when trip does not exist', async () => {
+        mockPrisma.trip.findUnique.mockResolvedValue(null);
+
+        await expect(service.getTripLedger('missing-trip')).rejects.toThrow(
+          NotFoundException,
+        );
+      });
+    });
   });
 });

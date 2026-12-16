@@ -1,7 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const supertest = require('supertest') as (app: unknown) => import('supertest').SuperTest<import('supertest').Test>;
+const supertest = require('supertest') as (
+  app: unknown,
+) => import('supertest').SuperTest<import('supertest').Test>;
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/common/prisma/prisma.service';
 
@@ -37,7 +39,12 @@ describe('Phase 4 — Business Event APIs E2E', () => {
   const registerAndLogin = async (name: string, email: string) => {
     await supertest(app.getHttpServer())
       .post('/auth/register')
-      .send({ name, email, password: 'password123', securityQuestions: SECURITY_QUESTIONS })
+      .send({
+        name,
+        email,
+        password: 'password123',
+        securityQuestions: SECURITY_QUESTIONS,
+      })
       .expect(201);
     const login = await supertest(app.getHttpServer())
       .post('/auth/login')
@@ -194,11 +201,11 @@ describe('Phase 4 — Business Event APIs E2E', () => {
         ]),
       );
 
-      expect(postingsMap.get(hirushiMemberId)).toBe(4000);  // 6000 - 2000 = +4000
-      expect(postingsMap.get(kasunMemberId)).toBe(2000);    // 4000 - 2000 = +2000
-      expect(postingsMap.get(amalMemberId)).toBe(-2000);   // 0 - 2000 = -2000
-      expect(postingsMap.get(sahanMemberId)).toBe(-2000);  // 0 - 2000 = -2000
-      expect(postingsMap.get(nimalMemberId)).toBe(-2000);  // 0 - 2000 = -2000
+      expect(postingsMap.get(hirushiMemberId)).toBe(4000); // 6000 - 2000 = +4000
+      expect(postingsMap.get(kasunMemberId)).toBe(2000); // 4000 - 2000 = +2000
+      expect(postingsMap.get(amalMemberId)).toBe(-2000); // 0 - 2000 = -2000
+      expect(postingsMap.get(sahanMemberId)).toBe(-2000); // 0 - 2000 = -2000
+      expect(postingsMap.get(nimalMemberId)).toBe(-2000); // 0 - 2000 = -2000
 
       // Zero-sum invariant check
       const sum = Array.from(postingsMap.values()).reduce((a, b) => a + b, 0);
@@ -414,8 +421,8 @@ describe('Phase 4 — Business Event APIs E2E', () => {
         ]),
       );
 
-      expect(postingsMap.get(kasunMemberId)).toBe(5000);  // Lender: +5000
-      expect(postingsMap.get(amalMemberId)).toBe(-5000);  // Borrower: -5000
+      expect(postingsMap.get(kasunMemberId)).toBe(5000); // Lender: +5000
+      expect(postingsMap.get(amalMemberId)).toBe(-5000); // Borrower: -5000
 
       expect(res.body.metadata).toEqual({
         lenderMemberId: kasunMemberId,
@@ -449,8 +456,8 @@ describe('Phase 4 — Business Event APIs E2E', () => {
         ]),
       );
 
-      expect(postingsMap.get(amalMemberId)).toBe(3000);     // Cash Payer: +3000
-      expect(postingsMap.get(hirushiMemberId)).toBe(-3000);  // Cash Receiver: -3000
+      expect(postingsMap.get(amalMemberId)).toBe(3000); // Cash Payer: +3000
+      expect(postingsMap.get(hirushiMemberId)).toBe(-3000); // Cash Receiver: -3000
     });
 
     it('creates a REPAYMENT event using the exact same logic', async () => {
@@ -656,6 +663,104 @@ describe('Phase 4 — Business Event APIs E2E', () => {
         .set('Authorization', `Bearer ${ownerToken}`)
         .send({ refundOfId: originalEventId, refundAmount: 1 })
         .expect(400);
+    });
+  });
+
+  // ─── 4b. Additive refundedTotal on event payloads (W2) ─────────────────────
+
+  describe('W2 — refundedTotal on event payloads', () => {
+    const createSharedExpense = (amount: number, category?: string) =>
+      supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/shared-expense`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({
+          amount,
+          payers: [{ memberId: hirushiMemberId, amountPaid: amount }],
+          split: {
+            method: 'EQUAL',
+            participantIds: [hirushiMemberId, kasunMemberId],
+          },
+          ...(category ? { category } : {}),
+        })
+        .expect(201);
+
+    it('returns refundedTotal 0 on list and detail when there are no refunds', async () => {
+      const created = await createSharedExpense(1000, 'Food');
+      const eventId = created.body.id as string;
+
+      const list = await supertest(app.getHttpServer())
+        .get(`/trips/${tripId}/events`)
+        .set('Authorization', `Bearer ${viewerToken}`)
+        .expect(200);
+      expect(list.body.items).toHaveLength(1);
+      expect(list.body.items[0]).toEqual(
+        expect.objectContaining({ id: eventId, refundedTotal: 0 }),
+      );
+
+      const detail = await supertest(app.getHttpServer())
+        .get(`/trips/${tripId}/events/${eventId}`)
+        .set('Authorization', `Bearer ${viewerToken}`)
+        .expect(200);
+      expect(detail.body).toEqual(
+        expect.objectContaining({ id: eventId, refundedTotal: 0 }),
+      );
+    });
+
+    it('accumulates multiple partial refunds in list and detail and keeps D5 caps enforced', async () => {
+      const original = await createSharedExpense(1000, 'Food');
+      const originalId = original.body.id as string;
+
+      const firstRefund = await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/refund`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ refundOfId: originalId, refundAmount: 300 })
+        .expect(201);
+
+      await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/refund`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ refundOfId: originalId, refundAmount: 200 })
+        .expect(201);
+
+      // A further refund beyond the remaining 500 is still rejected by D5.
+      await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/refund`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ refundOfId: originalId, refundAmount: 501 })
+        .expect(400);
+
+      const list = await supertest(app.getHttpServer())
+        .get(`/trips/${tripId}/events?pageSize=50`)
+        .set('Authorization', `Bearer ${viewerToken}`)
+        .expect(200);
+      const originalInList = list.body.items.find(
+        (event: { id: string }) => event.id === originalId,
+      );
+      expect(originalInList.refundedTotal).toBe(500);
+
+      const refundInList = list.body.items.find(
+        (event: { id: string }) => event.id === firstRefund.body.id,
+      );
+      expect(refundInList.refundedTotal).toBe(0);
+
+      const detail = await supertest(app.getHttpServer())
+        .get(`/trips/${tripId}/events/${originalId}`)
+        .set('Authorization', `Bearer ${viewerToken}`)
+        .expect(200);
+      expect(detail.body.refundedTotal).toBe(500);
+
+      // Bringing the cumulative total exactly to the source amount succeeds.
+      await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/refund`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ refundOfId: originalId, refundAmount: 500 })
+        .expect(201);
+
+      const fullDetail = await supertest(app.getHttpServer())
+        .get(`/trips/${tripId}/events/${originalId}`)
+        .set('Authorization', `Bearer ${viewerToken}`)
+        .expect(200);
+      expect(fullDetail.body.refundedTotal).toBe(1000);
     });
   });
 

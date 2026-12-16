@@ -174,6 +174,7 @@ model BusinessEvent {
   postings    Posting[]
 
   @@index([tripId, type])
+  @@index([tripId, createdAt(sort: Desc), id(sort: Desc)])
 }
 
 model Attachment {
@@ -199,6 +200,6 @@ model Posting {
   amount    Int
   createdAt DateTime @default(now())
 
-  @@index([memberId])
+  @@index([memberId, createdAt(sort: Desc), id(sort: Desc)])
   @@index([businessEventId])
 }

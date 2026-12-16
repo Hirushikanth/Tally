@@ -37,6 +37,13 @@ export class TripsController {
     return this.tripsService.findUserTrips(req.user.userId);
   }
 
+  /** GET /trips/:id/summary — spending summary and recent events (VIEWER+) */
+  @Get(':id/summary')
+  @RequireRole(MemberRole.VIEWER)
+  getSummary(@Param('id') id: string) {
+    return this.tripsService.getTripSummary(id);
+  }
+
   /** GET /trips/:id — get trip details (requires membership) */
   @Get(':id')
   findOne(

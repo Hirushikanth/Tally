@@ -1,0 +1,48 @@
+.archived-trip-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px 18px;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--acc);
+  border-radius: var(--radius-md);
+  background: var(--acc-dim);
+  color: var(--tx);
+}
+
+.archived-trip-banner-icon {
+  flex-shrink: 0;
+  font-size: 18px;
+  line-height: 1.4;
+}
+
+.archived-trip-banner-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.archived-trip-banner-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--tx);
+}
+
+.archived-trip-banner-text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--tx2);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 560px) {
+  .archived-trip-banner {
+    padding: 12px 14px;
+    gap: 10px;
+  }
+}

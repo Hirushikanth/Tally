@@ -1,8 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import type { CSSProperties } from 'react';
 import { useParams, Navigate } from 'react-router';
-import { useTrip } from '@/hooks/useTrips';
-import { useAllEvents } from '@/hooks/useEvents';
+import { useTrip, useTripSummary } from '@/hooks/useTrips';
 import { useBalances } from '@/hooks/useLedger';
 import { useAuthStore } from '@/store/auth.store';
 import { useUIStore } from '@/store/ui.store';
@@ -15,9 +14,20 @@ import { AddExpenseModal } from './modals/AddExpenseModal';
 import { AddLoanModal } from './modals/AddLoanModal';
 import { AddCashMovementModal } from './modals/AddCashMovementModal';
 import { AddMemberModal } from './modals/AddMemberModal';
+import { ArchiveTripModal } from './modals/ArchiveTripModal';
+import { LeaveTripModal } from './modals/LeaveTripModal';
+import { RefundModal } from './modals/RefundModal';
+import { AdjustBalancesModal } from './modals/AdjustBalancesModal';
+import { ArchivedTripBanner } from '@/components/trips/ArchivedTripBanner';
+import {
+  canAdjustBalances,
+  canArchiveTrip,
+  canLeaveTrip,
+  canManageMembers,
+  canWriteEvents,
+} from '@/lib/permissions';
 import { formatAmount, eventTypeLabel, formatDate } from '@/lib/utils';
 import { categoryColor, normalizeCategoryLabel } from '@/lib/categories';
-import { getRecentEvents, summarizeSpending } from '@/lib/tripSummary';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import type { BusinessEvent, TripMember } from '@/api/types';
 import './TripDashboardPage.css';
@@ -26,6 +36,10 @@ export function TripDashboardPage() {
   const { tripId } = useParams<{ tripId: string }>();
   const user = useAuthStore((s) => s.user);
   const [selectedEvent, setSelectedEvent] = useState<BusinessEvent | null>(null);
+  const [refundTarget, setRefundTarget] = useState<BusinessEvent | null>(null);
+  const [adjustModalOpen, setAdjustModalOpen] = useState(false);
+  const [archiveModalOpen, setArchiveModalOpen] = useState(false);
+  const [leaveModalOpen, setLeaveModalOpen] = useState(false);
   const setAddExpenseModalOpen = useUIStore((s) => s.setAddExpenseModalOpen);
   const setAddLoanModalOpen = useUIStore((s) => s.setAddLoanModalOpen);
   const setAddCashMovementModalOpen = useUIStore((s) => s.setAddCashMovementModalOpen);
@@ -36,7 +50,12 @@ export function TripDashboardPage() {
   const addMemberModalOpen = useUIStore((s) => s.addMemberModalOpen);
 
   const { data: trip, isLoading: tripLoading, isError: tripError, refetch: refetchTrip } = useTrip(tripId ?? null);
-  const { data: eventsData, isLoading: eventsLoading, isError: eventsError, refetch: refetchEvents } = useAllEvents(tripId ?? null);
+  const {
+    data: summary,
+    isLoading: summaryLoading,
+    isError: summaryError,
+    refetch: refetchSummary,
+  } = useTripSummary(tripId ?? null);
   const {
     data: balancesData,
     isLoading: balancesLoading,
@@ -45,9 +64,8 @@ export function TripDashboardPage() {
   } = useBalances(tripId ?? null);
   useDocumentTitle(trip?.name ?? 'Trip');
 
-  const events = useMemo(() => eventsData?.items ?? [], [eventsData]);
-  const spending = useMemo(() => summarizeSpending(events), [events]);
-  const recentEvents = useMemo(() => getRecentEvents(events, 5), [events]);
+  const categories = summary?.categories ?? [];
+  const recentEvents = summary?.recentEvents ?? [];
 
   if (!tripId) return <Navigate to="/trips" replace />;
 
@@ -73,6 +91,11 @@ export function TripDashboardPage() {
   const myMember = trip.members.find((m) => m.userId === user?.id);
   const myBalance = balancesData?.balances.find((b) => b.userId === user?.id);
   const memberCount = trip.members.length;
+  const canWrite = canWriteEvents(trip, myMember);
+  const canAdjust = canAdjustBalances(trip, myMember);
+  const canManage = canManageMembers(trip, myMember);
+  const canArchive = canArchiveTrip(trip, myMember);
+  const canLeave = canLeaveTrip(trip, myMember);
 
   let positionLabel = 'Your position';
   let positionValue = '—';
@@ -123,27 +146,53 @@ export function TripDashboardPage() {
           </p>
         </div>
         <div className="dashboard-actions">
-          <Button onClick={() => setAddMemberModalOpen(true)}>Add member</Button>
-          <Button onClick={() => setAddLoanModalOpen(true)}>Loan</Button>
-          <Button onClick={() => setAddCashMovementModalOpen(true)}>
-            Record payment
-          </Button>
-          <Button variant="primary" onClick={() => setAddExpenseModalOpen(true)}>
-            Add expense
-          </Button>
+          {canManage && (
+            <Button onClick={() => setAddMemberModalOpen(true)}>Add member</Button>
+          )}
+          {canWrite && (
+            <>
+              <Button onClick={() => setAddLoanModalOpen(true)}>Loan</Button>
+              <Button onClick={() => setAddCashMovementModalOpen(true)}>
+                Record payment
+              </Button>
+            </>
+          )}
+          {canAdjust && (
+            <Button onClick={() => setAdjustModalOpen(true)}>
+              Adjust balances
+            </Button>
+          )}
+          {canArchive && (
+            <Button
+              variant="danger"
+              onClick={() => setArchiveModalOpen(true)}
+            >
+              Archive trip
+            </Button>
+          )}
+          {canLeave && (
+            <Button onClick={() => setLeaveModalOpen(true)}>Leave trip</Button>
+          )}
+          {canWrite && (
+            <Button variant="primary" onClick={() => setAddExpenseModalOpen(true)}>
+              Add expense
+            </Button>
+          )}
         </div>
       </div>
+
+      <ArchivedTripBanner status={trip.status} />
 
       {/* Headline figures */}
       <dl className="dashboard-figures">
         <div className="dashboard-figure">
           <dt>Spent together</dt>
           <dd>
-            {eventsLoading
+            {summaryLoading
               ? '…'
-              : eventsError
+              : summaryError
               ? '—'
-              : formatAmount(spending.totalSpent, trip.currency)}
+              : formatAmount(summary?.totalSpent ?? 0, trip.currency)}
           </dd>
         </div>
         <div className="dashboard-figure">
@@ -167,14 +216,14 @@ export function TripDashboardPage() {
       <div className="dashboard-two">
         <section className="glass overview-card" aria-labelledby="spending-heading">
           <h2 id="spending-heading">Where the money went</h2>
-          {eventsLoading ? (
+          {summaryLoading ? (
             <CardLoading label="Loading spending breakdown…" />
-          ) : eventsError ? (
+          ) : summaryError ? (
             <CardError
               message="We could not load spending."
-              onRetry={() => refetchEvents()}
+              onRetry={() => refetchSummary()}
             />
-          ) : spending.categories.length === 0 ? (
+          ) : categories.length === 0 ? (
             <p className="overview-empty">
               No shared spending yet. Add an expense and the breakdown will
               appear here.
@@ -182,7 +231,7 @@ export function TripDashboardPage() {
           ) : (
             <>
               <div className="category-seg" aria-hidden="true">
-                {spending.categories.map((entry) => (
+                {categories.map((entry) => (
                   <span
                     key={entry.category}
                     style={{
@@ -194,7 +243,7 @@ export function TripDashboardPage() {
                 ))}
               </div>
               <ul className="category-legend">
-                {spending.categories.map((entry) => (
+                {categories.map((entry) => (
                   <li key={entry.category} className="category-legend-row">
                     <span className="category-legend-name">
                       <span
@@ -218,12 +267,12 @@ export function TripDashboardPage() {
 
         <section className="glass overview-card" aria-labelledby="latest-heading">
           <h2 id="latest-heading">Latest</h2>
-          {eventsLoading ? (
+          {summaryLoading ? (
             <CardLoading label="Loading recent activity…" />
-          ) : eventsError ? (
+          ) : summaryError ? (
             <CardError
               message="We could not load recent activity."
-              onRetry={() => refetchEvents()}
+              onRetry={() => refetchSummary()}
             />
           ) : recentEvents.length === 0 ? (
             <p className="overview-empty">
@@ -247,7 +296,7 @@ export function TripDashboardPage() {
 
       {/* Modals */}
       <AddExpenseModal
-        open={addExpenseModalOpen && !!myMember}
+        open={addExpenseModalOpen && !!myMember && canWrite}
         tripId={tripId}
         members={trip.members}
         currency={trip.currency}
@@ -256,7 +305,7 @@ export function TripDashboardPage() {
       />
 
       <AddLoanModal
-        open={addLoanModalOpen && !!myMember}
+        open={addLoanModalOpen && !!myMember && canWrite}
         tripId={tripId}
         members={trip.members}
         currency={trip.currency}
@@ -265,7 +314,7 @@ export function TripDashboardPage() {
       />
 
       <AddCashMovementModal
-        open={addCashMovementModalOpen && !!myMember}
+        open={addCashMovementModalOpen && !!myMember && canWrite}
         tripId={tripId}
         members={trip.members}
         currency={trip.currency}
@@ -274,9 +323,42 @@ export function TripDashboardPage() {
       />
 
       <AddMemberModal
-        open={addMemberModalOpen}
+        open={addMemberModalOpen && canManage}
         tripId={tripId}
         onClose={() => setAddMemberModalOpen(false)}
+      />
+
+      <AdjustBalancesModal
+        open={adjustModalOpen && canAdjust}
+        tripId={tripId}
+        members={trip.members}
+        currency={trip.currency}
+        onClose={() => setAdjustModalOpen(false)}
+      />
+
+      <RefundModal
+        open={refundTarget !== null && canWrite}
+        tripId={tripId}
+        event={refundTarget}
+        currency={trip.currency}
+        onClose={() => setRefundTarget(null)}
+      />
+
+      <ArchiveTripModal
+        open={archiveModalOpen && canArchive}
+        tripId={tripId}
+        tripName={trip.name}
+        onClose={() => setArchiveModalOpen(false)}
+      />
+
+      <LeaveTripModal
+        open={leaveModalOpen && canLeave}
+        tripId={tripId}
+        tripName={trip.name}
+        currency={trip.currency}
+        balance={myBalance?.balance ?? null}
+        balanceLoading={balancesLoading}
+        onClose={() => setLeaveModalOpen(false)}
       />
 
       <EventDetailsModal
@@ -284,6 +366,11 @@ export function TripDashboardPage() {
         event={selectedEvent}
         currency={trip.currency}
         members={trip.members}
+        canRefund={canWrite}
+        onRefund={(event) => {
+          setSelectedEvent(null);
+          setRefundTarget(event);
+        }}
         onClose={() => setSelectedEvent(null)}
       />
     </div>

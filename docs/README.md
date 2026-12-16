@@ -27,12 +27,15 @@ terminology; the core references above describe current behavior.
 | [Frontend Redesign](planning/FRONTEND_REDESIGN.md) | Design system record — Paper & Copper / Night Teal decisions, accessibility coverage, and follow-up backlog |
 | [v1.1 Readiness Remediation Plan](planning/FEATURE_READINESS_PLAN.md) | Phase 0 decisions and Phase 1–5 correctness, security, documentation, product-surface, and launch-readiness plan |
 | [Phase 2 Documentation Reconciliation Plan](planning/PHASE2_DOCUMENTATION_PLAN.md) | Executed 2026-12-16 — baseline drift audit, work packages, verification, and acceptance mapping |
+| [Phase 3 Product Surface Plan](planning/PHASE3_PRODUCT_SURFACE_PLAN.md) | Executed 2026-12-16 — archive/leave UI, refund/adjustment UI, read-path indexes, trip summary, shared share-resolution vectors; implemented and locally verified on `feat/phase3-product-surface` (uncommitted), manual smoke/live checks pending |
 
 Status: Phase 0 decisions are resolved and the v1.1 Phase 1 remediation is
 implemented in code (D1–D6; local manual verification passed on 2026-12-16,
 not live production checks). Phase 2 documentation reconciliation is complete
-on `docs/phase2-documentation-reconciliation` (pending merge); Phases 3–5
-remain open.
+on `docs/phase2-documentation-reconciliation` (pending merge). Phase 3 product
+surface is implemented locally on `feat/phase3-product-surface` (uncommitted);
+automated verification passed locally on 2026-12-16, while manual browser smoke
+and live/release checks remain pending. Phases 4–5 remain open.
 
 ## Testing & QA
 

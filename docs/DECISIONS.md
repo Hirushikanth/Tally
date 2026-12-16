@@ -418,3 +418,39 @@ original plan, with evidence:
   `backend/tests/ops-config.spec.ts` and
   `backend/tests/throttling.e2e-spec.ts` and documented in
   [SECURITY.md](../SECURITY.md).
+
+---
+
+## Phase 3 implementation notes (non-ADR)
+
+These notes record durable Phase 3 implementation choices without renumbering
+D1–D7; see the
+[Phase 3 Product Surface Plan](planning/PHASE3_PRODUCT_SURFACE_PLAN.md) for the
+full completion record.
+
+- **Shared share-resolution test vectors instead of server-provided
+  breakdowns.** Backend `resolveShares` remains the accounting authority; the
+  frontend `eventBreakdown.resolveShares` stays display-only for persisted
+  metadata. Valid-input cases live once in
+  `docs/testing/vectors/share-resolution.json`, consumed by both backend Jest
+  (`backend/tests/posting-engine.spec.ts`) and frontend Vitest
+  (`frontend/src/lib/shareResolution.vectors.test.ts`); backend
+  validation-error cases stay in backend unit tests. Event responses are not
+  expanded to carry server-computed per-member breakdowns in this phase.
+- **Read-only trip summary contract.** `GET /trips/:tripId/summary` (VIEWER+,
+  readable on archived trips) is the single server-side source for dashboard
+  spending (`totalSpent`, positive net `categories`) and the newest 5 full
+  event payloads (`recentEvents`, `createdAt DESC, id DESC`). It replaces the
+  frontend event-page fan-out and is read-only (no caching or writes); the
+  contract is additive and can be extended later without changing the
+  dashboard shape. `refundedTotal` is additive on event list/detail and summary
+  recent-event payloads for refund UX; D5 service/database caps remain
+  authoritative under concurrency.
+- **No `Posting.tripId` denormalization at current scale.** The trip ledger
+  joins `Posting` through trip members. Migration
+  `20261217090000_add_read_path_indexes` adds composite descending read indexes
+  for events and member ledgers only. Local EXPLAIN on seeded data (50 trips,
+  500 members, 50,000 events, 100,000 postings; after ANALYZE) showed a hash
+  join plus top-N sort acceptable at current scale; revisit a
+  denormalized/trip-scoped key or alternate strategy only if `Posting` grows
+  much larger.

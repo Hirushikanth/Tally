@@ -225,4 +225,32 @@ describe('BalancesPage', () => {
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(refetchTrip).toHaveBeenCalledOnce();
   });
+
+  it('shows the read-only banner on archived trips and keeps balances and ledger links viewable', () => {
+    mockedUseTrip.mockReturnValue({
+      data: mockTrip({
+        id: 't1',
+        name: 'Kandy → Ella',
+        status: 'ARCHIVED',
+        members: MEMBERS,
+      }),
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    renderBalancesPage();
+
+    expect(
+      screen.getByText('This trip is archived and read-only'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Member positions' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Settle up' }),
+    ).toHaveAttribute('href', '/trips/t1/settle');
+    expect(
+      screen.getByRole('link', { name: 'View ledger for Alice' }),
+    ).toBeInTheDocument();
+  });
 });

@@ -1,5 +1,5 @@
 import { apiClient } from './client';
-import type { CreateTripDto, Trip } from './types';
+import type { CreateTripDto, Trip, TripSummaryResponse } from './types';
 
 export const tripsApi = {
   createTrip: async (dto: CreateTripDto): Promise<Trip> => {
@@ -14,6 +14,13 @@ export const tripsApi = {
 
   getTripById: async (tripId: string): Promise<Trip> => {
     const { data } = await apiClient.get<Trip>(`/trips/${tripId}`);
+    return data;
+  },
+
+  getSummary: async (tripId: string): Promise<TripSummaryResponse> => {
+    const { data } = await apiClient.get<TripSummaryResponse>(
+      `/trips/${tripId}/summary`,
+    );
     return data;
   },
 

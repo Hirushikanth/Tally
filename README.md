@@ -56,7 +56,7 @@ See [`ACCOUNTING.md`](docs/accounting/ACCOUNTING.md) (the accounting constitutio
 │   ├── src/
 │   │   ├── auth/            JWT strategy, roles guard, refresh rotation, recovery
 │   │   ├── config/          env validation and throttling configuration
-│   │   ├── trips/           trips API (archive owner-only)
+│   │   ├── trips/           trips API (archive owner-only, read-only summary)
 │   │   ├── members/         members API (leave requires zero balance)
 │   │   ├── events/          business events (controller → service → repository)
 │   │   ├── posting-engine/  pure accounting core — no Nest, no Prisma
@@ -66,17 +66,17 @@ See [`ACCOUNTING.md`](docs/accounting/ACCOUNTING.md) (the accounting constitutio
 │   │   └── common/          Prisma service, filters, pagination
 │   ├── prisma/
 │   │   ├── schema.prisma
-│   │   └── migrations/      invariants, auth/recovery, integrity triggers
-│   └── tests/               posting engine, service, integration, e2e suites
+│   │   └── migrations/      invariants, auth/recovery, integrity triggers, read-path indexes
+│   └── tests/               posting engine, service, trip summary, integration, e2e suites
 ├── frontend/
 │   └── src/
 │       ├── api/             typed API client layer (Axios + auth interceptor)
 │       ├── a11y/            axe accessibility scans
 │       ├── store/           Zustand (auth session, theme, UI state)
 │       ├── hooks/           TanStack Query hooks (server state)
-│       ├── lib/             formatting, chart, category, CSP helpers
+│       ├── lib/             formatting, chart, category, permission, share-vector, CSP helpers
 │       ├── pages/           auth, trips, dashboard, expenses, balances, settle up, settings, ledger
-│       └── components/      shared presentational components (incl. focus-trapped Modal)
+│       └── components/      shared presentational components (incl. focus-trapped Modal, archived banner)
 ├── docs/
 │   ├── README.md            documentation index
 │   ├── DECISIONS.md         architecture decision records
@@ -132,7 +132,8 @@ pnpm --filter backend exec prisma migrate deploy
 zero-sum / ≥1-posting / refund-reference triggers are installed by
 `..._enforce_invariants`, and later migrations enforce member leave-zero
 balances, archived-trip read-only behavior, refund source/cumulative caps and
-cross-trip guards, refresh-token families, and the conditional revoke. The
+cross-trip guards, refresh-token families, read-path indexes for deterministic
+event/ledger ordering, and the conditional revoke. The
 conditional migration revokes `UPDATE`/`DELETE` on `Posting` and `BusinessEvent`
 from `app_runtime` when that role exists; if absent it no-ops. Triggers remain
 the guaranteed enforcement, including for owner/superuser connections.
@@ -167,10 +168,10 @@ Open http://localhost:5173, register an account (with recovery questions), creat
 
 ## Testing strategy
 
-- **Posting Engine** — pure, table-driven unit tests with no mocks and no DB (`tests/posting-engine.spec.ts`), mapping to the accounting validation checklist (every event sums to zero, ≥1 posting per event, refund requires a source).
+- **Posting Engine** — pure, table-driven unit tests with no mocks and no DB (`tests/posting-engine.spec.ts`), mapping to the accounting validation checklist (every event sums to zero, ≥1 posting per event, refund requires a source); valid share-resolution cases come from `docs/testing/vectors/share-resolution.json`, shared with the frontend suite.
 - **Repository / integration** — deliberately **not mocked**: they hit a real Postgres so the deferred and domain constraint triggers are *proven* to reject bad writes (non-zero sums, zero postings, disallowed/over-cap refunds, cross-trip postings, non-zero-balance member leave, update/delete attempts, conditional revoke).
-- **E2E** — full HTTP round trips per event type plus rejection paths, auth recovery/refresh rotation, throttling, and health checks via Supertest.
-- **Frontend** — Vitest + Testing Library for components, API/session handling, and axe accessibility scans; CSP header policies are tested in `frontend/src/lib/csp.test.ts`.
+- **E2E** — full HTTP round trips per event type plus rejection paths, auth recovery/refresh rotation, throttling, health checks, trip summary, deterministic ordering, and additive `refundedTotal` via Supertest.
+- **Frontend** — Vitest + Testing Library for components, API/session handling, role/archived UI gating, permission and trip-summary helpers, shared share-resolution vectors, and axe accessibility scans; CSP header policies are tested in `frontend/src/lib/csp.test.ts`.
 - **CI** — GitHub Actions runs lint, backend build/tests, frontend tests/coverage/build, and bundle-size checks on pushes to `main` and manual dispatch against a test Postgres service.
 
 ## Sign convention & vocabulary
@@ -219,9 +220,17 @@ production-only throttling). Local Phase 1 manual verification passed on
 2026-12-16 against a local stack (not live production checks). **Phase 2
 documentation reconciliation** (D1–D7 ADRs, current-behavior docs, v1.1.0
 release checklist, and tracked manual QA records) is complete on
-`docs/phase2-documentation-reconciliation`, pending merge. See
-[`PRODUCTION_HARDENING.md`](docs/planning/PRODUCTION_HARDENING.md) for the
-hardening record, [`SECURITY.md`](SECURITY.md) for security posture, and
+`docs/phase2-documentation-reconciliation`, pending merge. **Phase 3 product
+surface** (archive/leave UI and archived read-only guard, refund and adjustment
+modals, deterministic event/ledger ordering with read-path indexes, read-only
+trip-summary endpoint and dashboard adoption, shared share-resolution vectors)
+is implemented locally on `feat/phase3-product-surface`; its automated
+verification gate passed locally on 2026-12-16, but changes are not yet
+committed, and manual browser smoke and live deployment checks were not
+performed. See [`PRODUCTION_HARDENING.md`](docs/planning/PRODUCTION_HARDENING.md)
+for the hardening record,
+[`PHASE3_PRODUCT_SURFACE_PLAN.md`](docs/planning/PHASE3_PRODUCT_SURFACE_PLAN.md)
+for the Phase 3 record, [`SECURITY.md`](SECURITY.md) for security posture, and
 [`DEPLOYMENT.md`](docs/operations/DEPLOYMENT.md) for the deploy runbook.
 
 - Foundation, Posting Engine, persistence layer with DB-enforced invariants
@@ -243,8 +252,10 @@ on Neon); see [`DEPLOYMENT.md`](docs/operations/DEPLOYMENT.md) for the runbook.
 Remaining:
 
 - Merge the Phase 2 documentation reconciliation branch into `main`
-- Phase 3 product-surface completion (trip summaries, UX gaps per
-  [`FEATURE_READINESS_PLAN.md`](docs/planning/FEATURE_READINESS_PLAN.md))
+- Phase 3 product surface: commit, manual browser smoke, and live/release
+  verification (implementation and local automated checks are complete on
+  `feat/phase3-product-surface`; see
+  [`PHASE3_PRODUCT_SURFACE_PLAN.md`](docs/planning/PHASE3_PRODUCT_SURFACE_PLAN.md))
 - Phase 4 frontend finish (accessibility pass, visual regression, polish)
 - Phase 5 launch/live QA per [`RELEASE_CHECKLIST.md`](docs/operations/RELEASE_CHECKLIST.md):
   release sign-off, live manual browser/a11y/reduced-motion QA, Neon

@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import axe from 'axe-core';
 import { LoginPage } from '@/pages/auth/LoginPage';
@@ -19,20 +20,24 @@ import type {
   MemberBalanceDto,
   MemberLedgerResponse,
   SuggestedSettlement,
+  TripSummaryResponse,
 } from '@/api/types';
 
 vi.mock('@/hooks/useTrips', () => ({
   useTrips: vi.fn(),
   useTrip: vi.fn(),
+  useTripSummary: vi.fn(),
   useCreateTrip: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useArchiveTrip: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
 vi.mock('@/hooks/useEvents', () => ({
-  useAllEvents: vi.fn(),
   useInfiniteEvents: vi.fn(),
   useCreateSharedExpense: () => ({ mutateAsync: vi.fn() }),
   useCreateLoan: () => ({ mutateAsync: vi.fn() }),
   useCreateCashMovement: () => ({ mutateAsync: vi.fn() }),
+  useCreateRefund: () => ({ mutateAsync: vi.fn() }),
+  useCreateAdjustment: () => ({ mutateAsync: vi.fn() }),
 }));
 
 vi.mock('@/hooks/useLedger', () => ({
@@ -46,16 +51,17 @@ vi.mock('@/hooks/useSettlements', () => ({
 
 vi.mock('@/hooks/useMembers', () => ({
   useAddMember: () => ({ mutateAsync: vi.fn() }),
+  useLeaveTrip: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 
-import { useTrip, useTrips } from '@/hooks/useTrips';
-import { useAllEvents, useInfiniteEvents } from '@/hooks/useEvents';
+import { useTrip, useTripSummary, useTrips } from '@/hooks/useTrips';
+import { useInfiniteEvents } from '@/hooks/useEvents';
 import { useBalances, useMemberLedger } from '@/hooks/useLedger';
 import { useSuggestions } from '@/hooks/useSettlements';
 
 const mockedUseTrips = vi.mocked(useTrips);
 const mockedUseTrip = vi.mocked(useTrip);
-const mockedUseAllEvents = vi.mocked(useAllEvents);
+const mockedUseTripSummary = vi.mocked(useTripSummary);
 const mockedUseInfiniteEvents = vi.mocked(useInfiniteEvents);
 const mockedUseBalances = vi.mocked(useBalances);
 const mockedUseMemberLedger = vi.mocked(useMemberLedger);
@@ -109,6 +115,13 @@ const EXPENSE: BusinessEvent = {
       createdAt: '2026-07-02T00:00:00.000Z',
     },
   ],
+};
+
+const SUM: TripSummaryResponse = {
+  tripId: 't1',
+  totalSpent: 10000,
+  categories: [{ category: 'Food', amount: 10000 }],
+  recentEvents: [EXPENSE],
 };
 
 const BALANCES: MemberBalanceDto[] = [
@@ -198,8 +211,8 @@ beforeEach(() => {
     isError: false,
     refetch: vi.fn(),
   } as never);
-  mockedUseAllEvents.mockReturnValue({
-    data: { items: [EXPENSE], total: 1 },
+  mockedUseTripSummary.mockReturnValue({
+    data: SUM,
     isLoading: false,
     isError: false,
     refetch: vi.fn(),
@@ -303,6 +316,58 @@ describe('axe accessibility scans', () => {
     await expectNoSeriousViolations();
   });
 
+  it('reports no critical/serious violations with the archived trip banner', async () => {
+    mockedUseTrip.mockReturnValue({
+      data: mockTrip({
+        id: 't1',
+        name: 'Kandy → Ella',
+        status: 'ARCHIVED',
+        members: MEMBERS,
+      }),
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    renderRoute('/trips/t1', '/trips/:tripId', <TripDashboardPage />);
+    expect(screen.getByText('This trip is archived and read-only')).toBeInTheDocument();
+    await expectNoSeriousViolations();
+  });
+
+  it('reports no critical/serious violations with the archive confirmation dialog open', async () => {
+    const user = userEvent.setup();
+    renderRoute('/trips/t1', '/trips/:tripId', <TripDashboardPage />);
+    await user.click(screen.getByRole('button', { name: 'Archive trip' }));
+    expect(
+      screen.getByRole('dialog', { name: 'Archive trip' }),
+    ).toBeInTheDocument();
+    await expectNoSeriousViolations();
+  });
+
+  it('reports no critical/serious violations with the leave confirmation dialog open', async () => {
+    const user = userEvent.setup();
+    const members = [
+      mockMember({ id: 'm1', userId: 'u1', role: 'MEMBER' }),
+      mockMember({
+        id: 'm2',
+        userId: 'u2',
+        role: 'OWNER',
+        user: { id: 'u2', name: 'Bob', email: 'bob@example.com' },
+      }),
+    ];
+    mockedUseTrip.mockReturnValue({
+      data: mockTrip({ id: 't1', name: 'Kandy → Ella', members }),
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    renderRoute('/trips/t1', '/trips/:tripId', <TripDashboardPage />);
+    await user.click(screen.getByRole('button', { name: 'Leave trip' }));
+    expect(
+      screen.getByRole('dialog', { name: 'Leave trip' }),
+    ).toBeInTheDocument();
+    await expectNoSeriousViolations();
+  });
+
   it('reports no critical/serious violations on the expenses page', async () => {
     renderRoute('/trips/t1/expenses', '/trips/:tripId/expenses', <ExpensesPage />);
     expect(screen.getByRole('heading', { name: 'All Expenses' })).toBeInTheDocument();
@@ -332,6 +397,29 @@ describe('axe accessibility scans', () => {
     renderRoute('/trips/t1/expenses', '/trips/:tripId/expenses', <ExpensesPage />);
     expect(
       screen.getByRole('dialog', { name: 'Add expense' }),
+    ).toBeInTheDocument();
+    await expectNoSeriousViolations();
+  });
+
+  it('reports no critical/serious violations with the refund dialog open', async () => {
+    const user = userEvent.setup();
+    renderRoute('/trips/t1', '/trips/:tripId', <TripDashboardPage />);
+    await user.click(
+      screen.getByRole('button', { name: 'View details for Dinner at the lodge' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Refund' }));
+    expect(
+      screen.getByRole('dialog', { name: 'Record a refund' }),
+    ).toBeInTheDocument();
+    await expectNoSeriousViolations();
+  });
+
+  it('reports no critical/serious violations with the adjust balances dialog open', async () => {
+    const user = userEvent.setup();
+    renderRoute('/trips/t1', '/trips/:tripId', <TripDashboardPage />);
+    await user.click(screen.getByRole('button', { name: 'Adjust balances' }));
+    expect(
+      screen.getByRole('dialog', { name: 'Adjust balances' }),
     ).toBeInTheDocument();
     await expectNoSeriousViolations();
   });

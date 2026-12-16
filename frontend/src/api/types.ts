@@ -136,6 +136,21 @@ export interface CreateTripDto {
   currency?: string;
 }
 
+export interface TripSummaryCategory {
+  category: string;
+  amount: number;
+}
+
+export interface TripSummaryResponse {
+  tripId: string;
+  /** Net shared spending after refunds, in minor units. */
+  totalSpent: number;
+  /** Net spending per category, largest first. Only positive totals are kept. */
+  categories: TripSummaryCategory[];
+  /** The newest five full events, ordered `createdAt DESC, id DESC`. */
+  recentEvents: BusinessEvent[];
+}
+
 // --- Members ---
 
 export interface AddMemberDto {
@@ -261,6 +276,8 @@ export interface BusinessEvent {
   createdById: string;
   createdAt: string;
   refundOfId: string | null;
+  /** Total already refunded against this event, in minor units (0 when none). */
+  refundedTotal?: number;
   refundOf?: { id: string; type: BusinessEventType; amount: number } | null;
   createdBy?: TripUser;
   metadata?: EventMetadata | null;
