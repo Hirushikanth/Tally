@@ -45,6 +45,7 @@ export interface ForgotPasswordResponse {
 
 const BCRYPT_ROUNDS = 12;
 const RESET_TOKEN_TTL_MS = 15 * 60 * 1000;
+const DEFAULT_REFRESH_REPLAY_GRACE_MS = 10_000;
 
 @Injectable()
 export class AuthService {
@@ -238,6 +239,14 @@ export class AuthService {
       throw new UnauthorizedException('Invalid refresh token');
     }
     if (stored.revokedAt) {
+      if (this.isWithinReplayGrace(stored, new Date())) {
+        // A rotated token replayed inside the grace window is treated as a
+        // duplicate/concurrent refresh (for example, two tabs racing). Reject
+        // the old token without revoking the family so the winning child
+        // token stays valid. Outside the window this falls through to reuse
+        // detection and revokes the family.
+        throw new UnauthorizedException('Invalid refresh token');
+      }
       // Replay of an already-rotated/revoked token: the family may be
       // compromised, so revoke every active token in that family.
       await this.revokeFamily(stored.userId, stored.familyId);
@@ -393,6 +402,34 @@ export class AuthService {
       where: { userId, familyId, revokedAt: null },
       data: { revokedAt: new Date() },
     });
+  }
+
+  private isWithinReplayGrace(
+    stored: { revokedAt: Date | null; replacedByTokenId: string | null },
+    now: Date,
+  ): boolean {
+    // Only rotated tokens (a token that has a child) qualify for the grace
+    // window. Tokens revoked by logout, password change/reset, or family
+    // revocation must stay immediately invalid.
+    if (!stored.revokedAt || !stored.replacedByTokenId) {
+      return false;
+    }
+    const graceMs = this.refreshReplayGraceMs();
+    if (graceMs <= 0) {
+      return false;
+    }
+    return now.getTime() - stored.revokedAt.getTime() <= graceMs;
+  }
+
+  private refreshReplayGraceMs(): number {
+    const raw = this.config.get<string | number>(
+      'REFRESH_REPLAY_GRACE_MS',
+      DEFAULT_REFRESH_REPLAY_GRACE_MS,
+    );
+    const parsed = typeof raw === 'number' ? raw : Number(raw);
+    return Number.isFinite(parsed) && parsed >= 0
+      ? parsed
+      : DEFAULT_REFRESH_REPLAY_GRACE_MS;
   }
 
   private async buildAuthResponse(

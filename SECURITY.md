@@ -65,6 +65,22 @@ a uniform failure message for unknown accounts and existing active members.
 A successful add still proves account existence; this is accepted as lower risk
 because the route is restricted to trip admins (D6).
 
+## Refresh-token rotation and replay grace (P1.2E)
+
+Refresh tokens rotate atomically and inherit a family id. Replaying a rotated
+token outside the grace window is treated as reuse: the request returns `401`
+and every active token in that family is revoked. A duplicate refresh arriving
+within the configurable grace window (`REFRESH_REPLAY_GRACE_MS`, default
+`10000` ms) is rejected with `401` **without** revoking the family, so a
+concurrent or retried refresh (for example, two tabs racing) cannot invalidate
+the winning child token. The replayed old token remains unusable.
+
+Only recently rotated tokens (a token with `replacedByTokenId` set) receive
+this grace. Tokens revoked by logout or password change/reset have no
+replacement token and are rejected immediately; tokens in an already-revoked
+family remain unusable. Setting `REFRESH_REPLAY_GRACE_MS=0` disables the grace
+window and revokes the family on every rotated-token replay.
+
 ## Rate limiting and production configuration (P1.3B)
 
 - **Global throttler:** 100 requests/min per client bucket; disabled only when

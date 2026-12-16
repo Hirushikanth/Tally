@@ -758,6 +758,13 @@ describe('Phase 3 — Auth, Trips & Members E2E', () => {
         .expect(200);
       const secondRefresh = rotated.body.refreshToken as string;
 
+      // Move the rotation timestamp outside the replay grace window so this
+      // test exercises reuse detection.
+      await prisma.refreshToken.update({
+        where: { tokenHash: hashToken(firstRefresh) },
+        data: { revokedAt: new Date(Date.now() - 60_000) },
+      });
+
       // Replay of the presented token after rotation must fail and revoke
       // every still-active token in that family.
       await supertest(app.getHttpServer())
@@ -799,6 +806,13 @@ describe('Phase 3 — Auth, Trips & Members E2E', () => {
         .send({ refreshToken: tokenA1 })
         .expect(200);
       const tokenA2 = rotatedA.body.refreshToken as string;
+
+      // Move rotation outside the replay grace window to exercise reuse
+      // detection.
+      await prisma.refreshToken.update({
+        where: { tokenHash: hashToken(tokenA1) },
+        data: { revokedAt: new Date(Date.now() - 60_000) },
+      });
 
       // Replay in family A must revoke A's active child but not family B.
       await supertest(app.getHttpServer())
@@ -843,6 +857,10 @@ describe('Phase 3 — Auth, Trips & Members E2E', () => {
       ]);
 
       expect(responses.map((res) => res.status).sort()).toEqual([200, 401]);
+      const winner = responses.find((res) => res.status === 200);
+      const loser = responses.find((res) => res.status === 401);
+      expect(winner?.body.refreshToken).toBeDefined();
+      expect(loser?.body.refreshToken).toBeUndefined();
 
       const familyRows = await prisma.refreshToken.findMany({
         where: {
@@ -850,12 +868,48 @@ describe('Phase 3 — Auth, Trips & Members E2E', () => {
           familyId: firstRow?.familyId,
         },
       });
-      // Original row + at most one child; the loser never persists a child.
+      // Original row + exactly one child; the loser never persists a child
+      // and must not revoke the winning child's family.
       expect(familyRows).toHaveLength(2);
       const activeChildren = familyRows.filter(
         (row) => row.id !== firstRow?.id && row.revokedAt === null,
       );
-      expect(activeChildren.length).toBeLessThanOrEqual(1);
+      expect(activeChildren).toHaveLength(1);
+
+      // The winning child token remains usable after the race.
+      await supertest(app.getHttpServer())
+        .post('/auth/refresh')
+        .send({ refreshToken: winner?.body.refreshToken })
+        .expect(200);
+    });
+
+    it('keeps the winning child valid when a duplicate refresh arrives inside the replay grace window', async () => {
+      await registerUser(server, 'Racer', 'racer@example.com');
+      const login = await loginUser(server, 'racer@example.com').expect(200);
+      const firstRefresh = login.body.refreshToken as string;
+
+      const rotated = await supertest(app.getHttpServer())
+        .post('/auth/refresh')
+        .send({ refreshToken: firstRefresh })
+        .expect(200);
+      const secondRefresh = rotated.body.refreshToken as string;
+
+      // Duplicate of the just-rotated token within the grace window: rejected
+      // without revoking the family, so the winning child stays usable.
+      await supertest(app.getHttpServer())
+        .post('/auth/refresh')
+        .send({ refreshToken: firstRefresh })
+        .expect(401);
+
+      const secondRow = await prisma.refreshToken.findUnique({
+        where: { tokenHash: hashToken(secondRefresh) },
+      });
+      expect(secondRow?.revokedAt).toBeNull();
+
+      await supertest(app.getHttpServer())
+        .post('/auth/refresh')
+        .send({ refreshToken: secondRefresh })
+        .expect(200);
     });
 
     it('returns 401 for an unknown token', async () => {

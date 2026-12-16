@@ -29,6 +29,7 @@ describe('Env validation (Phase H1 — fail-fast config)', () => {
     expect(env.PORT).toBe(3000);
     expect(env.JWT_EXPIRES_IN).toBe('15m');
     expect(env.REFRESH_TOKEN_EXPIRES_IN).toBe('30d');
+    expect(env.REFRESH_REPLAY_GRACE_MS).toBe(10000);
     expect(env.CORS_ORIGINS).toBe('http://localhost:5173');
   });
 
@@ -71,5 +72,10 @@ describe('Env validation (Phase H1 — fail-fast config)', () => {
   it('coerces a string PORT', () => {
     const env = validateEnv({ ...baseEnv, PORT: '4000' });
     expect(env.PORT).toBe(4000);
+  });
+
+  it('rejects a negative refresh replay grace window', () => {
+    validateEnv({ ...baseEnv, REFRESH_REPLAY_GRACE_MS: '-1' });
+    expect(exitSpy).toHaveBeenCalledWith(1);
   });
 });
