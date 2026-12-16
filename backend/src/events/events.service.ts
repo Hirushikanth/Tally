@@ -25,6 +25,11 @@ import {
   CreateAdjustmentDto,
 } from './dto/events.dto';
 
+export const REFUNDABLE_SOURCE_TYPES: readonly BusinessEventType[] = [
+  BusinessEventType.SHARED_EXPENSE,
+  BusinessEventType.LOAN,
+];
+
 @Injectable()
 export class EventsService {
   constructor(
@@ -192,6 +197,12 @@ export class EventsService {
       );
     }
 
+    if (!REFUNDABLE_SOURCE_TYPES.includes(originalEvent.type)) {
+      throw new BadRequestException(
+        'Refunds are only allowed for SHARED_EXPENSE or LOAN events',
+      );
+    }
+
     const postings = computeRefundPostings({
       refundAmount: dto.refundAmount,
       originalAmount: originalEvent.amount,
@@ -200,6 +211,15 @@ export class EventsService {
         amount: p.amount,
       })),
     });
+
+    const refundedTotal = await this.eventsRepository.getRefundedTotal(
+      dto.refundOfId,
+    );
+    if (refundedTotal + dto.refundAmount > originalEvent.amount) {
+      throw new BadRequestException(
+        `Cumulative refunds cannot exceed the original event amount (${originalEvent.amount})`,
+      );
+    }
 
     return this.eventsRepository.saveEvent({
       tripId,
