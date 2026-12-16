@@ -968,7 +968,7 @@ describe('Phase 3 — Auth, Trips & Members E2E', () => {
         .expect(403);
     });
 
-    it('POST /trips/:tripId/members/leave — MEMBER can leave trip', async () => {
+    it('POST /trips/:tripId/members/leave — MEMBER with zero balance can leave trip', async () => {
       // Add Bob as MEMBER
       await supertest(app.getHttpServer())
         .post(`/trips/${tripId}/members`)
@@ -988,6 +988,118 @@ describe('Phase 3 — Auth, Trips & Members E2E', () => {
         (m) => m.user.email === 'bob@example.com',
       );
       expect(bobMember).toBeUndefined();
+    });
+
+    it('POST /trips/:tripId/members/leave — rejects leaving with a non-zero balance and keeps membership active', async () => {
+      const addBob = await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/members`)
+        .set('Authorization', `Bearer ${aliceToken}`)
+        .send({ email: 'bob@example.com', role: 'MEMBER' })
+        .expect(201);
+      const bobMemberId = addBob.body.id as string;
+
+      const trip = await supertest(app.getHttpServer())
+        .get(`/trips/${tripId}`)
+        .set('Authorization', `Bearer ${aliceToken}`)
+        .expect(200);
+      const aliceMemberId = (
+        trip.body.members as { id: string; role: string }[]
+      ).find((m) => m.role === 'OWNER')!.id;
+
+      // Bob lends to Alice, giving Bob +1000 and Alice -1000.
+      await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/loan`)
+        .set('Authorization', `Bearer ${aliceToken}`)
+        .send({
+          lenderMemberId: bobMemberId,
+          borrowerMemberId: aliceMemberId,
+          amount: 1000,
+        })
+        .expect(201);
+
+      const leave = await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/members/leave`)
+        .set('Authorization', `Bearer ${bobToken}`)
+        .expect(400);
+      expect(leave.body.message).toContain('non-zero balance');
+
+      const members = await supertest(app.getHttpServer())
+        .get(`/trips/${tripId}/members`)
+        .set('Authorization', `Bearer ${aliceToken}`)
+        .expect(200);
+      expect(
+        (members.body as { user: { email: string } }[]).some(
+          (m) => m.user.email === 'bob@example.com',
+        ),
+      ).toBe(true);
+    });
+
+    it('POST /trips/:tripId/members/leave — leaving at zero keeps active trip totalSum at zero', async () => {
+      const addBob = await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/members`)
+        .set('Authorization', `Bearer ${aliceToken}`)
+        .send({ email: 'bob@example.com', role: 'MEMBER' })
+        .expect(201);
+      const addViewer = await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/members`)
+        .set('Authorization', `Bearer ${aliceToken}`)
+        .send({ email: 'viewer@example.com', role: 'VIEWER' })
+        .expect(201);
+      const bobMemberId = addBob.body.id as string;
+      const viewerMemberId = addViewer.body.id as string;
+
+      const trip = await supertest(app.getHttpServer())
+        .get(`/trips/${tripId}`)
+        .set('Authorization', `Bearer ${aliceToken}`)
+        .expect(200);
+      const aliceMemberId = (
+        trip.body.members as { id: string; role: string }[]
+      ).find((m) => m.role === 'OWNER')!.id;
+
+      // Alice pays 3000 for three equal shares: Alice +2000, Bob -1000, Viewer -1000.
+      await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/shared-expense`)
+        .set('Authorization', `Bearer ${aliceToken}`)
+        .send({
+          amount: 3000,
+          payers: [{ memberId: aliceMemberId, amountPaid: 3000 }],
+          split: {
+            method: 'EQUAL',
+            participantIds: [aliceMemberId, bobMemberId, viewerMemberId],
+          },
+        })
+        .expect(201);
+
+      // Bob settles up to zero: Alice +1000, Bob 0, Viewer -1000.
+      await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/cash-movement`)
+        .set('Authorization', `Bearer ${aliceToken}`)
+        .send({
+          cashPayerMemberId: bobMemberId,
+          cashReceiverMemberId: aliceMemberId,
+          amount: 1000,
+          type: 'SETTLEMENT',
+        })
+        .expect(201);
+
+      await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/members/leave`)
+        .set('Authorization', `Bearer ${bobToken}`)
+        .expect(200);
+
+      const balances = await supertest(app.getHttpServer())
+        .get(`/trips/${tripId}/ledger/balances`)
+        .set('Authorization', `Bearer ${aliceToken}`)
+        .expect(200);
+      expect(balances.body.totalSum).toBe(0);
+      const balanceByMember = new Map<string, number>(
+        (
+          balances.body.balances as { memberId: string; balance: number }[]
+        ).map((b) => [b.memberId, b.balance]),
+      );
+      expect(balanceByMember.has(bobMemberId)).toBe(false);
+      expect(balanceByMember.get(aliceMemberId)).toBe(1000);
+      expect(balanceByMember.get(viewerMemberId)).toBe(-1000);
     });
 
     it('POST /trips/:tripId/members/leave — OWNER cannot leave trip (400 Bad Request)', async () => {

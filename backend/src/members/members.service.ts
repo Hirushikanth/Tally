@@ -86,6 +86,16 @@ export class MembersService {
       );
     }
 
+    const balance = await this.prisma.posting.aggregate({
+      where: { memberId: membership.id },
+      _sum: { amount: true },
+    });
+    if ((balance._sum.amount ?? 0) !== 0) {
+      throw new BadRequestException(
+        'Cannot leave this trip with a non-zero balance. Settle your balance first.',
+      );
+    }
+
     return this.prisma.member.update({
       where: { id: membership.id },
       data: { leftAt: new Date() },
