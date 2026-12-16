@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type { CSSProperties } from 'react';
 import { Modal } from '@/components/common/Modal';
 import { Avatar } from '@/components/common/Avatar';
+import { Button } from '@/components/common/Button';
 import { MonoAmount } from '@/components/common/MonoAmount';
 import { eventTypeLabel, formatDate, formatAmount } from '@/lib/utils';
 import { categoryColor, normalizeCategoryLabel } from '@/lib/categories';
@@ -17,10 +18,22 @@ interface Props {
   event: BusinessEvent | null;
   currency: string;
   members: TripMember[];
+  /** True when the current member can create refunds on this active trip. */
+  canRefund?: boolean;
+  /** Called when the member chooses to refund an eligible original event. */
+  onRefund?: (event: BusinessEvent) => void;
   onClose: () => void;
 }
 
-export function EventDetailsModal({ open, event, currency, members, onClose }: Props) {
+export function EventDetailsModal({
+  open,
+  event,
+  currency,
+  members,
+  canRefund = false,
+  onRefund,
+  onClose,
+}: Props) {
   const memberName = useMemo(() => {
     const map = new Map<string, string>();
     for (const m of members) map.set(m.id, m.user.name);
@@ -87,6 +100,14 @@ export function EventDetailsModal({ open, event, currency, members, onClose }: P
         )}
         {event.type === 'ADJUSTMENT' && (
           <AdjustmentDetail event={event} memberName={memberName} currency={currency} />
+        )}
+        {(event.type === 'SHARED_EXPENSE' || event.type === 'LOAN') && (
+          <RefundSection
+            event={event}
+            currency={currency}
+            canRefund={canRefund}
+            onRefund={onRefund}
+          />
         )}
       </div>
     </Modal>
@@ -282,7 +303,13 @@ function AdjustmentDetail({
   currency: string;
 }) {
   const meta = event.metadata;
-  const allocations = meta?.allocations ?? [];
+  const allocations =
+    meta?.allocations ??
+    event.postings?.map((posting) => ({
+      memberId: posting.memberId,
+      amount: posting.amount,
+    })) ??
+    [];
 
   return (
     <div className="event-detail-section">
@@ -293,14 +320,63 @@ function AdjustmentDetail({
             <span>No allocation detail available.</span>
           </div>
         )}
-        {allocations.map((a) => (
-          <div key={a.memberId} className="event-detail-row">
+        {allocations.map((a, index) => (
+          <div key={`${a.memberId}-${index}`} className="event-detail-row">
             <Avatar name={memberName(a.memberId)} size="sm" />
             <span className="event-detail-row-name">{memberName(a.memberId)}</span>
             <MonoAmount value={a.amount} currency={currency} asBalance />
           </div>
         ))}
       </div>
+      {!meta?.allocations && allocations.length > 0 && (
+        <p className="event-detail-note">Details derived from the ledger.</p>
+      )}
+    </div>
+  );
+}
+
+function RefundSection({
+  event,
+  currency,
+  canRefund,
+  onRefund,
+}: {
+  event: BusinessEvent;
+  currency: string;
+  canRefund: boolean;
+  onRefund?: (event: BusinessEvent) => void;
+}) {
+  const refundedTotal = Math.max(0, event.refundedTotal ?? 0);
+  const remaining = Math.max(0, event.amount - refundedTotal);
+  const fullyRefunded = remaining <= 0;
+
+  return (
+    <div className="event-detail-section event-detail-refund">
+      <div className="event-detail-section-title">Refunds</div>
+      <div className="event-detail-rows">
+        <div className="event-detail-row">
+          <span className="event-detail-row-name">Refunded so far</span>
+          <MonoAmount value={refundedTotal} currency={currency} />
+        </div>
+        {!fullyRefunded && (
+          <div className="event-detail-row">
+            <span className="event-detail-row-name">Still refundable</span>
+            <MonoAmount value={remaining} currency={currency} />
+          </div>
+        )}
+      </div>
+      {fullyRefunded ? (
+        <p className="event-detail-note" role="status">
+          Fully refunded — no amount remains to refund.
+        </p>
+      ) : (
+        canRefund &&
+        onRefund && (
+          <Button variant="primary" fullWidth onClick={() => onRefund(event)}>
+            Refund
+          </Button>
+        )
+      )}
     </div>
   );
 }

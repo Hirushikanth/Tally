@@ -67,7 +67,7 @@ accepted trade-offs).
 ## 2. Database
 
 - [ ] Apply `prisma migrate deploy` using the owner connection; verify all
-      **12** migrations are applied and `prisma migrate status` is clean:
+      **13** migrations are applied and `prisma migrate status` is clean:
       - `20260730100000_init`
       - `20260730110000_enforce_invariants`
       - `20260802100000_add_auth_and_roles`
@@ -80,6 +80,7 @@ accepted trade-offs).
       - `20261216150000_add_refresh_token_family_id`
       - `20261216160000_conditional_revoke_append_only_privileges`
       - `20261216170000_drop_balance_snapshot`
+      - `20261217090000_add_read_path_indexes`
 - [ ] **D1 manual role/grant check on production Neon (owner connection):**
       run `\du`, `\dp "Posting"`, and `\dp "BusinessEvent"` and confirm the
       runtime `DATABASE_URL` uses `app_runtime`, not the owner role. Migration
@@ -94,8 +95,13 @@ accepted trade-offs).
       (`20261216130000`), refund source/type and cumulative-cap guards
       (`20261216140000`), refresh-family backfill
       (`20261216150000`), conditional revoke idempotent/no-op
-      (`20261216160000`), and `BalanceSnapshot` table absent
-      (`20261216170000`).
+      (`20261216160000`), `BalanceSnapshot` table absent
+      (`20261216170000`), and read-path indexes
+      `BusinessEvent(tripId, createdAt DESC, id DESC)` plus
+      `Posting(memberId, createdAt DESC, id DESC)` present with redundant
+      `Posting(memberId)` dropped while `BusinessEvent(tripId, type)` and
+      `Posting(businessEventId)` remain
+      (`20261217090000_add_read_path_indexes`).
 
 ## 3. API health & security
 
@@ -170,6 +176,54 @@ accepted trade-offs).
 - [ ] Frontend unit/a11y coverage gates pass; bundle budgets met (initial
       gzip ≤ 160 kB hard fail, total raw JS ≤ 700 kB hard fail);
       `pnpm audit --prod` reports no known vulnerabilities.
+
+### Phase 3 product surface (v1.1.0)
+
+> **Local automated evidence (2026-12-16, `feat/phase3-product-surface`,
+> uncommitted — not a v1.1.0 release/live verification):** `pnpm lint` passed;
+> backend `pnpm --filter backend test` passed sequentially (posting-engine 7
+> suites / 104 tests, integration 4 suites / 85 tests, e2e 5 suites / 59
+> tests); `prisma migrate deploy` applied
+> `20261217090000_add_read_path_indexes`, `prisma migrate status` reports 13
+> migrations with schema up to date, and `prisma migrate diff` is empty;
+> frontend tests passed 41 files / 270 tests, build passed, and bundle check
+> passed (total JS 534 kB raw, initial-load 103.4 kB gzip, under the 550 kB /
+> 130 kB warning thresholds). Manual browser smoke and live
+> Neon/Render/Vercel checks were **not** performed.
+
+- [ ] Release-commit automated gate (Phase 3): rerun lint, backend
+      unit/integration/e2e, frontend tests/build/bundle check, and migration
+      status/diff against the v1.1.0 release commit and Postgres. Passed
+      locally on 2026-12-16 as noted above; still unchecked for the release
+      commit.
+- [ ] Trip summary endpoint verification: `GET /trips/:tripId/summary`
+      returns `{ tripId, totalSpent, categories, recentEvents }` with
+      `SHARED_EXPENSE`-only spending, refunds reducing only for
+      `SHARED_EXPENSE` originals (refund category if present, else original),
+      normalized positive categories sorted by amount then category, newest 5
+      full recent events ordered `createdAt DESC, id DESC`, `401`
+      unauthenticated, `403` non-member/left-member/unknown trip, archived trips
+      readable, and no writes; additive `refundedTotal` accurate on event
+      list/detail/recent payloads without changing write responses. Automated
+      tests passed locally; deployed/live verification not performed.
+- [ ] Read-path index migration on production Neon: confirm
+      `20261217090000_add_read_path_indexes` applied as one of the 13
+      migrations and verify index presence/redundant-index drop. Applied and
+      drift-checked on the local test database only, plus local EXPLAIN on
+      seeded data (trip ledger hash join plus top-N sort; acceptable at current
+      scale, revisit if `Posting` grows much larger); production not yet
+      applied/verified.
+- [ ] Phase 3 manual browser smoke on the deployed v1.1.0 stack: OWNER archive
+      shows the read-only banner and removes write controls while reads still
+      work; non-OWNER leave succeeds at zero balance and shows guidance/server
+      message at non-zero balance; MEMBER refund creation shows remaining
+      amount and surfaces over-cap errors; ADMIN balanced adjustment works,
+      unbalanced input is blocked, and MEMBER/VIEWER cannot open it; dashboard
+      loads spending/recent events from the summary endpoint without
+      event-page fan-out. **Not performed — remains unchecked.**
+- [ ] Phase 3 live stack check (Neon/Render/Vercel): summary endpoint,
+      dashboard adoption, index migration, and new UI flows verified on the
+      deployed v1.1.0 environment. **Not performed — remains unchecked.**
 
 ## 6. Manual QA
 

@@ -247,6 +247,28 @@ describe('LedgerPage', () => {
     );
   });
 
+  it('shows the read-only banner on archived trips and keeps the ledger readable', () => {
+    mockedUseTrip.mockReturnValue({
+      data: mockTrip({
+        id: 't1',
+        name: 'Kandy → Ella',
+        currency: 'LKR',
+        status: 'ARCHIVED',
+        members: MEMBERS,
+      }),
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    renderLedgerPage();
+
+    expect(
+      screen.getByText('This trip is archived and read-only'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Dinner at the lodge')).toBeInTheDocument();
+    expect(screen.getByText('Cash for fuel')).toBeInTheDocument();
+  });
+
   it('shows loading, error/retry and empty states', async () => {
     const user = userEvent.setup();
     mockedUseMemberLedger.mockReturnValue({

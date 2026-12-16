@@ -7,6 +7,7 @@
     "<rootDir>/tests/env-validation.spec.ts",
     "<rootDir>/tests/all-exceptions.filter.spec.ts",
     "<rootDir>/tests/events.service.spec.ts",
+    "<rootDir>/tests/trip-summary.spec.ts",
     "<rootDir>/tests/ops-config.spec.ts"
   ],
   "transform": {

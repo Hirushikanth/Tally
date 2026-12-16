@@ -4,11 +4,14 @@ import { useTrip } from '@/hooks/useTrips';
 import { useSuggestions } from '@/hooks/useSettlements';
 import { useCreateCashMovement } from '@/hooks/useEvents';
 import { useUIStore } from '@/store/ui.store';
+import { useAuthStore } from '@/store/auth.store';
 import { Avatar } from '@/components/common/Avatar';
 import { Button } from '@/components/common/Button';
 import { MonoAmount } from '@/components/common/MonoAmount';
 import { QueryErrorState } from '@/components/common/QueryErrorState';
+import { ArchivedTripBanner } from '@/components/trips/ArchivedTripBanner';
 import { getApiErrorMessage } from '@/api/errors';
+import { canWriteEvents } from '@/lib/permissions';
 import { formatAmount } from '@/lib/utils';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import type { SuggestedSettlement } from '@/api/types';
@@ -17,6 +20,7 @@ import './SettleUpPage.css';
 export function SettleUpPage() {
   const { tripId } = useParams<{ tripId: string }>();
   useDocumentTitle('Settle up');
+  const user = useAuthStore((s) => s.user);
   const addToast = useUIStore((s) => s.addToast);
   const [pendingKeys, setPendingKeys] = useState<Set<string>>(() => new Set());
 
@@ -55,9 +59,11 @@ export function SettleUpPage() {
   }
 
   const suggestions = suggestionsData?.suggestedSettlements ?? [];
+  const myMember = trip.members.find((m) => m.userId === user?.id);
+  const canRecordPayment = canWriteEvents(trip, myMember);
 
   const handleSettle = async (s: SuggestedSettlement, key: string) => {
-    if (pendingKeys.has(key)) return;
+    if (!canRecordPayment || pendingKeys.has(key)) return;
     setPendingKeys((prev) => {
       const next = new Set(prev);
       next.add(key);
@@ -99,6 +105,8 @@ export function SettleUpPage() {
           </p>
         </div>
       </div>
+
+      <ArchivedTripBanner status={trip.status} />
 
       {suggestionsLoading ? (
         <div className="glass settle-loading" role="status">
@@ -168,14 +176,16 @@ export function SettleUpPage() {
                     currency={trip.currency}
                     className="settle-amount"
                   />
-                  <Button
-                    variant="primary"
-                    loading={isPending}
-                    disabled={isPending}
-                    onClick={() => handleSettle(s, key)}
-                  >
-                    Record payment
-                  </Button>
+                  {canRecordPayment && (
+                    <Button
+                      variant="primary"
+                      loading={isPending}
+                      disabled={isPending}
+                      onClick={() => handleSettle(s, key)}
+                    >
+                      Record payment
+                    </Button>
+                  )}
                 </div>
               </section>
             );

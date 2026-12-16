@@ -16,6 +16,10 @@ import type { BusinessEvent } from '@/api/types';
 import { AddExpenseModal } from './modals/AddExpenseModal';
 import { AddLoanModal } from './modals/AddLoanModal';
 import { AddCashMovementModal } from './modals/AddCashMovementModal';
+import { RefundModal } from './modals/RefundModal';
+import { AdjustBalancesModal } from './modals/AdjustBalancesModal';
+import { ArchivedTripBanner } from '@/components/trips/ArchivedTripBanner';
+import { canAdjustBalances, canWriteEvents } from '@/lib/permissions';
 import { useAuthStore } from '@/store/auth.store';
 import './ExpensesPage.css';
 
@@ -24,6 +28,8 @@ export function ExpensesPage() {
   useDocumentTitle('All Expenses');
   const user = useAuthStore((s) => s.user);
   const [selectedEvent, setSelectedEvent] = useState<BusinessEvent | null>(null);
+  const [refundTarget, setRefundTarget] = useState<BusinessEvent | null>(null);
+  const [adjustModalOpen, setAdjustModalOpen] = useState(false);
   const { data: trip } = useTrip(tripId ?? null);
   const {
     data: eventsData,
@@ -44,6 +50,8 @@ export function ExpensesPage() {
   if (!tripId) return <Navigate to="/trips" replace />;
 
   const myMember = trip?.members.find((m) => m.userId === user?.id);
+  const canWrite = canWriteEvents(trip, myMember);
+  const canAdjust = canAdjustBalances(trip, myMember);
 
   const events = eventsData?.pages.flatMap((page) => page.items) ?? [];
   const totalEvents = eventsData?.pages[0]?.total ?? 0;
@@ -61,16 +69,31 @@ export function ExpensesPage() {
             {totalEvents} expense{totalEvents !== 1 ? 's' : ''} in {trip?.name ?? '…'}
           </p>
         </div>
-        <div className="expenses-actions">
-          <Button onClick={() => setAddLoanModalOpen(true)}>Loan</Button>
-          <Button onClick={() => setAddCashMovementModalOpen(true)}>
-            Record payment
-          </Button>
-          <Button variant="primary" onClick={() => setAddExpenseModalOpen(true)}>
-            Add expense
-          </Button>
-        </div>
+        {(canWrite || canAdjust) && (
+          <div className="expenses-actions">
+            {canWrite && (
+              <>
+                <Button onClick={() => setAddLoanModalOpen(true)}>Loan</Button>
+                <Button onClick={() => setAddCashMovementModalOpen(true)}>
+                  Record payment
+                </Button>
+              </>
+            )}
+            {canAdjust && (
+              <Button onClick={() => setAdjustModalOpen(true)}>
+                Adjust balances
+              </Button>
+            )}
+            {canWrite && (
+              <Button variant="primary" onClick={() => setAddExpenseModalOpen(true)}>
+                Add expense
+              </Button>
+            )}
+          </div>
+        )}
       </div>
+
+      <ArchivedTripBanner status={trip?.status ?? 'ACTIVE'} />
 
       <GlassCard className="expenses-list">
         {isLoading ? (
@@ -90,9 +113,11 @@ export function ExpensesPage() {
             <div className="empty-state-desc">
               Add your first expense to start tracking this trip's spending.
             </div>
-            <Button variant="primary" onClick={() => setAddExpenseModalOpen(true)}>
-              Add expense
-            </Button>
+            {canWrite && (
+              <Button variant="primary" onClick={() => setAddExpenseModalOpen(true)}>
+                Add expense
+              </Button>
+            )}
           </div>
         ) : (
           <>
@@ -121,7 +146,7 @@ export function ExpensesPage() {
       </GlassCard>
 
       <AddExpenseModal
-        open={addExpenseModalOpen && !!myMember && !!trip}
+        open={addExpenseModalOpen && !!myMember && !!trip && canWrite}
         tripId={tripId}
         members={trip?.members ?? []}
         currency={trip?.currency ?? 'LKR'}
@@ -130,7 +155,7 @@ export function ExpensesPage() {
       />
 
       <AddLoanModal
-        open={addLoanModalOpen && !!myMember && !!trip}
+        open={addLoanModalOpen && !!myMember && !!trip && canWrite}
         tripId={tripId}
         members={trip?.members ?? []}
         currency={trip?.currency ?? 'LKR'}
@@ -139,7 +164,7 @@ export function ExpensesPage() {
       />
 
       <AddCashMovementModal
-        open={addCashMovementModalOpen && !!myMember && !!trip}
+        open={addCashMovementModalOpen && !!myMember && !!trip && canWrite}
         tripId={tripId}
         members={trip?.members ?? []}
         currency={trip?.currency ?? 'LKR'}
@@ -147,11 +172,32 @@ export function ExpensesPage() {
         onClose={() => setAddCashMovementModalOpen(false)}
       />
 
+      <RefundModal
+        open={refundTarget !== null && canWrite}
+        tripId={tripId}
+        event={refundTarget}
+        currency={trip?.currency ?? 'LKR'}
+        onClose={() => setRefundTarget(null)}
+      />
+
+      <AdjustBalancesModal
+        open={adjustModalOpen && canAdjust}
+        tripId={tripId}
+        members={trip?.members ?? []}
+        currency={trip?.currency ?? 'LKR'}
+        onClose={() => setAdjustModalOpen(false)}
+      />
+
       <EventDetailsModal
         open={selectedEvent !== null}
         event={selectedEvent}
         currency={trip?.currency ?? 'LKR'}
         members={trip?.members ?? []}
+        canRefund={canWrite}
+        onRefund={(event) => {
+          setSelectedEvent(null);
+          setRefundTarget(event);
+        }}
         onClose={() => setSelectedEvent(null)}
       />
     </div>

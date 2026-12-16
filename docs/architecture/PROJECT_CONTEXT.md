@@ -218,13 +218,16 @@ postings rather than supplied by the caller.
 
 The full schema lives in
 [`backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma), and SQL
-migrations live in `backend/prisma/migrations/` (12 migrations, applied with
+migrations live in `backend/prisma/migrations/` (13 migrations, applied with
 `prisma migrate deploy`; the full list is in §10.5). Do not duplicate the
 schema in this document. If models change, update the canonical schema and the
 high-level summary above together. `docs/DECISIONS.md` records the decisions
 behind recent migrations (D1 conditional revoke, D2 removal of the old balance
 cache table, D4 `TripStatus.SETTLED` removal and archived read-only, D5
-refund/posting integrity).
+refund/posting integrity). Migration `20261217090000_add_read_path_indexes`
+adds the read-path indexes `BusinessEvent(tripId, createdAt DESC, id DESC)` and
+`Posting(memberId, createdAt DESC, id DESC)`, drops the redundant
+`Posting(memberId)` index, and leaves `Posting` without a `tripId` column.
 
 ### 9.4 Database-Level Invariant Enforcement
 
@@ -277,6 +280,9 @@ This is the **only** path by which a Posting is ever created — no admin panel,
 
 - **Balance:** `LedgerService.getTripBalances` computes `SUM(Posting.amount)` per member live from Postings via a Prisma `groupBy`; there is no stored balance cache.
 - **Ledger view:** `LedgerService.getMemberLedger` paginates `Posting` filtered by `memberId`, joined to `BusinessEvent`, with running balances derived from the live aggregate; `getTripLedger` exposes the unified journal.
+- **Trip summary:** `GET /trips/:tripId/summary` (VIEWER+, archived trips readable; `401` unauthenticated; `403` non-member/left-member/unknown trip via `RolesGuard`) returns `{ tripId, totalSpent, categories: [{ category, amount }], recentEvents }`. `backend/src/trips/trip-summary.ts` mirrors the former frontend spending rules: only `SHARED_EXPENSE` adds spending; refunds reduce only when the original is a `SHARED_EXPENSE` (refund category if present, else original); categories normalize like the frontend known labels/fallback, non-positive totals drop, sorted amount descending then category. `recentEvents` are the newest 5 full event payloads ordered `createdAt DESC, id DESC`. The read path is read-only with one minimal-column aggregation query and one limited recent-events query.
+- **Event payloads:** `GET /trips/:tripId/events` items, `GET /trips/:tripId/events/:id`, and summary `recentEvents` include an additive `refundedTotal` (cumulative refund amount for that event, `0` when none), computed with one batched `groupBy` for lists and an aggregate for detail via the shared `events/event-payload.ts`; write endpoint responses are otherwise unchanged.
+- **Deterministic ordering and indexes:** event lists, summary recent events, member ledger, and trip ledger order by `createdAt DESC, id DESC`. Migration `20261217090000_add_read_path_indexes` backs event and member-ledger reads with composite descending indexes while preserving `BusinessEvent(tripId, type)` and `Posting(businessEventId)`. Trip-ledger reads join through trip members (no `Posting.tripId` denormalization at current scale; see the Phase 3 plan completion record for the EXPLAIN finding).
 - **Settlement suggestions:** computed on demand by the pure `SettlementSuggestionService.computeSuggestedSettlements` (greedy min-cash-flow) from current balances; it reads balances but never writes Postings or BusinessEvents.
 
 ### 10.4 Permissions Model
@@ -298,6 +304,7 @@ archived-trip read-only).
 - Trip creation (`POST /trips`) is available to any authenticated user, who becomes the trip OWNER. Listing/reading trips requires active membership.
 - `POST /trips/:id/archive` is OWNER-only and sets `Trip.status = ARCHIVED` (idempotent); it is not a delete. There are no hard-delete endpoints for trips, members, or events, and archived trips reject trip-scoped writes with 409 `Trip is archived and read-only` while remaining readable.
 - Unauthenticated requests are rejected with 401 by `JwtAuthGuard`; missing/insufficient membership role is rejected with 403 by `RolesGuard` (or a service exception).
+- **Frontend role/status behavior:** `frontend/src/lib/permissions.ts` mirrors `VIEWER < MEMBER < ADMIN < OWNER` and treats missing/departed members or archived trips as no write access. Trip pages show the shared `ArchivedTripBanner` read-only notice and gate controls/modals by role and status; archived trips hide all writes while reads stay available. The dashboard header wires `ArchiveTripModal` (OWNER, active, confirmation via `useArchiveTrip`), `LeaveTripModal` (non-OWNER, active, zero-balance guidance and server `400` surfacing via `useLeaveTrip`), `RefundModal` (MEMBER+, active, remaining cap from `refundedTotal`), and `AdjustBalancesModal` (ADMIN+, signed per-member allocations, live zero-sum validation, never sends `amount`). `ExpensesPage` offers refund from eligible event details and admin adjustments; `EventDetailsModal` shows refund status/action and falls back to event postings for adjustment detail. These checks are UX convenience; backend guards remain authoritative.
 
 ### 10.5 Backend Folder Structure
 
@@ -314,7 +321,7 @@ backend/
 │   │   └── prisma/      (prisma.module.ts, prisma.service.ts — shared PrismaClient provider)
 │   ├── config/          (env.validation.ts, throttling.ts)
 │   ├── events/          (events.controller.ts, events.service.ts, events.repository.ts,
-│   │                     events.module.ts, dto/events.dto.ts)
+│   │                     event-payload.ts, events.module.ts, dto/events.dto.ts)
 │   ├── health/          (health.controller.ts, health.module.ts)
 │   ├── ledger/          (ledger.controller.ts, ledger.service.ts, ledger.module.ts)
 │   ├── members/         (members.controller.ts, members.service.ts, members.module.ts, members.dto.ts)
@@ -325,7 +332,7 @@ backend/
 │   ├── settlements/     (settlements.controller.ts, settlement-suggestion.service.ts,
 │   │                     settlements.module.ts)
 │   └── trips/           (trips.controller.ts, trips.service.ts, trips.module.ts,
-│                         trips.dto.ts, trip-writable.ts)
+│                         trips.dto.ts, trip-summary.ts, trip-writable.ts)
 ├── prisma/
 │   ├── schema.prisma    (single authoritative schema; see §9.3)
 │   └── migrations/
@@ -340,12 +347,14 @@ backend/
 │       ├── 20261216140000_enforce_refund_and_posting_integrity/
 │       ├── 20261216150000_add_refresh_token_family_id/
 │       ├── 20261216160000_conditional_revoke_append_only_privileges/
-│       └── 20261216170000_drop_balance_snapshot/
+│       ├── 20261216170000_drop_balance_snapshot/
+│       └── 20261217090000_add_read_path_indexes/
 ├── test/                (jest-e2e.json, jest-integration.json, jest-posting-engine.json,
 │                         setup-e2e.ts, app.e2e-spec.ts)
 └── tests/
     ├── posting-engine.spec.ts, ledger-settlements.spec.ts, events.service.spec.ts,
-    │   all-exceptions.filter.spec.ts, env-validation.spec.ts, ops-config.spec.ts  (unit)
+    │   trip-summary.spec.ts, all-exceptions.filter.spec.ts, env-validation.spec.ts,
+    │   ops-config.spec.ts                                                        (unit)
     ├── events.repository.integration-spec.ts, refund-integrity.integration-spec.ts,
     │   conditional-revoke-migration.integration-spec.ts,
     │   trips-members.integration-spec.ts                                         (integration)
@@ -371,18 +380,21 @@ frontend/
 │   │   │                PasswordInput, QueryErrorState + component tests)
 │   │   ├── events/     (EventDetailsModal.tsx, .css, .test.tsx)
 │   │   ├── layout/     (AppShell, Sidebar, ToastContainer + .css/.tests)
-│   │   └── ledger/     (BalanceChart.tsx, .css, .test.tsx)
-│   ├── hooks/          (useDocumentTitle, useEvents + test, useLedger, useMembers,
-│   │                    useSettlements, useTrips — TanStack Query server-state hooks)
-│   ├── lib/            (balanceChart, categories, csp.test, eventBreakdown, password,
-│   │                    tripSummary + test, utils + test)
+│   │   ├── ledger/     (BalanceChart.tsx, .css, .test.tsx)
+│   │   └── trips/      (ArchivedTripBanner.tsx, .css, .test.tsx)
+│   ├── hooks/          (useDocumentTitle, useEvents + test, useLedger, useMembers + test,
+│   │                    useSettlements, useTrips + test — TanStack Query server-state hooks)
+│   ├── lib/            (balanceChart, categories + test, csp.test, eventBreakdown, password,
+│   │                    permissions + test, shareResolution.vectors.test, utils + test)
 │   ├── pages/
 │   │   ├── auth/       (AuthLayout, AuthPages.css, LoginPage, RegisterPage,
 │   │   │                ForgotPasswordPage, securityQuestions + tests)
 │   │   ├── settings/   (SettingsPage.tsx, .css, .test.tsx)
-│   │   └── trips/      (TripsListPage, TripDashboardPage, ExpensesPage, BalancesPage,
-│   │                    SettleUpPage, LedgerPage + .css/.tests; modals/AddExpenseModal,
-│   │                    AddLoanModal, AddCashMovementModal, AddMemberModal, Modals.css + test)
+│   │   └── trips/      (TripsListPage, TripDashboardPage + summary test, ExpensesPage,
+│   │                    BalancesPage, SettleUpPage, LedgerPage + .css/.tests;
+│   │                    modals/AddExpenseModal, AddLoanModal, AddCashMovementModal,
+│   │                    AddMemberModal, ArchiveTripModal, LeaveTripModal, RefundModal,
+│   │                    AdjustBalancesModal, Modals.css + tests)
 │   ├── store/          (auth.store.ts, theme.store.ts, ui.store.ts + tests — Zustand)
 │   └── test/           (fixtures.ts, setup.ts, testUtils.tsx)
 ├── vite.config.ts, vitest.config.ts, scripts/check-bundle-size.mjs
@@ -393,7 +405,7 @@ Routes: `/login`, `/register`, `/forgot-password`, `/settings`, `/trips`,
 `/trips/:tripId` (overview), `/trips/:tripId/expenses`, `/trips/:tripId/balances`,
 `/trips/:tripId/ledger`, `/trips/:tripId/settle`.
 
-**State split rule:** Zustand owns `auth.store` (session/user/tokens, persisted in `localStorage` under `tally-auth` as a documented trade-off in [`SECURITY.md`](../../SECURITY.md)), `theme.store` (theme preference `tally-theme`), and client-only UI state (`ui.store`: active trip, open modals, toasts). TanStack Query owns everything from the API (trips, events, balances, ledger entries, members, settlement suggestions) through the hooks in `hooks/`, including caching/invalidation. Never store fetched server data in Zustand — that reintroduces manual cache-sync bugs.
+**State split rule:** Zustand owns `auth.store` (session/user/tokens, persisted in `localStorage` under `tally-auth` as a documented trade-off in [`SECURITY.md`](../../SECURITY.md)), `theme.store` (theme preference `tally-theme`), and client-only UI state (`ui.store`: active trip, open modals, toasts). TanStack Query owns everything from the API (trips, events, balances, ledger entries, members, trip summary, settlement suggestions) through the hooks in `hooks/`, including caching/invalidation. The dashboard uses `useTripSummary` (`['trips', tripId, 'summary']`) instead of fetching all event pages; event mutations (including refund and adjustment) invalidate the summary key, and archive/leave/member hooks invalidate `['trips']` prefixes. Never store fetched server data in Zustand — that reintroduces manual cache-sync bugs.
 
 **Vocabulary rule:** no frontend code ever references "debit," "credit," "posting," or "journal entry." UI vocabulary is strictly: paid, owes, is owed, lent, borrowed, refunded, settled.
 
@@ -423,12 +435,12 @@ included in logs/Sentry context.
 
 | Layer | Suites / tools | Notes |
 |---|---|---|
-| Posting Engine unit | `tests/posting-engine.spec.ts` (plus `ledger-settlements.spec.ts`) | Pure, table-driven against §7 rules, no mocks/DB; split methods, rounding, zero-sum validation, settlement suggestions |
-| Backend unit/config/filter | `tests/events.service.spec.ts`, `tests/ledger-settlements.spec.ts`, `tests/all-exceptions.filter.spec.ts`, `tests/env-validation.spec.ts`, `tests/ops-config.spec.ts` | Mocked service dependencies for refund rules/same-trip checks; global filter mapping; fail-fast env and production ops-config assertions |
+| Posting Engine unit | `tests/posting-engine.spec.ts` (plus `ledger-settlements.spec.ts`) | Pure, table-driven against §7 rules, no mocks/DB; split methods, rounding, zero-sum validation, settlement suggestions; valid share-split cases consumed from `docs/testing/vectors/share-resolution.json` (also consumed by `frontend/src/lib/shareResolution.vectors.test.ts`; backend validation errors stay in unit tests) |
+| Backend unit/config/filter | `tests/events.service.spec.ts`, `tests/trip-summary.spec.ts`, `tests/ledger-settlements.spec.ts`, `tests/all-exceptions.filter.spec.ts`, `tests/env-validation.spec.ts`, `tests/ops-config.spec.ts` | Mocked service dependencies for refund rules/same-trip checks; trip-summary spending/category rules; global filter mapping; fail-fast env and production ops-config assertions |
 | Repository / DB integration | `tests/events.repository.integration-spec.ts`, `tests/refund-integrity.integration-spec.ts`, `tests/conditional-revoke-migration.integration-spec.ts`, `tests/trips-members.integration-spec.ts` | Real (test) Postgres (`DATABASE_URL`); raw SQL proves append-only triggers, zero-sum/≥1-posting, refund/cross-trip/leave-zero guards, conditional `app_runtime` revoke present/absent/idempotent, auth/trips/members/roles. Must NOT mock Prisma |
 | Backend E2E | `tests/events.e2e-spec.ts`, `tests/read-path-and-journey.e2e-spec.ts`, `tests/health.e2e-spec.ts`, `tests/throttling.e2e-spec.ts`, plus `test/app.e2e-spec.ts` | Supertest against Nest app + test DB; full event HTTP round trips and rejection paths, full user journey, health liveness/readiness, production vs non-production throttling |
-| Frontend unit/component | Vitest + Testing Library + jsdom (`frontend/vitest.config.ts`), colocated `*.test.ts(x)` | API client auth/refresh/exempt endpoints, stores/theme, pages, modals, components, lib/csp; coverage thresholds configured for `lib/` and `components/common/` (`pnpm --filter frontend test`, `test:coverage`) |
-| Frontend accessibility | `frontend/src/a11y/axe.test.tsx` | axe-core wcag2a/wcag2aa scans failing on critical/serious violations for login, trips list, trip overview, expenses, balances, settle up, ledger, and add-expense dialog |
+| Frontend unit/component | Vitest + Testing Library + jsdom (`frontend/vitest.config.ts`), colocated `*.test.ts(x)` | API client auth/refresh/exempt endpoints, stores/theme, pages, modals (including archive/leave/refund/adjustment), permissions, trip summary dashboard, shared share vectors, components, lib/csp; coverage thresholds configured for `lib/` and `components/common/` (`pnpm --filter frontend test`, `test:coverage`) |
+| Frontend accessibility | `frontend/src/a11y/axe.test.tsx` | axe-core wcag2a/wcag2aa scans failing on critical/serious violations for login, trips list, trip overview, expenses, balances, settle up, ledger, archived banner, and add-expense/archive/leave/refund/adjustment dialogs |
 
 Backend `pnpm test` runs the unit config (`test:posting-engine`),
 `test:integration`, and `test:e2e`. CI runs these against a Postgres 16 service
@@ -508,10 +520,9 @@ chips/tabs, a toast live region, and axe-core scans in Vitest. The design
 applies consistently across auth, trips, dashboard, expenses, balances, settle
 up, ledger, and settings. See
 [Frontend Redesign](../planning/FRONTEND_REDESIGN.md) for the full record and
-follow-up backlog (read-only summary endpoint, visual regression screenshots,
-manual contrast checks, and PWA/installed-experience notes). Visual polish is
-layered onto proven components rather than built simultaneously with
-accounting behavior.
+follow-up backlog (visual regression screenshots, manual contrast checks, and
+PWA/installed-experience notes). Visual polish is layered onto proven
+components rather than built simultaneously with accounting behavior.
 
 ---
 

@@ -5,7 +5,9 @@ import { Route, Routes } from 'react-router';
 import { MemoryRouter } from 'react-router';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { ExpensesPage } from '@/pages/trips/ExpensesPage';
-import { mockTrip } from '@/test/fixtures';
+import { useAuthStore } from '@/store/auth.store';
+import { useUIStore } from '@/store/ui.store';
+import { mockAuthResponse, mockMember, mockTrip } from '@/test/fixtures';
 import { createTestQueryClient } from '@/test/testUtils';
 import type { BusinessEvent } from '@/api/types';
 
@@ -14,6 +16,8 @@ vi.mock('@/hooks/useEvents', () => ({
   useCreateSharedExpense: () => ({ mutateAsync: vi.fn() }),
   useCreateLoan: () => ({ mutateAsync: vi.fn() }),
   useCreateCashMovement: () => ({ mutateAsync: vi.fn() }),
+  useCreateRefund: () => ({ mutateAsync: vi.fn() }),
+  useCreateAdjustment: () => ({ mutateAsync: vi.fn() }),
 }));
 
 vi.mock('@/hooks/useTrips', () => ({
@@ -29,6 +33,20 @@ const mockedUseTrip = vi.mocked(useTrip);
 beforeEach(() => {
   mockedUseInfiniteEvents.mockReset();
   mockedUseTrip.mockReset();
+  useAuthStore.setState({
+    user: mockAuthResponse.user,
+    token: 'access-token',
+    refreshToken: 'refresh-token',
+    isAuthenticated: true,
+  });
+  useUIStore.setState({
+    addExpenseModalOpen: false,
+    addLoanModalOpen: false,
+    addCashMovementModalOpen: false,
+    addMemberModalOpen: false,
+    newTripModalOpen: false,
+    toasts: [],
+  });
 });
 
 function renderExpensesPage() {
@@ -240,5 +258,249 @@ describe('ExpensesPage', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Paid by')).toBeInTheDocument();
     expect(screen.getByText('Who owes what')).toBeInTheDocument();
+  });
+
+  it('shows write actions for MEMBER/ADMIN/OWNER and hides them for VIEWER', () => {
+    const membersFor = (role: 'MEMBER' | 'ADMIN' | 'OWNER' | 'VIEWER') => [
+      mockMember({ id: 'm1', userId: 'u1', role }),
+    ];
+    mockedUseInfiniteEvents.mockReturnValue({
+      data: { pages: [{ items: [makeEvent()], page: 1, pageSize: 50, total: 1, totalPages: 1 }] },
+      isLoading: false,
+      isError: false,
+      isFetchingNextPage: false,
+      hasNextPage: false,
+      fetchNextPage: vi.fn(),
+      refetch: vi.fn(),
+    } as never);
+
+    for (const role of ['MEMBER', 'ADMIN', 'OWNER'] as const) {
+      mockedUseTrip.mockReturnValue({
+        data: mockTrip({ id: 't1', members: membersFor(role) }),
+        isLoading: false,
+        isError: false,
+        refetch: vi.fn(),
+      } as never);
+      const { unmount } = renderExpensesPage();
+      expect(screen.getByRole('button', { name: 'Loan' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Record payment' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Add expense' })).toBeInTheDocument();
+      unmount();
+    }
+
+    mockedUseTrip.mockReturnValue({
+      data: mockTrip({ id: 't1', members: membersFor('VIEWER') }),
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    renderExpensesPage();
+
+    expect(screen.queryByRole('button', { name: 'Loan' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Record payment' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add expense' })).not.toBeInTheDocument();
+    // Read access stays available.
+    expect(screen.getByText('Dinner at the lodge')).toBeInTheDocument();
+  });
+
+  it('shows the empty-state Add expense action only for writers on active trips', () => {
+    mockedUseInfiniteEvents.mockReturnValue({
+      data: { pages: [{ items: [], page: 1, pageSize: 50, total: 0, totalPages: 0 }] },
+      isLoading: false,
+      isError: false,
+      isFetchingNextPage: false,
+      hasNextPage: false,
+      fetchNextPage: vi.fn(),
+      refetch: vi.fn(),
+    } as never);
+    mockedUseTrip.mockReturnValue({
+      data: mockTrip({ id: 't1', members: [mockMember({ role: 'MEMBER' })] }),
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    const { unmount } = renderExpensesPage();
+    // Header action plus the empty-state action.
+    expect(screen.getAllByRole('button', { name: 'Add expense' })).toHaveLength(2);
+    unmount();
+
+    mockedUseTrip.mockReturnValue({
+      data: mockTrip({ id: 't1', members: [mockMember({ role: 'VIEWER' })] }),
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    renderExpensesPage();
+    expect(screen.getByText('No expenses yet')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add expense' })).not.toBeInTheDocument();
+  });
+
+  it('shows the read-only banner and hides write controls on archived trips while keeping reads', () => {
+    mockedUseTrip.mockReturnValue({
+      data: mockTrip({
+        id: 't1',
+        status: 'ARCHIVED',
+        members: [mockMember({ role: 'OWNER' })],
+      }),
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    mockedUseInfiniteEvents.mockReturnValue({
+      data: { pages: [{ items: [makeEvent()], page: 1, pageSize: 50, total: 1, totalPages: 1 }] },
+      isLoading: false,
+      isError: false,
+      isFetchingNextPage: false,
+      hasNextPage: false,
+      fetchNextPage: vi.fn(),
+      refetch: vi.fn(),
+    } as never);
+    useUIStore.setState({ addExpenseModalOpen: true });
+
+    renderExpensesPage();
+
+    expect(
+      screen.getByText('This trip is archived and read-only'),
+    ).toBeInTheDocument();
+    for (const name of ['Loan', 'Record payment', 'Adjust balances', 'Add expense']) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    }
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByText('Dinner at the lodge')).toBeInTheDocument();
+  });
+
+  it('shows Adjust balances only for ADMIN and OWNER on active trips', async () => {
+    const user = userEvent.setup();
+    mockedUseInfiniteEvents.mockReturnValue({
+      data: { pages: [{ items: [makeEvent()], page: 1, pageSize: 50, total: 1, totalPages: 1 }] },
+      isLoading: false,
+      isError: false,
+      isFetchingNextPage: false,
+      hasNextPage: false,
+      fetchNextPage: vi.fn(),
+      refetch: vi.fn(),
+    } as never);
+
+    for (const role of ['OWNER', 'ADMIN'] as const) {
+      mockedUseTrip.mockReturnValue({
+        data: mockTrip({ id: 't1', members: [mockMember({ role })] }),
+        isLoading: false,
+        isError: false,
+        refetch: vi.fn(),
+      } as never);
+      const { unmount } = renderExpensesPage();
+      await user.click(screen.getByRole('button', { name: 'Adjust balances' }));
+      expect(screen.getByRole('dialog', { name: 'Adjust balances' })).toBeInTheDocument();
+      unmount();
+    }
+
+    for (const role of ['MEMBER', 'VIEWER'] as const) {
+      mockedUseTrip.mockReturnValue({
+        data: mockTrip({ id: 't1', members: [mockMember({ role })] }),
+        isLoading: false,
+        isError: false,
+        refetch: vi.fn(),
+      } as never);
+      const { unmount } = renderExpensesPage();
+      expect(screen.queryByRole('button', { name: 'Adjust balances' })).not.toBeInTheDocument();
+      unmount();
+    }
+  });
+
+  it.each(['MEMBER', 'ADMIN', 'OWNER'] as const)(
+    'lets %s open the refund modal from an eligible event details view',
+    async (role) => {
+      const user = userEvent.setup();
+      mockedUseTrip.mockReturnValue({
+        data: mockTrip({ id: 't1', members: [mockMember({ role })] }),
+        isLoading: false,
+        isError: false,
+        refetch: vi.fn(),
+      } as never);
+      mockedUseInfiniteEvents.mockReturnValue({
+        data: {
+          pages: [
+            {
+              items: [makeEvent({ amount: 5000, refundedTotal: 1000 })],
+              page: 1,
+              pageSize: 50,
+              total: 1,
+              totalPages: 1,
+            },
+          ],
+        },
+        isLoading: false,
+        isError: false,
+        isFetchingNextPage: false,
+        hasNextPage: false,
+        fetchNextPage: vi.fn(),
+        refetch: vi.fn(),
+      } as never);
+
+      const { unmount } = renderExpensesPage();
+      await user.click(
+        screen.getByRole('button', { name: 'View details for Dinner at the lodge' }),
+      );
+      expect(
+        screen.getByRole('heading', { name: 'Shared expense details' }),
+      ).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Refund' }));
+
+      expect(
+        screen.getByRole('dialog', { name: 'Record a refund' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.queryByRole('heading', { name: 'Shared expense details' }),
+      ).not.toBeInTheDocument();
+      unmount();
+    },
+  );
+
+  it('hides the Refund action for VIEWER and archived trips', async () => {
+    const user = userEvent.setup();
+    mockedUseInfiniteEvents.mockReturnValue({
+      data: {
+        pages: [
+          {
+            items: [makeEvent({ amount: 5000, refundedTotal: 0 })],
+            page: 1,
+            pageSize: 50,
+            total: 1,
+            totalPages: 1,
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+      isFetchingNextPage: false,
+      hasNextPage: false,
+      fetchNextPage: vi.fn(),
+      refetch: vi.fn(),
+    } as never);
+
+    for (const trip of [
+      mockTrip({ id: 't1', members: [mockMember({ role: 'VIEWER' })] }),
+      mockTrip({
+        id: 't1',
+        status: 'ARCHIVED',
+        members: [mockMember({ role: 'OWNER' })],
+      }),
+    ]) {
+      mockedUseTrip.mockReturnValue({
+        data: trip,
+        isLoading: false,
+        isError: false,
+        refetch: vi.fn(),
+      } as never);
+      const { unmount } = renderExpensesPage();
+      await user.click(
+        screen.getByRole('button', { name: 'View details for Dinner at the lodge' }),
+      );
+      expect(
+        screen.getByRole('heading', { name: 'Shared expense details' }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Refund' })).not.toBeInTheDocument();
+      unmount();
+    }
   });
 });

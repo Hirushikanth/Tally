@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -8,17 +8,26 @@ import { useAuthStore } from '@/store/auth.store';
 import { useUIStore } from '@/store/ui.store';
 import { mockAuthResponse, mockTrip } from '@/test/fixtures';
 import { createTestQueryClient } from '@/test/testUtils';
-import type { BusinessEvent, TripMember } from '@/api/types';
+import type {
+  BusinessEvent,
+  MemberRole,
+  TripMember,
+  TripStatus,
+  TripSummaryResponse,
+} from '@/api/types';
 
 vi.mock('@/hooks/useTrips', () => ({
   useTrip: vi.fn(),
+  useTripSummary: vi.fn(),
+  useArchiveTrip: vi.fn(),
 }));
 
 vi.mock('@/hooks/useEvents', () => ({
-  useAllEvents: vi.fn(),
   useCreateSharedExpense: () => ({ mutateAsync: vi.fn() }),
   useCreateLoan: () => ({ mutateAsync: vi.fn() }),
   useCreateCashMovement: () => ({ mutateAsync: vi.fn() }),
+  useCreateRefund: () => ({ mutateAsync: vi.fn() }),
+  useCreateAdjustment: () => ({ mutateAsync: vi.fn() }),
 }));
 
 vi.mock('@/hooks/useLedger', () => ({
@@ -27,15 +36,18 @@ vi.mock('@/hooks/useLedger', () => ({
 
 vi.mock('@/hooks/useMembers', () => ({
   useAddMember: () => ({ mutateAsync: vi.fn() }),
+  useLeaveTrip: vi.fn(),
 }));
 
-import { useTrip } from '@/hooks/useTrips';
-import { useAllEvents } from '@/hooks/useEvents';
+import { useArchiveTrip, useTrip, useTripSummary } from '@/hooks/useTrips';
 import { useBalances } from '@/hooks/useLedger';
+import { useLeaveTrip } from '@/hooks/useMembers';
 
 const mockedUseTrip = vi.mocked(useTrip);
-const mockedUseAllEvents = vi.mocked(useAllEvents);
+const mockedUseTripSummary = vi.mocked(useTripSummary);
+const mockedUseArchiveTrip = vi.mocked(useArchiveTrip);
 const mockedUseBalances = vi.mocked(useBalances);
+const mockedUseLeaveTrip = vi.mocked(useLeaveTrip);
 
 const ALICE_MEMBER: TripMember = {
   id: 'm1',
@@ -86,12 +98,16 @@ const LOAN: BusinessEvent = {
   createdBy: { id: 'u1', name: 'Alice', email: 'alice@example.com' },
 };
 
+let archiveMutateAsync: ReturnType<typeof vi.fn>;
+let leaveMutateAsync: ReturnType<typeof vi.fn>;
+
 function renderDashboard() {
   return render(
     <QueryClientProvider client={createTestQueryClient()}>
       <MemoryRouter initialEntries={['/trips/t1']}>
         <Routes>
           <Route path="/trips/:tripId" element={<TripDashboardPage />} />
+          <Route path="/trips" element={<h1>Your Trips</h1>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -100,8 +116,20 @@ function renderDashboard() {
 
 beforeEach(() => {
   mockedUseTrip.mockReset();
-  mockedUseAllEvents.mockReset();
+  mockedUseTripSummary.mockReset();
+  mockedUseArchiveTrip.mockReset();
   mockedUseBalances.mockReset();
+  mockedUseLeaveTrip.mockReset();
+  archiveMutateAsync = vi.fn().mockResolvedValue(mockTrip({ status: 'ARCHIVED' }));
+  leaveMutateAsync = vi.fn().mockResolvedValue(undefined);
+  mockedUseArchiveTrip.mockReturnValue({
+    mutateAsync: archiveMutateAsync,
+    isPending: false,
+  } as never);
+  mockedUseLeaveTrip.mockReturnValue({
+    mutateAsync: leaveMutateAsync,
+    isPending: false,
+  } as never);
   useAuthStore.setState({
     user: mockAuthResponse.user,
     token: 'access-token',
@@ -113,17 +141,77 @@ beforeEach(() => {
     addLoanModalOpen: false,
     addCashMovementModalOpen: false,
     addMemberModalOpen: false,
+    toasts: [],
   });
 });
 
-function mockTripData(overrides: { members?: TripMember[] } = {}) {
+function mockTripData(
+  overrides: {
+    members?: TripMember[];
+    role?: MemberRole;
+    status?: TripStatus;
+  } = {},
+) {
+  const role = overrides.role ?? 'OWNER';
+  const members =
+    overrides.members ??
+    [
+      { ...ALICE_MEMBER, role },
+      BOB_MEMBER,
+    ];
   mockedUseTrip.mockReturnValue({
     data: mockTrip({
       id: 't1',
       name: 'Kandy → Ella',
       description: 'Hills trip',
-      members: overrides.members ?? [ALICE_MEMBER, BOB_MEMBER],
+      status: overrides.status ?? 'ACTIVE',
+      members,
     }),
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  } as never);
+}
+
+function mockSummary(overrides: Partial<TripSummaryResponse> = {}) {
+  mockedUseTripSummary.mockReturnValue({
+    data: {
+      tripId: 't1',
+      totalSpent: 0,
+      categories: [],
+      recentEvents: [],
+      ...overrides,
+    },
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  } as never);
+}
+
+function mockBalances(aliceBalance = 50000) {
+  mockedUseBalances.mockReturnValue({
+    data: {
+      tripId: 't1',
+      totalSum: 0,
+      balances: [
+        {
+          memberId: 'm1',
+          userId: 'u1',
+          userName: 'Alice',
+          userEmail: 'alice@example.com',
+          role: 'OWNER',
+          balance: aliceBalance,
+        },
+        {
+          memberId: 'm2',
+          userId: 'u2',
+          userName: 'Bob',
+          userEmail: 'bob@example.com',
+          role: 'MEMBER',
+          balance: -aliceBalance,
+        },
+      ],
+    },
     isLoading: false,
     isError: false,
     refetch: vi.fn(),
@@ -134,39 +222,12 @@ describe('TripDashboardPage', () => {
   it('shows spending, the current position, category totals and labelled latest rows', async () => {
     const user = userEvent.setup();
     mockTripData();
-    mockedUseAllEvents.mockReturnValue({
-      data: { items: [EXPENSE, LOAN], total: 2 },
-      isLoading: false,
-      isError: false,
-      refetch: vi.fn(),
-    } as never);
-    mockedUseBalances.mockReturnValue({
-      data: {
-        tripId: 't1',
-        totalSum: 0,
-        balances: [
-          {
-            memberId: 'm1',
-            userId: 'u1',
-            userName: 'Alice',
-            userEmail: 'alice@example.com',
-            role: 'OWNER',
-            balance: 50000,
-          },
-          {
-            memberId: 'm2',
-            userId: 'u2',
-            userName: 'Bob',
-            userEmail: 'bob@example.com',
-            role: 'MEMBER',
-            balance: -50000,
-          },
-        ],
-      },
-      isLoading: false,
-      isError: false,
-      refetch: vi.fn(),
-    } as never);
+    mockSummary({
+      totalSpent: 100000,
+      categories: [{ category: 'Food', amount: 100000 }],
+      recentEvents: [LOAN, EXPENSE],
+    });
+    mockBalances(50000);
 
     const { container } = renderDashboard();
 
@@ -176,6 +237,9 @@ describe('TripDashboardPage', () => {
     expect(screen.getByRole('button', { name: 'Add member' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Loan' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Record payment' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Archive trip' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Leave trip' })).not.toBeInTheDocument();
+    expect(screen.queryByText('This trip is archived and read-only')).not.toBeInTheDocument();
 
     const figures = [...container.querySelectorAll('.dashboard-figure')].map((figure) => ({
       label: figure.querySelector('dt')?.textContent,
@@ -223,6 +287,94 @@ describe('TripDashboardPage', () => {
     ).toBeInTheDocument();
   });
 
+  it('renders spending, categories, and latest details directly from the trip summary', async () => {
+    const user = userEvent.setup();
+    mockTripData();
+    mockSummary({
+      totalSpent: 250000,
+      categories: [
+        { category: 'Transport', amount: 150000 },
+        { category: 'Food', amount: 100000 },
+      ],
+      recentEvents: [EXPENSE],
+    });
+    mockBalances(0);
+
+    renderDashboard();
+
+    expect(mockedUseTripSummary).toHaveBeenCalledWith('t1');
+    expect(mockedUseTripSummary).toHaveBeenCalledTimes(1);
+
+    const spendingCard = screen
+      .getByRole('heading', { name: 'Where the money went' })
+      .closest('section') as HTMLElement;
+    expect(within(spendingCard).getByText('Transport')).toBeInTheDocument();
+    expect(within(spendingCard).getByText('Rs 1,500')).toBeInTheDocument();
+    expect(within(spendingCard).getByText('Food')).toBeInTheDocument();
+    expect(within(spendingCard).getByText('Rs 1,000')).toBeInTheDocument();
+
+    const spentFigure = screen
+      .getByText('Spent together')
+      .closest('.dashboard-figure') as HTMLElement;
+    expect(spentFigure).toHaveTextContent('Rs 2,500');
+
+    await user.click(
+      screen.getByRole('button', { name: 'View details for Lunch in Ella' }),
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Shared expense details' }),
+    ).toBeInTheDocument();
+  });
+
+  it('shows loading states while the trip summary is pending', () => {
+    mockTripData();
+    mockedUseTripSummary.mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    mockBalances(0);
+
+    renderDashboard();
+
+    expect(screen.getByText('Loading spending breakdown…')).toBeInTheDocument();
+    expect(screen.getByText('Loading recent activity…')).toBeInTheDocument();
+    const spentFigure = screen
+      .getByText('Spent together')
+      .closest('.dashboard-figure') as HTMLElement;
+    expect(spentFigure).toHaveTextContent('…');
+  });
+
+  it('shows summary errors and retries both cards', async () => {
+    const user = userEvent.setup();
+    const refetchSummary = vi.fn();
+    mockTripData();
+    mockedUseTripSummary.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      refetch: refetchSummary,
+    } as never);
+    mockBalances(0);
+
+    renderDashboard();
+
+    expect(screen.getByText('We could not load spending.')).toBeInTheDocument();
+    expect(screen.getByText('We could not load recent activity.')).toBeInTheDocument();
+    const spentFigure = screen
+      .getByText('Spent together')
+      .closest('.dashboard-figure') as HTMLElement;
+    expect(spentFigure).toHaveTextContent('—');
+
+    const retryButtons = screen.getAllByRole('button', { name: 'Retry' });
+    expect(retryButtons).toHaveLength(2);
+    for (const button of retryButtons) {
+      await user.click(button);
+    }
+    expect(refetchSummary).toHaveBeenCalledTimes(2);
+  });
+
   it('does not fabricate a personal position when the current user is not a member', () => {
     useAuthStore.setState({
       user: { id: 'outsider', name: 'Outsider', email: 'outsider@example.com' },
@@ -231,39 +383,8 @@ describe('TripDashboardPage', () => {
       isAuthenticated: true,
     });
     mockTripData();
-    mockedUseAllEvents.mockReturnValue({
-      data: { items: [], total: 0 },
-      isLoading: false,
-      isError: false,
-      refetch: vi.fn(),
-    } as never);
-    mockedUseBalances.mockReturnValue({
-      data: {
-        tripId: 't1',
-        totalSum: 0,
-        balances: [
-          {
-            memberId: 'm1',
-            userId: 'u1',
-            userName: 'Alice',
-            userEmail: 'alice@example.com',
-            role: 'OWNER',
-            balance: 50000,
-          },
-          {
-            memberId: 'm2',
-            userId: 'u2',
-            userName: 'Bob',
-            userEmail: 'bob@example.com',
-            role: 'MEMBER',
-            balance: -50000,
-          },
-        ],
-      },
-      isLoading: false,
-      isError: false,
-      refetch: vi.fn(),
-    } as never);
+    mockSummary();
+    mockBalances(50000);
 
     renderDashboard();
 
@@ -272,5 +393,258 @@ describe('TripDashboardPage', () => {
     expect(screen.queryByText('You owe')).not.toBeInTheDocument();
     expect(screen.queryByText('You are square')).not.toBeInTheDocument();
     expect(screen.getByText('Where everyone stands')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add member' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Loan' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Archive trip' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Leave trip' })).not.toBeInTheDocument();
+  });
+
+  it.each<{
+    role: MemberRole;
+    visible: string[];
+    hidden: string[];
+  }>([
+    {
+      role: 'OWNER',
+      visible: [
+        'Add member',
+        'Loan',
+        'Record payment',
+        'Adjust balances',
+        'Add expense',
+        'Archive trip',
+      ],
+      hidden: ['Leave trip'],
+    },
+    {
+      role: 'ADMIN',
+      visible: [
+        'Add member',
+        'Loan',
+        'Record payment',
+        'Adjust balances',
+        'Add expense',
+        'Leave trip',
+      ],
+      hidden: ['Archive trip'],
+    },
+    {
+      role: 'MEMBER',
+      visible: ['Loan', 'Record payment', 'Add expense', 'Leave trip'],
+      hidden: ['Add member', 'Adjust balances', 'Archive trip'],
+    },
+    {
+      role: 'VIEWER',
+      visible: ['Leave trip'],
+      hidden: [
+        'Add member',
+        'Loan',
+        'Record payment',
+        'Adjust balances',
+        'Add expense',
+        'Archive trip',
+      ],
+    },
+  ])('gates write actions for an active trip as $role', ({ role, visible, hidden }) => {
+    mockTripData({ role });
+    mockSummary();
+    mockBalances(0);
+
+    renderDashboard();
+
+    for (const name of visible) {
+      expect(
+        screen.getByRole('button', { name }),
+        `${role} should see ${name}`,
+      ).toBeInTheDocument();
+    }
+    for (const name of hidden) {
+      expect(
+        screen.queryByRole('button', { name }),
+        `${role} should not see ${name}`,
+      ).not.toBeInTheDocument();
+    }
+  });
+
+  it('hides all write controls and shows the read-only banner for archived trips', () => {
+    mockTripData({ role: 'OWNER', status: 'ARCHIVED' });
+    mockSummary({ recentEvents: [EXPENSE] });
+    mockBalances(50000);
+    // Even if a stale modal flag is set, the modal must not open.
+    useUIStore.setState({ addExpenseModalOpen: true, addMemberModalOpen: true });
+
+    renderDashboard();
+
+    const banner = screen.getByRole('status');
+    expect(banner).toHaveTextContent('This trip is archived and read-only');
+    expect(banner).toHaveTextContent(/expenses, balances, settle up, and the ledger/i);
+
+    for (const name of [
+      'Add member',
+      'Loan',
+      'Record payment',
+      'Adjust balances',
+      'Add expense',
+      'Archive trip',
+      'Leave trip',
+    ]) {
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+    }
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    // Reads remain available.
+    expect(screen.getByRole('heading', { name: 'Where the money went' })).toBeInTheDocument();
+    expect(screen.getByText('Lunch in Ella')).toBeInTheDocument();
+  });
+
+  it('does not open write modals from stale state for a MEMBER or archived trip', () => {
+    mockTripData({ role: 'VIEWER' });
+    mockSummary();
+    mockBalances(0);
+    useUIStore.setState({ addExpenseModalOpen: true, addLoanModalOpen: true });
+
+    renderDashboard();
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('lets the OWNER confirm archiving with Cancel and Archive actions', async () => {
+    const user = userEvent.setup();
+    mockTripData({ role: 'OWNER' });
+    mockSummary();
+    mockBalances(0);
+
+    renderDashboard();
+
+    await user.click(screen.getByRole('button', { name: 'Archive trip' }));
+    let dialog = screen.getByRole('dialog', { name: 'Archive trip' });
+    expect(dialog).toHaveTextContent(/cannot be unarchived/i);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(archiveMutateAsync).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Archive trip' }));
+    dialog = screen.getByRole('dialog', { name: 'Archive trip' });
+    await user.click(within(dialog).getByRole('button', { name: 'Archive' }));
+
+    await waitFor(() => expect(archiveMutateAsync).toHaveBeenCalledTimes(1));
+    await waitFor(() => {
+      expect(useUIStore.getState().toasts).toEqual([
+        expect.objectContaining({
+          message: 'Kandy → Ella is archived and now read-only.',
+          type: 'success',
+        }),
+      ]);
+    });
+  });
+
+  it('shows the archive API error when archiving fails', async () => {
+    const user = userEvent.setup();
+    archiveMutateAsync.mockRejectedValue(
+      new Error('Only the trip OWNER can archive a trip'),
+    );
+    mockTripData({ role: 'OWNER' });
+    mockSummary();
+    mockBalances(0);
+
+    renderDashboard();
+
+    await user.click(screen.getByRole('button', { name: 'Archive trip' }));
+    await user.click(screen.getByRole('button', { name: 'Archive' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Only the trip OWNER can archive a trip',
+    );
+    expect(screen.getByRole('dialog', { name: 'Archive trip' })).toBeInTheDocument();
+  });
+
+  it('lets an ADMIN open the Adjust balances modal from the dashboard', async () => {
+    const user = userEvent.setup();
+    mockTripData({ role: 'ADMIN' });
+    mockSummary();
+    mockBalances(0);
+
+    renderDashboard();
+
+    await user.click(screen.getByRole('button', { name: 'Adjust balances' }));
+    expect(
+      screen.getByRole('dialog', { name: 'Adjust balances' }),
+    ).toBeInTheDocument();
+  });
+
+  it('opens the refund modal from an eligible event on the dashboard', async () => {
+    const user = userEvent.setup();
+    mockTripData({ role: 'MEMBER' });
+    mockSummary({
+      recentEvents: [
+        {
+          ...EXPENSE,
+          amount: 100000,
+          refundedTotal: 20000,
+        },
+      ],
+    });
+    mockBalances(0);
+
+    renderDashboard();
+
+    await user.click(
+      screen.getByRole('button', { name: 'View details for Lunch in Ella' }),
+    );
+    expect(
+      screen.getByRole('heading', { name: 'Shared expense details' }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Refund' }));
+
+    expect(
+      screen.getByRole('dialog', { name: 'Record a refund' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Shared expense details' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('blocks leaving behind a non-zero balance with clear guidance', async () => {
+    const user = userEvent.setup();
+    mockTripData({ role: 'MEMBER' });
+    mockSummary();
+    mockBalances(-50000);
+
+    renderDashboard();
+
+    await user.click(screen.getByRole('button', { name: 'Leave trip' }));
+    const dialog = screen.getByRole('dialog', { name: 'Leave trip' });
+    expect(dialog).toHaveTextContent(/balance must be settled first/i);
+    const confirm = within(dialog).getByRole('button', { name: 'Leave' });
+    expect(confirm).toBeDisabled();
+    await user.click(confirm);
+    expect(leaveMutateAsync).not.toHaveBeenCalled();
+  });
+
+  it('lets a non-owner member leave with a zero balance and navigates to /trips', async () => {
+    const user = userEvent.setup();
+    mockTripData({ role: 'MEMBER' });
+    mockSummary();
+    mockBalances(0);
+
+    renderDashboard();
+
+    await user.click(screen.getByRole('button', { name: 'Leave trip' }));
+    const dialog = screen.getByRole('dialog', { name: 'Leave trip' });
+    await user.click(within(dialog).getByRole('button', { name: 'Leave' }));
+
+    await waitFor(() => expect(leaveMutateAsync).toHaveBeenCalledTimes(1));
+    expect(
+      await screen.findByRole('heading', { name: 'Your Trips' }),
+    ).toBeInTheDocument();
+    expect(useUIStore.getState().toasts).toEqual([
+      expect.objectContaining({
+        message: 'You left the trip.',
+        type: 'success',
+      }),
+    ]);
   });
 });

@@ -36,6 +36,10 @@
   gap: 10px;
 }
 
+.expenses-page > .archived-trip-banner {
+  margin-bottom: 22px;
+}
+
 .expenses-list {
   padding: 10px 26px;
   border-radius: var(--radius-card);

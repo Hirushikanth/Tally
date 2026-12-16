@@ -57,6 +57,10 @@
   gap: 10px;
 }
 
+.dashboard > .archived-trip-banner {
+  margin-bottom: 24px;
+}
+
 /* Headline figures */
 .dashboard-figures {
   display: flex;

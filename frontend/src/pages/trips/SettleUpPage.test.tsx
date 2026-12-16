@@ -4,10 +4,11 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { SettleUpPage } from '@/pages/trips/SettleUpPage';
+import { useAuthStore } from '@/store/auth.store';
 import { useUIStore } from '@/store/ui.store';
-import { mockTrip } from '@/test/fixtures';
+import { mockAuthResponse, mockMember, mockTrip } from '@/test/fixtures';
 import { createTestQueryClient } from '@/test/testUtils';
-import type { SuggestedSettlement } from '@/api/types';
+import type { SuggestedSettlement, TripMember } from '@/api/types';
 
 vi.mock('@/hooks/useTrips', () => ({
   useTrip: vi.fn(),
@@ -55,6 +56,12 @@ beforeEach(() => {
   mutateAsync = vi.fn().mockResolvedValue({});
   mockedUseCreateCashMovement.mockReturnValue({ mutateAsync } as never);
   useUIStore.setState({ toasts: [] });
+  useAuthStore.setState({
+    user: mockAuthResponse.user,
+    token: 'access-token',
+    refreshToken: 'refresh-token',
+    isAuthenticated: true,
+  });
 
   mockedUseTrip.mockReturnValue({
     data: mockTrip({ id: 't1', name: 'Kandy → Ella', currency: 'LKR' }),
@@ -253,6 +260,43 @@ describe('SettleUpPage', () => {
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(refetch).toHaveBeenCalledOnce();
+  });
+
+  it('hides Record payment for VIEWER and archived trips while keeping suggestions readable', () => {
+    const members = [mockMember({ id: 'm1', userId: 'u1', role: 'VIEWER' })];
+    mockedUseTrip.mockReturnValue({
+      data: mockTrip({ id: 't1', name: 'Kandy → Ella', members }),
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    const { unmount } = renderSettlePage();
+
+    expect(screen.getByText('Bob')).toBeInTheDocument();
+    expect(screen.getByText('Rs 500')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Record payment' })).not.toBeInTheDocument();
+    expect(screen.queryByText('This trip is archived and read-only')).not.toBeInTheDocument();
+    unmount();
+
+    const archivedMembers: TripMember[] = [
+      mockMember({ id: 'm1', userId: 'u1', role: 'OWNER' }),
+    ];
+    mockedUseTrip.mockReturnValue({
+      data: mockTrip({
+        id: 't1',
+        name: 'Kandy → Ella',
+        status: 'ARCHIVED',
+        members: archivedMembers,
+      }),
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    renderSettlePage();
+
+    expect(screen.getByText('This trip is archived and read-only')).toBeInTheDocument();
+    expect(screen.getByText('Bob')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Record payment' })).not.toBeInTheDocument();
   });
 
   it('handles trip loading and trip error states', async () => {

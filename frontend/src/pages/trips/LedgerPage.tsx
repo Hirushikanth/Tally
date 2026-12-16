@@ -6,6 +6,7 @@ import { useAuthStore } from '@/store/auth.store';
 import { GlassCard } from '@/components/common/GlassCard';
 import { Avatar } from '@/components/common/Avatar';
 import { QueryErrorState } from '@/components/common/QueryErrorState';
+import { ArchivedTripBanner } from '@/components/trips/ArchivedTripBanner';
 import {
   formatDate,
   formatSignedAmount,
@@ -83,6 +84,8 @@ export function LedgerPage() {
           </p>
         </div>
       </div>
+
+      <ArchivedTripBanner status={trip.status} />
 
       {/* Member selector */}
       <div className="ledger-members" role="group" aria-label="Choose member">

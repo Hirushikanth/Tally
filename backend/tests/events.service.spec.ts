@@ -25,18 +25,14 @@ describe('EventsService — refund rules and same-trip validation', () => {
   beforeEach(() => {
     mockPrisma = {
       trip: {
-        findUnique: jest
-          .fn()
-          .mockResolvedValue({ status: TripStatus.ACTIVE }),
+        findUnique: jest.fn().mockResolvedValue({ status: TripStatus.ACTIVE }),
       },
       member: {
         count: jest.fn().mockResolvedValue(2),
       },
     };
     mockRepository = {
-      findOriginalEventForRefund: jest
-        .fn()
-        .mockResolvedValue(sourceEvent()),
+      findOriginalEventForRefund: jest.fn().mockResolvedValue(sourceEvent()),
       getRefundedTotal: jest.fn().mockResolvedValue(0),
       saveEvent: jest.fn().mockImplementation(async (params) => ({
         id: 'saved-event',
@@ -255,6 +251,103 @@ describe('EventsService — refund rules and same-trip validation', () => {
         }),
       ).rejects.toThrow(/do not balance/i);
       expect(mockRepository.saveEvent).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findTripEvents', () => {
+    it('orders by createdAt DESC then id DESC for deterministic pagination', async () => {
+      const groupBy = jest.fn().mockResolvedValue([]);
+      mockPrisma.businessEvent = {
+        count: jest.fn().mockResolvedValue(2),
+        findMany: jest.fn().mockResolvedValue([{ id: 'event-b' }]),
+        groupBy,
+      };
+
+      const result = await service.findTripEvents('trip-1', {
+        page: 1,
+        pageSize: 1,
+      });
+
+      expect(mockPrisma.businessEvent.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tripId: 'trip-1' },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          skip: 0,
+          take: 1,
+        }),
+      );
+      expect(groupBy).toHaveBeenCalledTimes(1);
+      expect(groupBy).toHaveBeenCalledWith({
+        by: ['refundOfId'],
+        where: {
+          type: BusinessEventType.REFUND,
+          refundOfId: { in: ['event-b'] },
+        },
+        _sum: { amount: true },
+      });
+      expect(result.total).toBe(2);
+      expect(result.items).toEqual([{ id: 'event-b', refundedTotal: 0 }]);
+    });
+
+    it('attaches cumulative refunded totals in one batched query per page', async () => {
+      const groupBy = jest
+        .fn()
+        .mockResolvedValue([{ refundOfId: 'event-a', _sum: { amount: 1500 } }]);
+      mockPrisma.businessEvent = {
+        count: jest.fn().mockResolvedValue(2),
+        findMany: jest
+          .fn()
+          .mockResolvedValue([{ id: 'event-a' }, { id: 'event-b' }]),
+        groupBy,
+      };
+
+      const result = await service.findTripEvents('trip-1');
+
+      expect(groupBy).toHaveBeenCalledTimes(1);
+      expect(groupBy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            type: BusinessEventType.REFUND,
+            refundOfId: { in: ['event-a', 'event-b'] },
+          },
+        }),
+      );
+      expect(result.items).toEqual([
+        { id: 'event-a', refundedTotal: 1500 },
+        { id: 'event-b', refundedTotal: 0 },
+      ]);
+    });
+
+    it('skips the refund lookup for an empty page', async () => {
+      const groupBy = jest.fn();
+      mockPrisma.businessEvent = {
+        count: jest.fn().mockResolvedValue(0),
+        findMany: jest.fn().mockResolvedValue([]),
+        groupBy,
+      };
+
+      const result = await service.findTripEvents('trip-1');
+
+      expect(groupBy).not.toHaveBeenCalled();
+      expect(result.items).toEqual([]);
+    });
+  });
+
+  describe('findEventById', () => {
+    it('attaches the event refunded total from the aggregate query', async () => {
+      mockPrisma.businessEvent = {
+        findFirst: jest.fn().mockResolvedValue({ id: 'event-1' }),
+      };
+      mockRepository.getRefundedTotal.mockResolvedValue(400);
+
+      const result = await service.findEventById('trip-1', 'event-1');
+
+      expect(mockPrisma.businessEvent.findFirst).toHaveBeenCalledWith({
+        where: { id: 'event-1', tripId: 'trip-1' },
+        include: expect.any(Object),
+      });
+      expect(mockRepository.getRefundedTotal).toHaveBeenCalledWith('event-1');
+      expect(result).toEqual({ id: 'event-1', refundedTotal: 400 });
     });
   });
 });

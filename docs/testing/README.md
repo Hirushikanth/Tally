@@ -9,17 +9,27 @@ follow-up fixes for specific remediation phases.
 
 ```
 docs/testing/
-└── manual/
-    └── phase-<N>/
-        ├── README.md               # phase summary and artifact index
-        ├── MANUAL_TEST_PLAN.md     # test cases, fixtures, expected results
-        ├── MANUAL_TEST_REPORT.md   # results table, evidence, verdict
-        └── FIX_PLAN.md             # findings, fixes, re-test criteria
+├── manual/
+│   └── phase-<N>/
+│       ├── README.md               # phase summary and artifact index
+│       ├── MANUAL_TEST_PLAN.md     # test cases, fixtures, expected results
+│       ├── MANUAL_TEST_REPORT.md   # results table, evidence, verdict
+│       └── FIX_PLAN.md             # findings, fixes, re-test criteria
+└── vectors/
+    └── share-resolution.json       # shared backend/frontend share vectors
 ```
 
 Add one `manual/phase-<N>/` folder per remediation or release phase rather than
 mixing artifacts into `docs/operations/` or `docs/planning/`. Keep historical
 reports as written; note later status changes in the phase `README.md`.
+
+## Shared test vectors
+
+- [vectors/share-resolution.json](vectors/share-resolution.json) — valid
+  `EQUAL`, `PERCENTAGE`, `EXACT`, `CUSTOM`, and `SHARES` split cases consumed
+  by both backend Jest (`backend/tests/posting-engine.spec.ts`) and frontend
+  Vitest (`frontend/src/lib/shareResolution.vectors.test.ts`). Backend
+  validation-error cases stay in the existing unit tests.
 
 ## Manual testing phases
 

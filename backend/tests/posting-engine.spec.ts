@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   computeAdjustmentPostings,
   computeCashMovementPostings,
@@ -5,20 +7,19 @@ import {
   computeRefundPostings,
   computeSharedExpensePostings,
   InvalidInputError,
+  resolveShares,
   sumPostings,
   validateZeroSum,
   ZeroSumError,
   type PostingDraft,
+  type SharedExpenseInput,
 } from '../src/posting-engine/posting-engine';
 
 function postingMap(postings: PostingDraft[]): Record<string, number> {
   return Object.fromEntries(postings.map((p) => [p.memberId, p.amount]));
 }
 
-function memberBalance(
-  postings: PostingDraft[],
-  memberId: string,
-): number {
+function memberBalance(postings: PostingDraft[], memberId: string): number {
   return postings
     .filter((posting) => posting.memberId === memberId)
     .reduce((sum, posting) => sum + posting.amount, 0);
@@ -216,6 +217,40 @@ describe('SharedExpense', () => {
         split: { method: 'EQUAL', participantIds: [hirushi, kasun] },
       }),
     ).toThrow(InvalidInputError);
+  });
+});
+
+describe('resolveShares shared vectors (W6)', () => {
+  const repoRoot = join(__dirname, '..', '..');
+  const vectorsPath = join(
+    repoRoot,
+    'docs/testing/vectors/share-resolution.json',
+  );
+  const vectors = (
+    JSON.parse(readFileSync(vectorsPath, 'utf8')) as {
+      cases: {
+        id: string;
+        name: string;
+        totalAmount: number;
+        split: SharedExpenseInput['split'];
+        expected: Record<string, number>;
+      }[];
+    }
+  ).cases;
+
+  it.each(vectors)('$id: $name', (vector) => {
+    const input: SharedExpenseInput = {
+      totalAmount: vector.totalAmount,
+      payers: [
+        {
+          memberId: Object.keys(vector.expected)[0] ?? 'payer',
+          amountPaid: vector.totalAmount,
+        },
+      ],
+      split: vector.split,
+    };
+
+    expect(Object.fromEntries(resolveShares(input))).toEqual(vector.expected);
   });
 });
 
