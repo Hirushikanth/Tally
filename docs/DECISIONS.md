@@ -4,9 +4,59 @@ Architecture Decision Records (ADRs) for deliberate choices and divergences from
 earlier plans or architecture docs. Each entry records the decision, context,
 and consequences.
 
-The remaining Phase 0 decisions (D1–D5, D7) are tracked in
+The remaining Phase 0 decisions (D2–D5, D7) are tracked in
 [the v1.1 readiness plan](planning/FEATURE_READINESS_PLAN.md) and will be
 recorded here during the Phase 2 documentation sweep.
+
+---
+
+## D1 — Append-only mechanism: triggers plus conditional `REVOKE`
+
+- **Status:** Accepted — 2026-12-16
+- **Area:** Database integrity, ledger immutability, runtime privileges
+
+### Context
+
+`Posting` and `BusinessEvent` rows are append-only. The database already
+installs `BEFORE UPDATE OR DELETE` triggers from
+`20260730110000_enforce_invariants/migration.sql`, which reject mutation
+attempts for every connection, including the table owner and superuser roles.
+Earlier documentation also implied that migrations revoked `UPDATE`/`DELETE`
+from the runtime role, but no such migration existed. A restricted runtime role
+(`app_runtime`) may or may not exist depending on the deployment, and
+privilege revokes cannot restrict an owner or superuser connection.
+
+### Decision
+
+1. **Keep the triggers as the guaranteed enforcement mechanism.** The
+   append-only triggers remain the effective floor for all connections,
+   including owner/superuser connections where privilege revokes have no effect.
+2. **Add a conditional `REVOKE` migration.** When a role named `app_runtime`
+   exists, the migration revokes `UPDATE` and `DELETE` on `"Posting"` and
+   `"BusinessEvent"` from it as defense in depth. If the role is absent, the
+   migration is a clean no-op. The `REVOKE` statements are idempotent and safe
+   to re-run.
+3. **Document both mechanisms accurately.** Triggers are the official
+   enforcement guarantee; the revoke only tightens the non-owner runtime role
+   when that role is present and actually used by `DATABASE_URL`.
+4. **Keep the operating check explicit.** Against Neon, the owner should run
+   `\du`, `\dp "Posting"`, and `\dp "BusinessEvent"` and confirm that the
+   runtime `DATABASE_URL` uses `app_runtime` rather than the owner role. This
+   production/Neon check was not performed as part of this change (no
+   credentials were available in this environment); if `app_runtime` is
+   absent, the migration no-ops and the triggers remain the official
+   guarantee.
+
+### Consequences
+
+- Direct `UPDATE`/`DELETE` attempts fail on owner/superuser connections because
+  of the triggers, and additionally fail with a permission error for a
+  non-owner `app_runtime` connection when that role exists.
+- Environments without `app_runtime` (or whose runtime uses the owner role)
+  still rely on the triggers and do not gain privilege-based defense in depth.
+- The migration test exercises both the role-absent no-op path and the
+  role-present revoke path (including idempotent re-run), without depending on
+  production.
 
 ---
 
