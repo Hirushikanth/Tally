@@ -207,7 +207,6 @@ export interface CreateRefundDto {
 }
 
 export interface CreateAdjustmentDto {
-  amount: number;
   allocations: { memberId: string; amount: number }[];
   category?: string;
   notes?: string;

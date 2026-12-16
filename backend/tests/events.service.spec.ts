@@ -189,4 +189,72 @@ describe('EventsService — refund rules and same-trip validation', () => {
       expect(mockRepository.saveEvent).not.toHaveBeenCalled();
     });
   });
+
+  describe('createAdjustment amount derivation', () => {
+    it('derives metadata.amount from the total positive posting movement', async () => {
+      mockPrisma.member.count.mockResolvedValue(3);
+
+      await expect(
+        service.createAdjustment('trip-1', 'user-1', {
+          postings: [
+            { memberId: 'member-1', amount: 900 },
+            { memberId: 'member-2', amount: 600 },
+            { memberId: 'member-3', amount: -1500 },
+          ],
+          notes: 'Correction',
+        }),
+      ).resolves.toBeDefined();
+
+      expect(mockRepository.saveEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          tripId: 'trip-1',
+          type: BusinessEventType.ADJUSTMENT,
+          metadata: expect.objectContaining({
+            amount: 1500,
+            createdById: 'user-1',
+            notes: 'Correction',
+          }),
+          postings: [
+            { memberId: 'member-1', amount: 900 },
+            { memberId: 'member-2', amount: 600 },
+            { memberId: 'member-3', amount: -1500 },
+          ],
+        }),
+      );
+    });
+
+    it('ignores any extra caller-supplied amount and stores the derived amount', async () => {
+      mockPrisma.member.count.mockResolvedValue(2);
+
+      await expect(
+        service.createAdjustment('trip-1', 'user-1', {
+          amount: 9999,
+          postings: [
+            { memberId: 'member-1', amount: 500 },
+            { memberId: 'member-2', amount: -500 },
+          ],
+        } as any),
+      ).resolves.toBeDefined();
+
+      expect(mockRepository.saveEvent).toHaveBeenCalledWith(
+        expect.objectContaining({
+          metadata: expect.objectContaining({ amount: 500 }),
+        }),
+      );
+    });
+
+    it('still rejects adjustment postings that do not sum to zero', async () => {
+      mockPrisma.member.count.mockResolvedValue(2);
+
+      await expect(
+        service.createAdjustment('trip-1', 'user-1', {
+          postings: [
+            { memberId: 'member-1', amount: 500 },
+            { memberId: 'member-2', amount: -400 },
+          ],
+        }),
+      ).rejects.toThrow(/do not balance/i);
+      expect(mockRepository.saveEvent).not.toHaveBeenCalled();
+    });
+  });
 });

@@ -44,9 +44,16 @@ export const eventsApi = {
   },
 
   createAdjustment: async (tripId: string, dto: CreateAdjustmentDto): Promise<BusinessEvent> => {
+    const payload: {
+      postings: CreateAdjustmentDto['allocations'];
+      category?: string;
+      notes?: string;
+    } = { postings: dto.allocations };
+    if (dto.category !== undefined) payload.category = dto.category;
+    if (dto.notes !== undefined) payload.notes = dto.notes;
     const { data } = await apiClient.post<BusinessEvent>(
       `/trips/${tripId}/events/adjustment`,
-      { ...dto, postings: dto.allocations },
+      payload,
     );
     return data;
   },

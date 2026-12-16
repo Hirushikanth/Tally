@@ -252,12 +252,16 @@ export class EventsService {
     const postings = computeAdjustmentPostings({
       postings: dto.postings,
     });
+    const derivedAmount = postings.reduce(
+      (total, posting) => (posting.amount > 0 ? total + posting.amount : total),
+      0,
+    );
 
     return this.eventsRepository.saveEvent({
       tripId,
       type: BusinessEventType.ADJUSTMENT,
       metadata: {
-        amount: dto.amount,
+        amount: derivedAmount,
         createdById: createdByUserId,
         notes: dto.notes,
         category: dto.category,

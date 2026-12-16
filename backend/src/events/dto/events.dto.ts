@@ -275,9 +275,8 @@ export class PostingDraftDto {
 }
 
 export class CreateAdjustmentDto {
-  @IsInt()
-  amount: number;
-
+  // BusinessEvent.amount is derived from the postings (total positive
+  // movement), never supplied by the caller.
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => PostingDraftDto)

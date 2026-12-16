@@ -1217,7 +1217,6 @@ describe('Phase 3 — Auth, Trips & Members E2E', () => {
         .post(`/trips/${tripId}/events/adjustment`)
         .set('Authorization', `Bearer ${aliceToken}`)
         .send({
-          amount: 100,
           postings: [
             { memberId: aliceMemberId, amount: 100 },
             { memberId: bobMemberId, amount: -100 },

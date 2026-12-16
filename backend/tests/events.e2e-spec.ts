@@ -662,29 +662,60 @@ describe('Phase 4 — Business Event APIs E2E', () => {
   // ─── 5. Adjustment ─────────────────────────────────────────────────────────
 
   describe('POST /trips/:tripId/events/adjustment', () => {
-    it('allows ADMIN/OWNER to record an ADJUSTMENT event', async () => {
+    it('derives the adjustment amount from the total positive posting movement when amount is omitted', async () => {
       const res = await supertest(app.getHttpServer())
         .post(`/trips/${tripId}/events/adjustment`)
         .set('Authorization', `Bearer ${ownerToken}`)
         .send({
-          amount: 1500,
           postings: [
-            { memberId: hirushiMemberId, amount: 1500 },
-            { memberId: kasunMemberId, amount: -1500 },
+            { memberId: hirushiMemberId, amount: 900 },
+            { memberId: kasunMemberId, amount: 600 },
+            { memberId: amalMemberId, amount: -1500 },
           ],
           notes: 'Manual balance correction',
         })
         .expect(201);
 
       expect(res.body.type).toBe('ADJUSTMENT');
+      expect(res.body.amount).toBe(1500);
+      expect(res.body.metadata).toEqual({
+        allocations: [
+          { memberId: hirushiMemberId, amount: 900 },
+          { memberId: kasunMemberId, amount: 600 },
+          { memberId: amalMemberId, amount: -1500 },
+        ],
+      });
     });
+
+    it.each([1500, 9999])(
+      'rejects a caller-supplied amount (%i), even when it matches the postings',
+      async (suppliedAmount) => {
+        const res = await supertest(app.getHttpServer())
+          .post(`/trips/${tripId}/events/adjustment`)
+          .set('Authorization', `Bearer ${ownerToken}`)
+          .send({
+            amount: suppliedAmount,
+            postings: [
+              { memberId: hirushiMemberId, amount: 1500 },
+              { memberId: kasunMemberId, amount: -1500 },
+            ],
+          })
+          .expect(400);
+
+        expect(JSON.stringify(res.body.message)).toContain('amount');
+        expect(
+          await prisma.businessEvent.count({
+            where: { tripId, type: 'ADJUSTMENT' },
+          }),
+        ).toBe(0);
+      },
+    );
 
     it('returns 403 if normal MEMBER tries to create an ADJUSTMENT', async () => {
       await supertest(app.getHttpServer())
         .post(`/trips/${tripId}/events/adjustment`)
         .set('Authorization', `Bearer ${memberToken}`)
         .send({
-          amount: 1500,
           postings: [
             { memberId: hirushiMemberId, amount: 1500 },
             { memberId: kasunMemberId, amount: -1500 },
@@ -698,13 +729,32 @@ describe('Phase 4 — Business Event APIs E2E', () => {
         .post(`/trips/${tripId}/events/adjustment`)
         .set('Authorization', `Bearer ${ownerToken}`)
         .send({
-          amount: 1500,
           postings: [
             { memberId: hirushiMemberId, amount: 1500 },
             { memberId: kasunMemberId, amount: -1000 }, // sum = +500 != 0
           ],
         })
         .expect(422);
+    });
+
+    it('returns 400 if an adjustment posting member belongs to another trip', async () => {
+      const otherTrip = await supertest(app.getHttpServer())
+        .post('/trips')
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ name: 'Another Trip' })
+        .expect(201);
+      const foreignMemberId = otherTrip.body.members[0].id as string;
+
+      await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/adjustment`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({
+          postings: [
+            { memberId: hirushiMemberId, amount: 1500 },
+            { memberId: foreignMemberId, amount: -1500 },
+          ],
+        })
+        .expect(400);
     });
   });
 
