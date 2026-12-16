@@ -8,6 +8,7 @@ import { PrismaService } from '../common/prisma/prisma.service';
 import { resolvePagination, paginate } from '../common/pagination/paginate';
 import { PaginationQueryDto } from '../common/pagination/pagination.dto';
 import { EventsRepository } from './events.repository';
+import { assertTripWritable } from '../trips/trip-writable';
 import {
   computeSharedExpensePostings,
   computeLoanPostings,
@@ -53,6 +54,8 @@ export class EventsService {
     createdByUserId: string,
     dto: CreateSharedExpenseDto,
   ) {
+    await assertTripWritable(this.prisma, tripId);
+
     // Collect member IDs from payers and split payload for membership validation
     const payerMemberIds = dto.payers.map((p) => p.memberId);
     let participantMemberIds: string[] = [];
@@ -108,6 +111,8 @@ export class EventsService {
     createdByUserId: string,
     dto: CreateLoanDto,
   ) {
+    await assertTripWritable(this.prisma, tripId);
+
     await this.validateMembersInTrip(tripId, [
       dto.lenderMemberId,
       dto.borrowerMemberId,
@@ -141,6 +146,8 @@ export class EventsService {
     createdByUserId: string,
     dto: CreateCashMovementDto,
   ) {
+    await assertTripWritable(this.prisma, tripId);
+
     await this.validateMembersInTrip(tripId, [
       dto.cashPayerMemberId,
       dto.cashReceiverMemberId,
@@ -174,6 +181,8 @@ export class EventsService {
     createdByUserId: string,
     dto: CreateRefundDto,
   ) {
+    await assertTripWritable(this.prisma, tripId);
+
     const originalEvent =
       await this.eventsRepository.findOriginalEventForRefund(dto.refundOfId);
 
@@ -215,6 +224,8 @@ export class EventsService {
     createdByUserId: string,
     dto: CreateAdjustmentDto,
   ) {
+    await assertTripWritable(this.prisma, tripId);
+
     const postingMemberIds = dto.postings.map((p) => p.memberId);
     await this.validateMembersInTrip(tripId, postingMemberIds);
 

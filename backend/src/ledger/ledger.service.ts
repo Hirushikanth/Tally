@@ -7,6 +7,7 @@ import {
   Paginated,
 } from '../common/pagination/paginate';
 import { PaginationQueryDto } from '../common/pagination/pagination.dto';
+import { assertTripWritable } from '../trips/trip-writable';
 
 export interface MemberBalanceDto {
   memberId: string;
@@ -280,6 +281,10 @@ export class LedgerService {
    * Rebuilds BalanceSnapshot projection table from ground-truth Postings.
    */
   async rebuildBalanceSnapshots(tripId?: string) {
+    if (tripId) {
+      await assertTripWritable(this.prisma, tripId);
+    }
+
     const members = await this.prisma.member.findMany({
       where: tripId ? { tripId, leftAt: null } : { leftAt: null },
       select: { id: true },

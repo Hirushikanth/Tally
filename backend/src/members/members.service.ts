@@ -7,6 +7,7 @@ import {
 import { MemberRole } from '@prisma/client';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { normalizeEmail } from '../auth/auth.service';
+import { assertTripWritable } from '../trips/trip-writable';
 import { AddMemberDto } from './members.dto';
 
 @Injectable()
@@ -14,6 +15,8 @@ export class MembersService {
   constructor(private readonly prisma: PrismaService) {}
 
   async addMember(tripId: string, dto: AddMemberDto) {
+    await assertTripWritable(this.prisma, tripId);
+
     // Prevent adding a user with OWNER role — only one owner is permitted.
     // Validate this before the user lookup so invalid roles fail the same way
     // regardless of whether an account exists.
@@ -72,6 +75,8 @@ export class MembersService {
   }
 
   async leaveTrip(tripId: string, userId: string) {
+    await assertTripWritable(this.prisma, tripId);
+
     const membership = await this.prisma.member.findUnique({
       where: { tripId_userId: { tripId, userId } },
     });

@@ -1109,4 +1109,197 @@ describe('Phase 3 — Auth, Trips & Members E2E', () => {
         .expect(400);
     });
   });
+
+  // ─── Archived trip write policy (D4) ──────────────────────────────────────
+
+  describe('Archived trip read-only policy (D4)', () => {
+    let aliceToken: string;
+    let bobToken: string;
+    let tripId: string;
+    let aliceMemberId: string;
+    let bobMemberId: string;
+    let expenseId: string;
+
+    beforeEach(async () => {
+      await registerUser(server, 'Alice', 'alice@example.com');
+      await registerUser(server, 'Bob', 'bob@example.com');
+      await registerUser(server, 'Charlie', 'charlie@example.com');
+      const aliceLogin = await loginUser(server, 'alice@example.com').expect(
+        200,
+      );
+      const bobLogin = await loginUser(server, 'bob@example.com').expect(200);
+      aliceToken = aliceLogin.body.accessToken as string;
+      bobToken = bobLogin.body.accessToken as string;
+
+      const createRes = await supertest(app.getHttpServer())
+        .post('/trips')
+        .set('Authorization', `Bearer ${aliceToken}`)
+        .send({ name: 'Archived Trip' })
+        .expect(201);
+      tripId = createRes.body.id as string;
+      aliceMemberId = createRes.body.members[0].id as string;
+
+      const addBob = await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/members`)
+        .set('Authorization', `Bearer ${aliceToken}`)
+        .send({ email: 'bob@example.com', role: 'MEMBER' })
+        .expect(201);
+      bobMemberId = addBob.body.id as string;
+
+      const expense = await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/shared-expense`)
+        .set('Authorization', `Bearer ${aliceToken}`)
+        .send({
+          amount: 1000,
+          payers: [{ memberId: aliceMemberId, amountPaid: 1000 }],
+          split: {
+            method: 'EQUAL',
+            participantIds: [aliceMemberId, bobMemberId],
+          },
+        })
+        .expect(201);
+      expenseId = expense.body.id as string;
+
+      await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/archive`)
+        .set('Authorization', `Bearer ${aliceToken}`)
+        .expect(200);
+    });
+
+    it('rejects all event write routes on an archived trip with a consistent 409', async () => {
+      const expectedMessage = 'Trip is archived and read-only';
+
+      const sharedExpense = await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/shared-expense`)
+        .set('Authorization', `Bearer ${aliceToken}`)
+        .send({
+          amount: 500,
+          payers: [{ memberId: aliceMemberId, amountPaid: 500 }],
+          split: {
+            method: 'EQUAL',
+            participantIds: [aliceMemberId, bobMemberId],
+          },
+        })
+        .expect(409);
+      expect(sharedExpense.body.message).toBe(expectedMessage);
+
+      const loan = await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/loan`)
+        .set('Authorization', `Bearer ${aliceToken}`)
+        .send({
+          lenderMemberId: aliceMemberId,
+          borrowerMemberId: bobMemberId,
+          amount: 500,
+        })
+        .expect(409);
+      expect(loan.body.message).toBe(expectedMessage);
+
+      const cashMovement = await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/cash-movement`)
+        .set('Authorization', `Bearer ${aliceToken}`)
+        .send({
+          cashPayerMemberId: bobMemberId,
+          cashReceiverMemberId: aliceMemberId,
+          amount: 500,
+          type: 'SETTLEMENT',
+        })
+        .expect(409);
+      expect(cashMovement.body.message).toBe(expectedMessage);
+
+      const refund = await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/refund`)
+        .set('Authorization', `Bearer ${aliceToken}`)
+        .send({ refundOfId: expenseId, refundAmount: 500 })
+        .expect(409);
+      expect(refund.body.message).toBe(expectedMessage);
+
+      const adjustment = await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/adjustment`)
+        .set('Authorization', `Bearer ${aliceToken}`)
+        .send({
+          amount: 100,
+          postings: [
+            { memberId: aliceMemberId, amount: 100 },
+            { memberId: bobMemberId, amount: -100 },
+          ],
+        })
+        .expect(409);
+      expect(adjustment.body.message).toBe(expectedMessage);
+
+      // No extra event or posting rows were written.
+      expect(await prisma.businessEvent.count()).toBe(1);
+      expect(await prisma.posting.count()).toBe(2);
+    });
+
+    it('rejects member add and leave on an archived trip', async () => {
+      const addMember = await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/members`)
+        .set('Authorization', `Bearer ${aliceToken}`)
+        .send({ email: 'charlie@example.com', role: 'MEMBER' })
+        .expect(409);
+      expect(addMember.body.message).toBe('Trip is archived and read-only');
+
+      const leave = await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/members/leave`)
+        .set('Authorization', `Bearer ${bobToken}`)
+        .expect(409);
+      expect(leave.body.message).toBe('Trip is archived and read-only');
+
+      const members = await supertest(app.getHttpServer())
+        .get(`/trips/${tripId}/members`)
+        .set('Authorization', `Bearer ${aliceToken}`)
+        .expect(200);
+      expect(members.body).toHaveLength(2);
+    });
+
+    it('rejects snapshot rebuild on an archived trip', async () => {
+      const res = await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/ledger/rebuild-snapshots`)
+        .set('Authorization', `Bearer ${aliceToken}`)
+        .expect(409);
+      expect(res.body.message).toBe('Trip is archived and read-only');
+      expect(await prisma.balanceSnapshot.count()).toBe(0);
+    });
+
+    it('archives idempotently and keeps read routes available', async () => {
+      const archiveAgain = await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/archive`)
+        .set('Authorization', `Bearer ${aliceToken}`)
+        .expect(200);
+      expect(archiveAgain.body.status).toBe('ARCHIVED');
+
+      const trip = await supertest(app.getHttpServer())
+        .get(`/trips/${tripId}`)
+        .set('Authorization', `Bearer ${aliceToken}`)
+        .expect(200);
+      expect(trip.body.status).toBe('ARCHIVED');
+
+      await supertest(app.getHttpServer())
+        .get(`/trips/${tripId}/members`)
+        .set('Authorization', `Bearer ${aliceToken}`)
+        .expect(200);
+
+      const events = await supertest(app.getHttpServer())
+        .get(`/trips/${tripId}/events`)
+        .set('Authorization', `Bearer ${aliceToken}`)
+        .expect(200);
+      expect(events.body.total).toBe(1);
+
+      const balances = await supertest(app.getHttpServer())
+        .get(`/trips/${tripId}/ledger/balances`)
+        .set('Authorization', `Bearer ${aliceToken}`)
+        .expect(200);
+      expect(balances.body.totalSum).toBe(0);
+
+      await supertest(app.getHttpServer())
+        .get(`/trips/${tripId}/ledger`)
+        .set('Authorization', `Bearer ${aliceToken}`)
+        .expect(200);
+
+      await supertest(app.getHttpServer())
+        .get(`/trips/${tripId}/settlements/suggestions`)
+        .set('Authorization', `Bearer ${aliceToken}`)
+        .expect(200);
+    });
+  });
 });

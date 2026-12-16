@@ -1,5 +1,5 @@
-import { NotFoundException } from '@nestjs/common';
-import { MemberRole } from '@prisma/client';
+import { ConflictException, NotFoundException } from '@nestjs/common';
+import { MemberRole, TripStatus } from '@prisma/client';
 import { PrismaService } from '../src/common/prisma/prisma.service';
 import {
   LedgerService,
@@ -439,6 +439,9 @@ describe('Phase 5 — Read Path & Debt Simplification', () => {
 
     describe('rebuildBalanceSnapshots', () => {
       it('recomputes balance snapshots for all members', async () => {
+        mockPrisma.trip.findUnique.mockResolvedValue({
+          status: TripStatus.ACTIVE,
+        });
         mockPrisma.member.findMany.mockResolvedValue([
           { id: 'm1' },
           { id: 'm2' },
@@ -455,6 +458,17 @@ describe('Phase 5 — Read Path & Debt Simplification', () => {
 
         expect(result.rebuiltCount).toBe(2);
         expect(mockPrisma.balanceSnapshot.upsert).toHaveBeenCalledTimes(2);
+      });
+
+      it('rejects rebuilding snapshots for an archived trip', async () => {
+        mockPrisma.trip.findUnique.mockResolvedValue({
+          status: TripStatus.ARCHIVED,
+        });
+
+        await expect(service.rebuildBalanceSnapshots('trip-1')).rejects.toThrow(
+          ConflictException,
+        );
+        expect(mockPrisma.balanceSnapshot.upsert).not.toHaveBeenCalled();
       });
     });
   });
