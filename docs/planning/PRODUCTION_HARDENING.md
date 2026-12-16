@@ -289,9 +289,12 @@ pnpm --filter backend test:integration
      `logout()`.
    - `AuthResponse` type: add `refreshToken`.
    - Migration: `prisma migrate dev --name add_refresh_tokens`.
-5. **Fix member email enumeration** — `members.service.ts:20-22`: replace the
-   404 `"No user found with email X"` with a generic response that doesn't
-   confirm email existence (e.g. 404 "User not found" — no email echo).
+5. **Uniform member lookup failure message** — `members.service.ts:20-22`:
+   replace the 404 `"No user found with email X"` with a uniform failure message
+   that does not echo the email (unknown account and already-active member share
+   the same response). This does not hide whether an account exists — a
+   successful add still confirms it — which is accepted because the route
+   requires trip ADMIN+ (see `docs/DECISIONS.md` D6).
 
 ### Definition of Done
 

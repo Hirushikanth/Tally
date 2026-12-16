@@ -120,26 +120,47 @@ export class AuthService {
   }
 
   async verifyAnswers(dto: VerifyAnswersDto): Promise<{ resetToken: string }> {
+    const invalidAnswers = () =>
+      new UnauthorizedException('Invalid email or security answers');
     const user = await this.prisma.user.findUnique({
       where: { email: normalizeEmail(dto.email) },
     });
     if (!user) {
-      throw new UnauthorizedException('Invalid email or security answers');
+      throw invalidAnswers();
     }
 
-    for (const submitted of dto.answers) {
-      const stored = await this.prisma.securityQuestion.findUnique({
-        where: { id: submitted.questionId },
-      });
-      if (!stored || stored.userId !== user.id) {
-        throw new UnauthorizedException('Invalid email or security answers');
+    const storedQuestions = await this.prisma.securityQuestion.findMany({
+      where: { userId: user.id },
+    });
+
+    // Every stored question must be answered exactly once. Reject partial
+    // sets, duplicate question IDs, and extra/unknown IDs before comparing
+    // against the complete stored set (never just the submitted loop).
+    const submittedIds = dto.answers.map((submitted) => submitted.questionId);
+    const uniqueSubmittedIds = new Set(submittedIds);
+    if (
+      storedQuestions.length === 0 ||
+      uniqueSubmittedIds.size !== submittedIds.length ||
+      submittedIds.length !== storedQuestions.length ||
+      !storedQuestions.every((stored) => uniqueSubmittedIds.has(stored.id))
+    ) {
+      throw invalidAnswers();
+    }
+
+    const answersById = new Map(
+      dto.answers.map((submitted) => [submitted.questionId, submitted.answer]),
+    );
+    for (const stored of storedQuestions) {
+      const answer = answersById.get(stored.id);
+      if (answer === undefined) {
+        throw invalidAnswers();
       }
       const valid = await bcrypt.compare(
-        normalizeAnswer(submitted.answer),
+        normalizeAnswer(answer),
         stored.answerHash,
       );
       if (!valid) {
-        throw new UnauthorizedException('Invalid email or security answers');
+        throw invalidAnswers();
       }
     }
 
@@ -162,36 +183,50 @@ export class AuthService {
   }
 
   async resetPassword(dto: ResetPasswordDto): Promise<{ success: true }> {
+    const invalidToken = () =>
+      new UnauthorizedException('Invalid or expired reset token');
     const stored = await this.prisma.passwordResetToken.findUnique({
       where: { tokenHash: hashToken(dto.token) },
     });
     if (!stored || stored.usedAt || stored.expiresAt < new Date()) {
-      throw new UnauthorizedException('Invalid or expired reset token');
+      throw invalidToken();
     }
 
     const user = await this.prisma.user.findUnique({
       where: { id: stored.userId },
     });
     if (!user) {
-      throw new UnauthorizedException('Invalid or expired reset token');
+      throw invalidToken();
     }
 
     const passwordHash = await bcrypt.hash(dto.password, BCRYPT_ROUNDS);
-    await this.prisma.$transaction([
-      this.prisma.passwordResetToken.update({
-        where: { id: stored.id },
-        data: { usedAt: new Date() },
-      }),
-      this.prisma.user.update({
-        where: { id: user.id },
+    const now = new Date();
+    await this.prisma.$transaction(async (tx) => {
+      // Atomically claim the token: only one concurrent redemption can flip
+      // usedAt from null, and re-checking expiry here closes the read-then-use
+      // race. Any loser rolls back and receives 401.
+      const consumed = await tx.passwordResetToken.updateMany({
+        where: {
+          id: stored.id,
+          usedAt: null,
+          expiresAt: { gt: now },
+        },
+        data: { usedAt: now },
+      });
+      if (consumed.count !== 1) {
+        throw invalidToken();
+      }
+
+      await tx.user.update({
+        where: { id: stored.userId },
         data: { passwordHash },
-      }),
+      });
       // Force re-authentication everywhere: revoke all active sessions.
-      this.prisma.refreshToken.updateMany({
-        where: { userId: user.id, revokedAt: null },
-        data: { revokedAt: new Date() },
-      }),
-    ]);
+      await tx.refreshToken.updateMany({
+        where: { userId: stored.userId, revokedAt: null },
+        data: { revokedAt: now },
+      });
+    });
     return { success: true };
   }
 

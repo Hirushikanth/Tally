@@ -227,14 +227,13 @@ describe('Phase 3 — Auth, Trips & Members E2E', () => {
       expect(res.body.questions[0].answerHash).toBeUndefined();
     });
 
-    it('returns found:false for an unknown email', async () => {
+    it('returns found:false for an unknown email (accepted D6 enumeration behaviour)', async () => {
       const res = await supertest(app.getHttpServer())
         .post('/auth/forgot-password')
         .send({ email: 'ghost@example.com' })
         .expect(200);
 
-      expect(res.body.found).toBe(false);
-      expect(res.body.questions).toEqual([]);
+      expect(res.body).toEqual({ found: false, questions: [] });
     });
   });
 
@@ -282,6 +281,70 @@ describe('Phase 3 — Auth, Trips & Members E2E', () => {
         .expect(401);
     });
 
+    it('returns 401 when only one of two stored questions is answered', async () => {
+      await registerUser(server, 'Alice', 'alice@example.com');
+      const questions = await lookupQuestions('alice@example.com');
+
+      await supertest(app.getHttpServer())
+        .post('/auth/verify-answers')
+        .send({
+          email: 'alice@example.com',
+          answers: [
+            {
+              questionId: questions[0].id,
+              answer: 'Fluffy',
+            },
+          ],
+        })
+        .expect(401);
+    });
+
+    it('returns 401 when question IDs are duplicated', async () => {
+      await registerUser(server, 'Alice', 'alice@example.com');
+      const questions = await lookupQuestions('alice@example.com');
+
+      await supertest(app.getHttpServer())
+        .post('/auth/verify-answers')
+        .send({
+          email: 'alice@example.com',
+          answers: [
+            { questionId: questions[0].id, answer: 'Fluffy' },
+            { questionId: questions[0].id, answer: 'Fluffy' },
+          ],
+        })
+        .expect(401);
+    });
+
+    it('returns 401 for unknown or extra question IDs', async () => {
+      await registerUser(server, 'Alice', 'alice@example.com');
+      const questions = await lookupQuestions('alice@example.com');
+
+      // Unknown ID replacing a stored question
+      await supertest(app.getHttpServer())
+        .post('/auth/verify-answers')
+        .send({
+          email: 'alice@example.com',
+          answers: [
+            { questionId: questions[0].id, answer: 'Fluffy' },
+            { questionId: 'unknown-question-id', answer: 'Kandy' },
+          ],
+        })
+        .expect(401);
+
+      // Extra unknown ID alongside the complete stored set
+      await supertest(app.getHttpServer())
+        .post('/auth/verify-answers')
+        .send({
+          email: 'alice@example.com',
+          answers: [
+            { questionId: questions[0].id, answer: 'Fluffy' },
+            { questionId: questions[1].id, answer: 'Kandy' },
+            { questionId: 'unknown-question-id', answer: 'extra' },
+          ],
+        })
+        .expect(401);
+    });
+
     it('returns 401 for answers on a different account', async () => {
       await registerUser(server, 'Alice', 'alice@example.com');
       const questions = await lookupQuestions('alice@example.com');
@@ -296,6 +359,16 @@ describe('Phase 3 — Auth, Trips & Members E2E', () => {
             questionId: q.id,
             answer: 'Fluffy',
           })),
+        })
+        .expect(401);
+    });
+
+    it('returns 401 for an unknown email', async () => {
+      await supertest(app.getHttpServer())
+        .post('/auth/verify-answers')
+        .send({
+          email: 'ghost@example.com',
+          answers: [{ questionId: 'any-id', answer: 'any-answer' }],
         })
         .expect(401);
     });
@@ -348,7 +421,7 @@ describe('Phase 3 — Auth, Trips & Members E2E', () => {
         .expect(401);
     });
 
-    it('rejects a used reset token', async () => {
+    it('rejects a used reset token (replay)', async () => {
       await registerUser(server, 'Alice', 'alice@example.com');
       const token = await getResetToken('alice@example.com');
 
@@ -360,6 +433,36 @@ describe('Phase 3 — Auth, Trips & Members E2E', () => {
         .post('/auth/reset-password')
         .send({ token, password: 'anotherpass123' })
         .expect(401);
+    });
+
+    it('consumes a reset token exactly once under concurrent redemption', async () => {
+      await registerUser(server, 'Alice', 'alice@example.com');
+      const token = await getResetToken('alice@example.com');
+      const passwords = ['newpassword456', 'anotherpass789'];
+
+      const responses = await Promise.all(
+        passwords.map((password) =>
+          supertest(app.getHttpServer())
+            .post('/auth/reset-password')
+            .send({ token, password }),
+        ),
+      );
+
+      expect(responses.map((res) => res.status).sort()).toEqual([200, 401]);
+      const winnerIndex = responses.findIndex((res) => res.status === 200);
+      const loserIndex = winnerIndex === 0 ? 1 : 0;
+
+      await loginUser(
+        server,
+        'alice@example.com',
+        passwords[winnerIndex]!,
+      ).expect(200);
+      await loginUser(
+        server,
+        'alice@example.com',
+        passwords[loserIndex]!,
+      ).expect(401);
+      await loginUser(server, 'alice@example.com', 'password123').expect(401);
     });
 
     it('rejects a bogus reset token', async () => {
@@ -816,6 +919,30 @@ describe('Phase 3 — Auth, Trips & Members E2E', () => {
         .expect(200);
 
       expect(res.body.length).toBeGreaterThanOrEqual(1);
+    });
+
+    it('POST /trips/:tripId/members — uses a uniform failure for unknown accounts and active members', async () => {
+      await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/members`)
+        .set('Authorization', `Bearer ${aliceToken}`)
+        .send({ email: 'bob@example.com', role: 'MEMBER' })
+        .expect(201);
+
+      const activeMember = await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/members`)
+        .set('Authorization', `Bearer ${aliceToken}`)
+        .send({ email: 'bob@example.com', role: 'MEMBER' })
+        .expect(409);
+      const unknownAccount = await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/members`)
+        .set('Authorization', `Bearer ${aliceToken}`)
+        .send({ email: 'ghost@example.com', role: 'MEMBER' })
+        .expect(409);
+
+      expect(activeMember.body.message).toBe(
+        'User could not be added to this trip',
+      );
+      expect(unknownAccount.body.message).toBe(activeMember.body.message);
     });
 
     it('POST /trips/:tripId/members — VIEWER cannot add members (403 Forbidden)', async () => {

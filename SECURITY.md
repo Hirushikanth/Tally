@@ -37,9 +37,38 @@ Production runs from `main`. Older tags are not patched individually.
 2. The patch ships through the same pipeline (CI → deploy) the rest of the
    releases do.
 
+## Recovery flow and accepted enumeration (D6)
+
+Password recovery uses per-account security questions:
+
+- Verification requires **all** stored security questions for the account.
+  Partial answer sets, duplicate question IDs, and extra/unknown IDs are
+  rejected, and answers are compared against the complete stored set (failed
+  verification returns `401`).
+- Password reset tokens are single-use and consumed atomically, so a token
+  succeeds exactly once even under concurrent redemption.
+- Public recovery endpoints (`/auth/forgot-password`,
+  `/auth/verify-answers`, `/auth/reset-password`) do not trigger the frontend
+  session-expiry redirect; failed verification is shown inline on the recovery
+  page.
+
+**Accepted trade-off:** `POST /auth/forgot-password` intentionally returns
+`{ found, questions }` so an existing account receives its real recovery
+question text and an unknown email receives `{ found: false, questions: [] }`.
+This means unauthenticated callers can probe account existence and read
+security-question text. That enumeration/disclosure is accepted in
+[Decision D6](docs/DECISIONS.md) to keep the recovery UX usable; do not describe
+these responses as hiding account existence.
+
+Adding a member (`POST /trips/:tripId/members`, trip `ADMIN` or above) returns
+a uniform failure message for unknown accounts and existing active members.
+A successful add still proves account existence; this is accepted as lower risk
+because the route is restricted to trip admins (D6).
+
 ## Hardening context
 
 For what the project does about attacks, see `docs/planning/PRODUCTION_HARDENING.md`
 (Helmet/CORS/rate limiting/Prisma error mapping, refresh-token rotation,
 DB-enforced financial invariants). For the invariants themselves, see
-`docs/accounting/ACCOUNTING.md`.
+`docs/accounting/ACCOUNTING.md`. Deliberate trade-offs and divergences are
+recorded in [docs/DECISIONS.md](docs/DECISIONS.md).
