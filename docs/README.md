@@ -23,6 +23,7 @@ are kept for project history.
 | [Development Timeline](planning/DEVELOPMENT_TIMELINE.md) | Phase-by-phase implementation schedule and critical path |
 | [Production Hardening](planning/PRODUCTION_HARDENING.md) | Hardening phases H1–H10, audits, and verification records |
 | [Frontend Redesign](planning/FRONTEND_REDESIGN.md) | Template redesign decisions, accessibility coverage, and follow-up backlog |
+| [v1.1 Readiness Remediation Plan](planning/FEATURE_READINESS_PLAN.md) | Correctness, security, documentation, product-surface, and launch-readiness plan |
 
 ## Repository docs
 
