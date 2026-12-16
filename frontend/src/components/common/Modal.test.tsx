@@ -30,6 +30,19 @@ describe('Modal', () => {
     expect(screen.getByText('content')).toBeInTheDocument();
   });
 
+  it('portals the dialog to document.body outside transformed ancestors', () => {
+    const { container } = render(
+      <div style={{ transform: 'translateY(0)' }}>
+        <Modal open onClose={vi.fn()} title="T">
+          content
+        </Modal>
+      </div>,
+    );
+    const dialog = screen.getByRole('dialog');
+    expect(container.contains(dialog)).toBe(false);
+    expect(dialog.parentElement?.parentElement).toBe(document.body);
+  });
+
   it('exposes dialog semantics and a labelled heading', () => {
     render(<Modal open onClose={vi.fn()} title="Test dialog">content</Modal>);
     const dialog = screen.getByRole('dialog');

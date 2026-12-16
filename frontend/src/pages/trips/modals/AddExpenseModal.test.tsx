@@ -25,7 +25,7 @@ const MEMBERS: TripMember[] = [
 describe('AddExpenseModal', () => {
   it('uses the trip currency prefix and exposes pressed states on tabs and chips', async () => {
     const user = userEvent.setup();
-    const { container } = render(
+    render(
       <AddExpenseModal
         open
         tripId="t1"
@@ -36,7 +36,8 @@ describe('AddExpenseModal', () => {
       />,
     );
 
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toBeInTheDocument();
     expect(screen.getByLabelText('Amount (USD)')).toBeInTheDocument();
     // Amount input + two payer rows use the USD prefix.
     expect(screen.getAllByText('$')).toHaveLength(3);
@@ -50,7 +51,7 @@ describe('AddExpenseModal', () => {
     expect(percentTab).toHaveAttribute('aria-pressed', 'true');
     expect(equalTab).toHaveAttribute('aria-pressed', 'false');
 
-    const chips = container.querySelectorAll<HTMLButtonElement>('.participant-chip');
+    const chips = dialog.querySelectorAll<HTMLButtonElement>('.participant-chip');
     expect(chips).toHaveLength(2);
     expect(chips[0]).toHaveAttribute('aria-pressed', 'true');
     expect(chips[1]).toHaveAttribute('aria-pressed', 'true');
