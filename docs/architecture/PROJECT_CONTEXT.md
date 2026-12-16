@@ -64,7 +64,7 @@ These were actively chosen, not defaulted into — do not "helpfully" add scope 
 - **Business Event** — the *only* way a financial fact enters the system. An immutable record of something that happened in the real world, described in human/business terms (never accounting terms: no "debit," "credit," "account" anywhere near a Business Event). See §7 for the exhaustive list of types.
 - **Posting** — a single signed amount attributed to one Member, produced by the Posting Engine from a Business Event. The `Posting` table **is** the unified ledger/journal.
 - **Ledger** — not a separate stored structure. "A member's ledger" = all Postings where `memberId = X`, ordered by time. It is a filtered *view*, not a table per member.
-- **Balance** — `SUM(Posting.amount)` for a given member. Never stored as ground truth; may be cached (`BalanceSnapshot`) but the cache must always be reconcilable to this sum on demand.
+- **Balance** — `SUM(Posting.amount)` for a given member. Always computed live from Postings, never stored as a separate balance record.
 - **Posting Engine** — the pure-function accounting core that turns a Business Event's financial facts into a balanced array of Postings. Has no database access, no HTTP awareness, no side effects.
 - **Settlement Suggestion** — a computed, non-persisted recommendation (e.g. "A should pay C $50 to simplify debts"). Never a Business Event. Becomes real only if a user records an actual `SETTLEMENT` event for the suggested payment.
 - **Chart of Accounts** — in this system, reduced to a single account type: the Member Account. See §6.
@@ -167,7 +167,7 @@ Sum = −32+8+8+8+8 = **0** ✓. This guarantees a refund can never be "invented
 
 - [ ] Every Business Event has ≥1 Posting, and postings sum to exactly 0.
 - [ ] Every Posting references exactly one valid Member and one valid Business Event.
-- [ ] No Posting or Business Event row is ever updated after creation (enforced via revoked DB privileges, not a code comment).
+- [ ] No Posting or Business Event row is ever updated after creation (enforced by append-only triggers, with conditional privilege revokes from `app_runtime` as defense in depth — not a code comment).
 - [ ] Every `REFUND` event has a valid, non-null `refundOfId` pointing to a real prior event (enforced via a database CHECK constraint).
 - [ ] A member's displayed balance always equals `SUM(Posting.amount)` for that member; any cached value must be reconcilable to this on demand.
 
@@ -184,7 +184,6 @@ Member        — a User's participation in one Trip (id, tripId, userId, joined
 BusinessEvent — the human-facing "what happened" record (id, tripId, type, notes, category?, amount, createdBy, createdAt, refundOfId?)
 Attachment    — receipts/images/PDFs linked to a BusinessEvent
 Posting       — the accounting-facing "what moved" record (id, businessEventId, memberId, amount [signed, minor units], createdAt)
-BalanceSnapshot — disposable cache (memberId, balance, computedAt) — rebuildable from Posting at any time
 ```
 
 ### 9.2 Key Relationships
@@ -194,7 +193,6 @@ BalanceSnapshot — disposable cache (memberId, balance, computedAt) — rebuild
 - `BusinessEvent 1—N Posting` — every event produces one or more Postings.
 - `BusinessEvent 0—1 BusinessEvent` (self-relation, `refundOfId`) — a `REFUND` event points back at the original event it reverses.
 - `Member 1—N Posting` — a member's ledger is `Posting` filtered by `memberId`.
-- `Member 0—1 BalanceSnapshot` — cached balance, always rebuildable.
 
 ### 9.3 Full Prisma Schema
 
@@ -248,7 +246,6 @@ model Member {
   joinedAt        DateTime  @default(now())
   leftAt          DateTime?
   postings        Posting[]
-  balanceSnapshot BalanceSnapshot?
 
   @@unique([tripId, userId])
 }
@@ -303,20 +300,13 @@ model Posting {
   @@index([memberId])
   @@index([businessEventId])
 }
-
-model BalanceSnapshot {
-  memberId   String   @id
-  member     Member   @relation(fields: [memberId], references: [id])
-  balance    Int
-  computedAt DateTime @default(now())
-}
 ```
 
 ### 9.4 Database-Level Invariant Enforcement
 
 Applied via a SQL migration (`migration_enforce_invariants.sql`), run after Prisma's own migrations:
 
-1. **Append-only enforcement:** `REVOKE UPDATE, DELETE` on `Posting` and `BusinessEvent` from the application's runtime DB role (`app_runtime`, or whatever the actual role is named — must be distinct from the database owner/admin role, or the revoke enforces nothing).
+1. **Append-only enforcement:** `BEFORE UPDATE OR DELETE` triggers on `Posting` and `BusinessEvent` are the guaranteed mechanism for all connections, including owner/superuser. When the restricted runtime role `app_runtime` exists, a separate conditional migration also revokes `UPDATE`/`DELETE` on both tables from it as defense in depth; if the role is absent the revoke no-ops (see `docs/DECISIONS.md` D1).
 2. **Zero-sum trigger:** a `DEFERRABLE INITIALLY DEFERRED` constraint trigger on `Posting`, firing at transaction commit, checking `SUM(amount) WHERE businessEventId = X == 0`. Deferred so multiple Posting rows from one event can be inserted within a single transaction without tripping the check on intermediate states.
 3. **"≥1 posting" trigger:** a separate deferred constraint trigger on `BusinessEvent`, closing the gap where an event with zero postings would otherwise pass the zero-sum check vacuously (empty sum = 0).
 4. **Refund reference constraint:** a `CHECK` constraint on `BusinessEvent`: `type != 'REFUND' OR refundOfId IS NOT NULL`.
@@ -356,10 +346,9 @@ This is the **only** path by which a Posting is ever created — no admin panel,
 
 ### 10.3 Read Paths (lightweight CQRS split, no full event-sourcing ceremony)
 
-- **Balance:** `SUM(Posting.amount)` per member, servable from `BalanceSnapshot` cache, always reconcilable to the live sum.
+- **Balance:** `SUM(Posting.amount)` per member, computed live from Postings.
 - **Ledger view:** `Posting` filtered by `memberId`, joined to `BusinessEvent`, ordered by time.
 - **Settlement suggestions:** computed on demand in a dedicated `SettlementSuggestionService` that reads balances but never writes postings.
-- **BalanceSnapshot rebuild:** a scheduled/triggerable job, the only writer to that table.
 
 ### 10.4 Permissions Model
 
@@ -457,7 +446,7 @@ A single `DomainErrorFilter` (Nest exception filter) maps internal errors to HTT
 
 | Layer | Provider | Notes |
 |---|---|---|
-| Database | Neon | Permanent free tier, no card required; scales to zero after inactivity; standard Postgres connection string, so trigger/constraint SQL runs unmodified. Create a separate restricted `app_runtime` role distinct from the project owner role, or the `REVOKE` privilege trick enforces nothing. |
+| Database | Neon | Permanent free tier, no card required; scales to zero after inactivity; standard Postgres connection string, so trigger/constraint SQL runs unmodified. Append-only triggers enforce immutability for all roles; create a separate restricted `app_runtime` role distinct from the project owner so the conditional `REVOKE UPDATE, DELETE` adds defense in depth. |
 | Backend | Render | Free web service tier; sleeps after 15 min idle, ~30–60s cold start on next request. Railway and Fly.io no longer offer comparable ongoing free tiers (trial-credit only) as of this writing — reverify if this document is used much later, since hosting free tiers change. |
 | Frontend | Vercel or Netlify | Static hosting, permanent free tier, no cold-start penalty since there's no server process. |
 
@@ -498,7 +487,7 @@ See `docs/planning/DEVELOPMENT_TIMELINE.md` for the full phase-by-phase implemen
 4. Business Event → Posting Engine → Journal Entries separation adopted specifically to keep the UI ignorant of debit/credit and to make the posting engine unit-testable in total isolation.
 5. Repayment and Settlement collapsed into one `createCashMovement` implementation — identical posting logic, differentiated only by a label, to prevent future logic drift between two conceptually identical operations.
 6. Refunds must reference their source event (`refundOfId`) and are always proportionally derived from it — refunds are never independently invented.
-7. Zero-sum and append-only invariants enforced at the database level (triggers + revoked privileges), not only in application code, because the project's explicit goal is that users "can make no mistakes" — application-only validation can be bypassed by a bug or an unreviewed code path; a database constraint cannot.
+7. Zero-sum and append-only invariants enforced at the database level (triggers, plus conditional revoked privileges for `app_runtime`), not only in application code, because the project's explicit goal is that users "can make no mistakes" — application-only validation can be bypassed by a bug or an unreviewed code path; a database constraint cannot.
 8. Business Event creation and Posting creation must be one atomic transaction — a partial write (event without postings) would itself violate the system's core invariant.
 9. Multi-currency explicitly dropped for v1, simplifying the chart of accounts, removing FX concerns, and allowing plain integer minor-unit (cents) arithmetic everywhere.
 10. NestJS chosen over plain Express specifically because its structural conventions reinforce the required Controller/Service/Engine/Repository layering rather than relying purely on developer discipline.

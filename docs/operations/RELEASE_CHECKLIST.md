@@ -26,7 +26,9 @@ blocker. Companion to `docs/operations/DEPLOYMENT.md` (runbook) and `docs/planni
       `app_runtime` role (not the owner).
 - [x] `CORS_ORIGINS` / `FRONTEND_URL` in Render match the SPA origin exactly
       (`https://tally-spa.vercel.app`).
-- [x] `NODE_ENV=production` in Render; the Docker image sets it too.
+- [x] `NODE_ENV=production` in Render; the Docker image and compose backend
+      service set it too (`backend/tests/ops-config.spec.ts` locks these configs;
+      auth-specific throttling requires production).
 - [x] `VITE_API_URL` left unset on Vercel (same-origin `/api` proxy).
 - [x] Boot-refusal verified: `node dist/main` with `JWT_SECRET=` exits non-zero
       (CI enforces this too).
@@ -34,17 +36,25 @@ blocker. Companion to `docs/operations/DEPLOYMENT.md` (runbook) and `docs/planni
 ## 2. Database
 
 - [x] `prisma migrate deploy` applied; `prisma migrate status` is clean.
-- [x] Production DB runs the invariant migration (zero-sum / ≥1-posting /
-      refund-reference triggers, append-only revokes) — verified via
-      `prisma migrate deploy` output and live ledger zero-sum.
+- [x] Production DB migrations applied: invariant triggers (zero-sum /
+      ≥1-posting / refund-reference) and the conditional append-only `REVOKE`
+      migration. Append-only immutability is guaranteed by the triggers
+      (including owner/superuser connections); the `UPDATE`/`DELETE` revoke on
+      `Posting`/`BusinessEvent` from `app_runtime` is defense in depth when
+      that role exists. The D1 role/grant check (`\du`, `\dp`) is a manual
+      operating step documented in `DEPLOYMENT.md` / `docs/DECISIONS.md` D1;
+      migration output alone does not verify production role grants.
 - [ ] Backups: Neon PITR enabled, latest weekly snapshot branch exists, last
       restore drill ≤ 3 months old (see `docs/operations/DEPLOYMENT.md` → Backups).
 
 ## 3. API health & security
 
 - [x] `GET /health` → 200 and `GET /health/ready` → 200 (DB reachable).
-- [x] Rate limits active: `POST /auth/login` throttled (5/min, verified in
-      local prod boot + headers on live API).
+- [x] Rate limits active: `POST /auth/login` throttled (5/min in production;
+      global throttler disabled only in test; auth bucket production-only —
+      covered by `backend/tests/throttling.e2e-spec.ts`). In-memory storage is
+      per API instance; horizontal scaling requires shared storage (e.g. Redis)
+      — see `docs/operations/DEPLOYMENT.md`.
 - [x] CORS allowlist correct: SPA origin accepted on the live API.
 - [x] Helmet headers present on responses; no `X-Powered-By`.
 - [x] Duplicate email registration → 409 (not 500); invalid trip id → 404

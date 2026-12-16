@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # ---- Builder: full workspace install, Prisma client, NestJS compile ----
-FROM node:22-alpine AS builder
+FROM node:24-alpine AS builder
 RUN corepack enable
 WORKDIR /app
 
@@ -18,7 +18,7 @@ RUN pnpm install --frozen-lockfile \
   && pnpm --filter backend deploy --prod --legacy /out
 
 # ---- Runner: minimal image with production dependencies only ----
-FROM node:22-alpine AS runner
+FROM node:24-alpine AS runner
 RUN corepack enable
 WORKDIR /app
 

@@ -1,0 +1,153 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+
+const read = (relativePath: string) =>
+  readFileSync(fileURLToPath(new URL(relativePath, import.meta.url)), 'utf8');
+
+const vercelConfig = JSON.parse(read('../../vercel.json')) as {
+  headers?: {
+    source: string;
+    headers: { key: string; value: string }[];
+  }[];
+};
+const nginxTemplate = read('../../nginx/default.conf.template');
+const indexHtml = read('../../index.html');
+const themeScript = read('../../public/theme-init.js');
+
+function parseCsp(policy: string): Record<string, string[]> {
+  return Object.fromEntries(
+    policy
+      .split(';')
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .map((part) => {
+        const [directive = '', ...values] = part.split(/\s+/);
+        return [directive, values];
+      }),
+  );
+}
+
+function vercelCsp(): string {
+  const entries = (vercelConfig.headers ?? []).flatMap((header) =>
+    header.headers.filter(
+      (entry) => entry.key.toLowerCase() === 'content-security-policy',
+    ),
+  );
+  expect(entries).toHaveLength(1);
+  return entries[0]!.value;
+}
+
+function nginxCspValues(): string[] {
+  return [
+    ...nginxTemplate.matchAll(
+      /add_header\s+Content-Security-Policy\s+"([^"]+)"\s+always;/g,
+    ),
+  ].map((match) => match[1] ?? '');
+}
+
+function nginxLocationBlocks(): { selector: string; body: string }[] {
+  return [
+    ...nginxTemplate.matchAll(
+      /^\s{4}location\s+([^{\n]+)\{([\s\S]*?)\n\s{4}\}/gm,
+    ),
+  ].map((match) => ({
+    selector: (match[1] ?? '').trim(),
+    body: match[2] ?? '',
+  }));
+}
+
+const EXPECTED_DIRECTIVES: Record<string, string[]> = {
+  'default-src': ["'self'"],
+  'script-src': ["'self'"],
+  'style-src': ["'self'"],
+  'style-src-attr': ["'unsafe-inline'"],
+  'img-src': ["'self'", 'data:'],
+  'font-src': ["'self'"],
+  'connect-src': [
+    "'self'",
+    'https://*.ingest.sentry.io',
+    'https://*.ingest.us.sentry.io',
+    'https://*.ingest.de.sentry.io',
+    'https://*.ingest.eu.sentry.io',
+  ],
+  'object-src': ["'none'"],
+  'frame-src': ["'none'"],
+  'base-uri': ["'self'"],
+  'form-action': ["'self'"],
+  'frame-ancestors': ["'none'"],
+};
+
+describe('Content-Security-Policy deployment configs', () => {
+  it('keeps Vercel and nginx CSP policies identical and strict', () => {
+    const vercel = vercelCsp();
+    const nginxValues = nginxCspValues();
+
+    expect(nginxValues).toHaveLength(3);
+    expect(new Set(nginxValues)).toEqual(new Set([vercel]));
+
+    const parsed = parseCsp(vercel);
+    expect(parsed).toEqual(EXPECTED_DIRECTIVES);
+    const scriptSrc = parsed['script-src'] ?? [];
+    const styleSrc = parsed['style-src'] ?? [];
+    const styleSrcAttr = parsed['style-src-attr'] ?? [];
+    const connectSrc = parsed['connect-src'] ?? [];
+    expect(scriptSrc).not.toContain("'unsafe-inline'");
+    expect(scriptSrc).not.toContain("'unsafe-eval'");
+    expect(styleSrc).not.toContain("'unsafe-inline'");
+    expect(styleSrcAttr).toEqual(["'unsafe-inline'"]);
+    expect(connectSrc).toContain("'self'");
+    expect(
+      connectSrc.some((source) => source.includes('sentry.io')),
+    ).toBe(true);
+  });
+
+  it('emits CSP with preserved cache headers on every SPA nginx location', () => {
+    const csp = vercelCsp();
+    const blocks = nginxLocationBlocks();
+
+    const assets = blocks.find((block) => block.selector === '^~ /assets/');
+    const staticFiles = blocks.find((block) =>
+      block.selector.startsWith('~*'),
+    );
+    const spaFallback = blocks.find((block) => block.selector === '/');
+
+    expect(assets).toBeDefined();
+    expect(staticFiles).toBeDefined();
+    expect(spaFallback).toBeDefined();
+
+    expect(assets?.body).toContain(
+      'add_header Cache-Control "public, max-age=31536000, immutable";',
+    );
+    expect(staticFiles?.body).toContain(
+      'add_header Cache-Control "public, max-age=86400";',
+    );
+    expect(spaFallback?.body).toContain(
+      'add_header Cache-Control "no-cache";',
+    );
+
+    for (const block of [assets!, staticFiles!, spaFallback!]) {
+      expect(block.body).toContain(
+        `add_header Content-Security-Policy "${csp}" always;`,
+      );
+    }
+  });
+
+  it('uses an external same-origin theme script instead of an inline script', () => {
+    const scriptTags = [...indexHtml.matchAll(/<script\b[^>]*>/g)].map(
+      (match) => match[0],
+    );
+
+    expect(scriptTags.length).toBeGreaterThan(0);
+    expect(
+      scriptTags.some((tag) => !/\bsrc=/.test(tag)),
+    ).toBe(false);
+    expect(indexHtml).toContain('<script src="/theme-init.js"></script>');
+    expect(themeScript).toContain("localStorage.getItem('tally-theme')");
+    expect(themeScript).toContain('dataset.theme');
+    expect(themeScript).toContain('style.colorScheme');
+    expect(indexHtml.indexOf('/theme-init.js')).toBeLessThan(
+      indexHtml.indexOf('/src/main.tsx'),
+    );
+  });
+});

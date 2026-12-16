@@ -227,6 +227,49 @@ describe('EventsRepository Integration Tests (Phase 2 Database Invariants)', () 
       ).rejects.toThrow(/Immutability violation: Posting records are append-only/i);
     });
 
+    it('rejects Member.leftAt when the member has a non-zero balance via DB trigger', async () => {
+      await eventsRepository.saveEvent({
+        tripId: testTripId,
+        type: BusinessEventType.LOAN,
+        metadata: { amount: 1000, createdById: testUserId },
+        postings: [
+          { memberId: member1Id, amount: 1000 },
+          { memberId: member2Id, amount: -1000 },
+        ],
+      });
+
+      await expect(
+        prisma.member.update({
+          where: { id: member1Id },
+          data: { leftAt: new Date() },
+        }),
+      ).rejects.toThrow(/non-zero balance|Accounting invariant violation/i);
+
+      await expect(
+        prisma.member.update({
+          where: { id: member2Id },
+          data: { leftAt: new Date() },
+        }),
+      ).rejects.toThrow(/non-zero balance|Accounting invariant violation/i);
+
+      // Reconcile both balances to zero; leaving is then allowed at DB level.
+      await eventsRepository.saveEvent({
+        tripId: testTripId,
+        type: BusinessEventType.REPAYMENT,
+        metadata: { amount: 1000, createdById: testUserId },
+        postings: [
+          { memberId: member1Id, amount: -1000 },
+          { memberId: member2Id, amount: 1000 },
+        ],
+      });
+
+      const left = await prisma.member.update({
+        where: { id: member1Id },
+        data: { leftAt: new Date() },
+      });
+      expect(left.leftAt).not.toBeNull();
+    });
+
     it('rejects DELETE operations on Posting via append-only trigger', async () => {
       const saved = await eventsRepository.saveEvent({
         tripId: testTripId,

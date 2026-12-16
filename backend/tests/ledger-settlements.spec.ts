@@ -214,9 +214,6 @@ describe('Phase 5 — Read Path & Debt Simplification', () => {
           count: jest.fn(),
           aggregate: jest.fn(),
         },
-        balanceSnapshot: {
-          upsert: jest.fn(),
-        },
         $transaction: jest.fn((promises) => Promise.all(promises)),
       };
 
@@ -434,27 +431,6 @@ describe('Phase 5 — Read Path & Debt Simplification', () => {
         await expect(
           service.getMemberLedger('trip-1', 'invalid-member'),
         ).rejects.toThrow(NotFoundException);
-      });
-    });
-
-    describe('rebuildBalanceSnapshots', () => {
-      it('recomputes balance snapshots for all members', async () => {
-        mockPrisma.member.findMany.mockResolvedValue([
-          { id: 'm1' },
-          { id: 'm2' },
-        ]);
-
-        mockPrisma.posting.groupBy.mockResolvedValue([
-          { memberId: 'm1', _sum: { amount: 5000 } },
-          { memberId: 'm2', _sum: { amount: -5000 } },
-        ]);
-
-        mockPrisma.balanceSnapshot.upsert.mockResolvedValue({});
-
-        const result = await service.rebuildBalanceSnapshots('trip-1');
-
-        expect(result.rebuiltCount).toBe(2);
-        expect(mockPrisma.balanceSnapshot.upsert).toHaveBeenCalledTimes(2);
       });
     });
   });

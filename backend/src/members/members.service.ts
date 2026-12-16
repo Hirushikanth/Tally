@@ -7,6 +7,7 @@ import {
 import { MemberRole } from '@prisma/client';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { normalizeEmail } from '../auth/auth.service';
+import { assertTripWritable } from '../trips/trip-writable';
 import { AddMemberDto } from './members.dto';
 
 @Injectable()
@@ -14,13 +15,26 @@ export class MembersService {
   constructor(private readonly prisma: PrismaService) {}
 
   async addMember(tripId: string, dto: AddMemberDto) {
+    await assertTripWritable(this.prisma, tripId);
+
+    // Prevent adding a user with OWNER role — only one owner is permitted.
+    // Validate this before the user lookup so invalid roles fail the same way
+    // regardless of whether an account exists.
+    if (dto.role === MemberRole.OWNER) {
+      throw new BadRequestException(
+        'Cannot assign OWNER role via member invitation',
+      );
+    }
+
     // Resolve user by email (normalized the same way auth does)
     const user = await this.prisma.user.findUnique({
       where: { email: normalizeEmail(dto.email) },
     });
     if (!user) {
-      // Deliberately generic: do not leak whether an account exists
-      throw new NotFoundException('User not found');
+      // Uniform failure for unknown accounts and existing active members.
+      // A successful add still proves an account exists; that is accepted
+      // because this route requires trip ADMIN+ (docs/DECISIONS.md D6).
+      throw new ConflictException('User could not be added to this trip');
     }
 
     // Prevent owner from being re-added or duplicated
@@ -28,16 +42,7 @@ export class MembersService {
       where: { tripId_userId: { tripId, userId: user.id } },
     });
     if (existing && existing.leftAt === null) {
-      throw new ConflictException(
-        'User is already an active member of this trip',
-      );
-    }
-
-    // Prevent adding a user with OWNER role — only one owner is permitted
-    if (dto.role === MemberRole.OWNER) {
-      throw new BadRequestException(
-        'Cannot assign OWNER role via member invitation',
-      );
+      throw new ConflictException('User could not be added to this trip');
     }
 
     if (existing) {
@@ -70,6 +75,8 @@ export class MembersService {
   }
 
   async leaveTrip(tripId: string, userId: string) {
+    await assertTripWritable(this.prisma, tripId);
+
     const membership = await this.prisma.member.findUnique({
       where: { tripId_userId: { tripId, userId } },
     });
@@ -81,6 +88,16 @@ export class MembersService {
     if (membership.role === MemberRole.OWNER) {
       throw new BadRequestException(
         'The trip OWNER cannot leave. Transfer ownership or archive the trip first.',
+      );
+    }
+
+    const balance = await this.prisma.posting.aggregate({
+      where: { memberId: membership.id },
+      _sum: { amount: true },
+    });
+    if ((balance._sum.amount ?? 0) !== 0) {
+      throw new BadRequestException(
+        'Cannot leave this trip with a non-zero balance. Settle your balance first.',
       );
     }
 

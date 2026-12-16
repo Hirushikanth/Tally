@@ -23,7 +23,6 @@ type NewTripForm = z.infer<typeof newTripSchema>;
 
 const STATUS_LABELS: Record<TripStatus, string> = {
   ACTIVE: 'Active',
-  SETTLED: 'Settled',
   ARCHIVED: 'Archived',
 };
 
@@ -63,7 +62,7 @@ export function TripsListPage() {
   };
 
   const activeTrips = trips?.filter((t) => t.status === 'ACTIVE') ?? [];
-  const archivedTrips = trips?.filter((t) => t.status !== 'ACTIVE') ?? [];
+  const archivedTrips = trips?.filter((t) => t.status === 'ARCHIVED') ?? [];
 
   return (
     <div className="trips-list-page">

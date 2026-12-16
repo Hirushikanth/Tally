@@ -91,7 +91,7 @@ There is exactly one journal per Trip. It is not split by member. A "member's le
 Balance(member) = SUM(Posting.amount) WHERE memberId = member
 ```
 
-Any stored "balance" value (e.g. a `BalanceSnapshot` cache) is a **disposable projection**. It may be wrong, stale, or deleted without loss of information, because it can always be rebuilt from Postings. No code path may write to a balance field except a rebuild/cache job, and no code path may trust a cached balance without the ability to recompute and compare it.
+Balances are computed live from Posting rows on every read. There is no stored balance or snapshot cache table to fall out of sync; the Postings journal is the single source of truth.
 
 ### 3.3 History is immutable
 
@@ -151,7 +151,7 @@ Any "A owes B, B owes C → suggest A pays C" simplification is a **read-model /
 
 - [ ] Every Business Event has ≥1 Posting, and postings sum to exactly 0.
 - [ ] Every Posting references exactly one valid Member and one valid Business Event.
-- [ ] No Posting or Business Event row is ever updated after creation (append-only at the database level, ideally enforced with revoked UPDATE/DELETE privileges on those tables).
+- [ ] No Posting or Business Event row is ever updated after creation (append-only at the database level via triggers; conditional revoked UPDATE/DELETE privileges on `app_runtime` add defense in depth when that role exists).
 - [ ] Every `REFUND` event has a valid `refundOfId` pointing to a real prior event.
 - [ ] A member's displayed balance always equals `SUM(Posting.amount)` for that member — any cached value must be reconcilable to this on demand.
 

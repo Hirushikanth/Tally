@@ -10,7 +10,16 @@ export const apiClient = axios.create({
   },
 });
 
-const AUTH_EXEMPT_URLS = ['/auth/login', '/auth/register', '/auth/refresh'];
+// Public auth endpoints where a 401 is an expected form error, not an expired
+// session: do not attempt refresh or redirect to /login.
+const AUTH_EXEMPT_URLS = [
+  '/auth/login',
+  '/auth/register',
+  '/auth/refresh',
+  '/auth/forgot-password',
+  '/auth/verify-answers',
+  '/auth/reset-password',
+];
 
 // ── Request interceptor: inject JWT from Zustand auth store ──
 apiClient.interceptors.request.use(

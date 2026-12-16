@@ -92,7 +92,7 @@ export interface SuccessResponse {
 
 // --- Trips ---
 
-export type TripStatus = 'ACTIVE' | 'ARCHIVED' | 'SETTLED';
+export type TripStatus = 'ACTIVE' | 'ARCHIVED';
 export type MemberRole = 'OWNER' | 'ADMIN' | 'MEMBER' | 'VIEWER';
 export type BusinessEventType =
   | 'SHARED_EXPENSE'
@@ -207,7 +207,6 @@ export interface CreateRefundDto {
 }
 
 export interface CreateAdjustmentDto {
-  amount: number;
   allocations: { memberId: string; amount: number }[];
   category?: string;
   notes?: string;

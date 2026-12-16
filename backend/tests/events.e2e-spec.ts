@@ -72,7 +72,7 @@ describe('Phase 4 — Business Event APIs E2E', () => {
 
   beforeEach(async () => {
     await prisma.$executeRawUnsafe(
-      `TRUNCATE TABLE "Posting", "Attachment", "BusinessEvent", "BalanceSnapshot", "Member", "Trip", "User" CASCADE;`,
+      `TRUNCATE TABLE "Posting", "Attachment", "BusinessEvent", "Member", "Trip", "User" CASCADE;`,
     );
 
     // Register Users (+ login for tokens — registration no longer creates a session)
@@ -250,6 +250,28 @@ describe('Phase 4 — Business Event APIs E2E', () => {
           split: {
             method: 'EQUAL',
             participantIds: [hirushiMemberId],
+          },
+        })
+        .expect(400);
+    });
+
+    it('returns 400 if a member ID belongs to a different trip', async () => {
+      const otherTrip = await supertest(app.getHttpServer())
+        .post('/trips')
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ name: 'Another Trip' })
+        .expect(201);
+      const foreignMemberId = otherTrip.body.members[0].id as string;
+
+      await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/shared-expense`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({
+          amount: 5000,
+          payers: [{ memberId: foreignMemberId, amountPaid: 5000 }],
+          split: {
+            method: 'EQUAL',
+            participantIds: [foreignMemberId],
           },
         })
         .expect(400);
@@ -540,34 +562,160 @@ describe('Phase 4 — Business Event APIs E2E', () => {
         })
         .expect(404);
     });
+
+    it('returns 404 when the refund source belongs to another trip', async () => {
+      const otherTrip = await supertest(app.getHttpServer())
+        .post('/trips')
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ name: 'Another Trip' })
+        .expect(201);
+      const otherTripId = otherTrip.body.id as string;
+      const otherTripOwnerMemberId = otherTrip.body.members[0].id as string;
+      const otherTripKasun = await supertest(app.getHttpServer())
+        .post(`/trips/${otherTripId}/members`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ email: 'kasun@example.com', role: 'MEMBER' })
+        .expect(201);
+      const otherTripLoan = await supertest(app.getHttpServer())
+        .post(`/trips/${otherTripId}/events/loan`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({
+          lenderMemberId: otherTripOwnerMemberId,
+          borrowerMemberId: otherTripKasun.body.id,
+          amount: 1000,
+        })
+        .expect(201);
+
+      await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/refund`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({
+          refundOfId: otherTripLoan.body.id,
+          refundAmount: 500,
+        })
+        .expect(404);
+    });
+
+    it('returns 400 for refunds of disallowed source event types', async () => {
+      const repayment = await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/cash-movement`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({
+          cashPayerMemberId: hirushiMemberId,
+          cashReceiverMemberId: kasunMemberId,
+          amount: 1000,
+          type: 'REPAYMENT',
+        })
+        .expect(201);
+
+      await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/refund`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({
+          refundOfId: repayment.body.id,
+          refundAmount: 500,
+        })
+        .expect(400);
+    });
+
+    it('enforces the cumulative refund cap across multiple partial refunds', async () => {
+      const original = await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/shared-expense`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({
+          amount: 1000,
+          payers: [{ memberId: hirushiMemberId, amountPaid: 1000 }],
+          split: {
+            method: 'EQUAL',
+            participantIds: [hirushiMemberId, kasunMemberId],
+          },
+        })
+        .expect(201);
+      const originalEventId = original.body.id as string;
+
+      await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/refund`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ refundOfId: originalEventId, refundAmount: 600 })
+        .expect(201);
+
+      await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/refund`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ refundOfId: originalEventId, refundAmount: 500 })
+        .expect(400);
+
+      await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/refund`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ refundOfId: originalEventId, refundAmount: 400 })
+        .expect(201);
+
+      await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/refund`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ refundOfId: originalEventId, refundAmount: 1 })
+        .expect(400);
+    });
   });
 
   // ─── 5. Adjustment ─────────────────────────────────────────────────────────
 
   describe('POST /trips/:tripId/events/adjustment', () => {
-    it('allows ADMIN/OWNER to record an ADJUSTMENT event', async () => {
+    it('derives the adjustment amount from the total positive posting movement when amount is omitted', async () => {
       const res = await supertest(app.getHttpServer())
         .post(`/trips/${tripId}/events/adjustment`)
         .set('Authorization', `Bearer ${ownerToken}`)
         .send({
-          amount: 1500,
           postings: [
-            { memberId: hirushiMemberId, amount: 1500 },
-            { memberId: kasunMemberId, amount: -1500 },
+            { memberId: hirushiMemberId, amount: 900 },
+            { memberId: kasunMemberId, amount: 600 },
+            { memberId: amalMemberId, amount: -1500 },
           ],
           notes: 'Manual balance correction',
         })
         .expect(201);
 
       expect(res.body.type).toBe('ADJUSTMENT');
+      expect(res.body.amount).toBe(1500);
+      expect(res.body.metadata).toEqual({
+        allocations: [
+          { memberId: hirushiMemberId, amount: 900 },
+          { memberId: kasunMemberId, amount: 600 },
+          { memberId: amalMemberId, amount: -1500 },
+        ],
+      });
     });
+
+    it.each([1500, 9999])(
+      'rejects a caller-supplied amount (%i), even when it matches the postings',
+      async (suppliedAmount) => {
+        const res = await supertest(app.getHttpServer())
+          .post(`/trips/${tripId}/events/adjustment`)
+          .set('Authorization', `Bearer ${ownerToken}`)
+          .send({
+            amount: suppliedAmount,
+            postings: [
+              { memberId: hirushiMemberId, amount: 1500 },
+              { memberId: kasunMemberId, amount: -1500 },
+            ],
+          })
+          .expect(400);
+
+        expect(JSON.stringify(res.body.message)).toContain('amount');
+        expect(
+          await prisma.businessEvent.count({
+            where: { tripId, type: 'ADJUSTMENT' },
+          }),
+        ).toBe(0);
+      },
+    );
 
     it('returns 403 if normal MEMBER tries to create an ADJUSTMENT', async () => {
       await supertest(app.getHttpServer())
         .post(`/trips/${tripId}/events/adjustment`)
         .set('Authorization', `Bearer ${memberToken}`)
         .send({
-          amount: 1500,
           postings: [
             { memberId: hirushiMemberId, amount: 1500 },
             { memberId: kasunMemberId, amount: -1500 },
@@ -581,13 +729,32 @@ describe('Phase 4 — Business Event APIs E2E', () => {
         .post(`/trips/${tripId}/events/adjustment`)
         .set('Authorization', `Bearer ${ownerToken}`)
         .send({
-          amount: 1500,
           postings: [
             { memberId: hirushiMemberId, amount: 1500 },
             { memberId: kasunMemberId, amount: -1000 }, // sum = +500 != 0
           ],
         })
         .expect(422);
+    });
+
+    it('returns 400 if an adjustment posting member belongs to another trip', async () => {
+      const otherTrip = await supertest(app.getHttpServer())
+        .post('/trips')
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ name: 'Another Trip' })
+        .expect(201);
+      const foreignMemberId = otherTrip.body.members[0].id as string;
+
+      await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/adjustment`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({
+          postings: [
+            { memberId: hirushiMemberId, amount: 1500 },
+            { memberId: foreignMemberId, amount: -1500 },
+          ],
+        })
+        .expect(400);
     });
   });
 

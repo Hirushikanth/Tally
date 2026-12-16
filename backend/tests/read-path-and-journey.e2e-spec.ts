@@ -6,8 +6,8 @@ import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/common/prisma/prisma.service';
 
 /**
- * Phase 9 E2E: full user journey + read path (balances, ledger, settlements,
- * snapshot rebuild) + additional rejection paths, per docs/planning/DEVELOPMENT_TIMELINE.md
+ * Phase 9 E2E: full user journey + read path (balances, ledger, settlements)
+ * + additional rejection paths, per docs/planning/DEVELOPMENT_TIMELINE.md
  * Phase 9 and docs/architecture/PROJECT_CONTEXT.md §14 (Definition of Done).
  * Runs against the real tally_test PostgreSQL database.
  */
@@ -86,7 +86,7 @@ describe('Phase 9 — Full Journey & Read Path E2E', () => {
 
   beforeEach(async () => {
     await prisma.$executeRawUnsafe(
-      `TRUNCATE TABLE "Posting", "Attachment", "BusinessEvent", "BalanceSnapshot", "Member", "Trip", "User" CASCADE;`,
+      `TRUNCATE TABLE "Posting", "Attachment", "BusinessEvent", "Member", "Trip", "User" CASCADE;`,
     );
 
     ownerToken = await register('Hirushi', 'hirushi@example.com');
@@ -329,7 +329,6 @@ describe('Phase 9 — Full Journey & Read Path E2E', () => {
 
       const postingsBefore = await prisma.posting.count();
       const eventsBefore = await prisma.businessEvent.count();
-      const snapshotsBefore = await prisma.balanceSnapshot.count();
 
       const res = await supertest(app.getHttpServer())
         .get(`/trips/${tripId}/settlements/suggestions`)
@@ -354,7 +353,6 @@ describe('Phase 9 — Full Journey & Read Path E2E', () => {
       // Zero-write proof: nothing was persisted by the suggestion read-model
       expect(await prisma.posting.count()).toBe(postingsBefore);
       expect(await prisma.businessEvent.count()).toBe(eventsBefore);
-      expect(await prisma.balanceSnapshot.count()).toBe(snapshotsBefore);
     });
 
     it('returns an empty list when everyone is settled up', async () => {
@@ -363,44 +361,6 @@ describe('Phase 9 — Full Journey & Read Path E2E', () => {
         .set('Authorization', `Bearer ${memberToken}`)
         .expect(200);
       expect(res.body.suggestedSettlements).toEqual([]);
-    });
-  });
-
-  // ─── 3. BalanceSnapshot rebuild (ADMIN/OWNER only) ─────────────────────────
-
-  describe('POST /trips/:tripId/ledger/rebuild-snapshots', () => {
-    it('rebuilds snapshots that reconcile to live posting sums', async () => {
-      await supertest(app.getHttpServer())
-        .post(`/trips/${tripId}/events/loan`)
-        .set('Authorization', `Bearer ${memberToken}`)
-        .send({
-          lenderMemberId: kasunMemberId,
-          borrowerMemberId: amalMemberId,
-          amount: 2500,
-        })
-        .expect(201);
-
-      const res = await supertest(app.getHttpServer())
-        .post(`/trips/${tripId}/ledger/rebuild-snapshots`)
-        .set('Authorization', `Bearer ${ownerToken}`)
-        .expect(200);
-
-      expect(res.body.rebuiltCount).toBe(5);
-
-      const snapshots = await prisma.balanceSnapshot.findMany();
-      expect(snapshots).toHaveLength(5);
-
-      const snapshotMap = new Map(snapshots.map((s) => [s.memberId, s.balance]));
-      expect(snapshotMap.get(kasunMemberId)).toBe(2500);
-      expect(snapshotMap.get(amalMemberId)).toBe(-2500);
-      expect(snapshotMap.get(hirushiMemberId)).toBe(0);
-    });
-
-    it('returns 403 when a plain MEMBER attempts a rebuild', async () => {
-      await supertest(app.getHttpServer())
-        .post(`/trips/${tripId}/ledger/rebuild-snapshots`)
-        .set('Authorization', `Bearer ${memberToken}`)
-        .expect(403);
     });
   });
 
