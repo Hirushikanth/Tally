@@ -59,7 +59,7 @@ See [`ACCOUNTING.md`](docs/accounting/ACCOUNTING.md) (the accounting constitutio
 │   │   ├── members/         members API
 │   │   ├── events/          business events (controller → service → repository)
 │   │   ├── posting-engine/  pure accounting core — no Nest, no Prisma
-│   │   ├── ledger/          read path: balances, member ledger, snapshot rebuild
+│   │   ├── ledger/          read path: live balances, member ledger
 │   │   ├── settlements/     settlement suggestion service (read-model only)
 │   │   └── common/          Prisma client, domain error filter
 │   ├── prisma/
@@ -190,7 +190,7 @@ record, and [`DEPLOYMENT.md`](docs/operations/DEPLOYMENT.md) for the deploy runb
 - Foundation, Posting Engine, persistence layer with DB-enforced invariants
 - Auth (JWT access + refresh rotation), Trips/Members APIs, all six Business
   Event types
-- Read path: balances, member ledger, settlement suggestions, balance snapshot
+- Read path: live balances, member ledger, settlement suggestions
 - Frontend features: expense/loan/payment forms, dashboard, balances, ledger view
 - Visual design pass: dark glassmorphism theme, responsive mobile layout,
   CSS animations (self-hosted fonts, reduced-motion aware)

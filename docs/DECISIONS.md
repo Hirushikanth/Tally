@@ -4,7 +4,7 @@ Architecture Decision Records (ADRs) for deliberate choices and divergences from
 earlier plans or architecture docs. Each entry records the decision, context,
 and consequences.
 
-The remaining Phase 0 decisions (D2–D5, D7) are tracked in
+The remaining Phase 0 decisions (D3–D5, D7) are tracked in
 [the v1.1 readiness plan](planning/FEATURE_READINESS_PLAN.md) and will be
 recorded here during the Phase 2 documentation sweep.
 
@@ -57,6 +57,46 @@ privilege revokes cannot restrict an owner or superuser connection.
 - The migration test exercises both the role-absent no-op path and the
   role-present revoke path (including idempotent re-run), without depending on
   production.
+
+---
+
+## D2 — Remove `BalanceSnapshot`
+
+- **Status:** Accepted — 2026-12-16
+- **Area:** Ledger read model, database schema, API surface
+
+### Context
+
+`BalanceSnapshot` was a materialized cache of per-member balances, rebuilt from
+`Posting` rows through `POST /trips/:tripId/ledger/rebuild-snapshots`. Reads
+already computed balances live from `SUM(Posting.amount)`, so the cache added a
+table, an endpoint, and maintenance surface without being used as a read source.
+It also risked documenting or implying a stored balance that did not match the
+append-only journal.
+
+### Decision
+
+1. **Remove the model and table.** Delete `BalanceSnapshot` from
+   `schema.prisma` and drop the `"BalanceSnapshot"` table in an idempotent
+   migration (`DROP TABLE IF EXISTS`). Member balances remain live projections
+   of `Posting` rows.
+2. **Remove the rebuild endpoint and service path.** Delete
+   `POST /trips/:tripId/ledger/rebuild-snapshots` and
+   `LedgerService.rebuildBalanceSnapshots`, along with related tests, mocks,
+   fixtures, and test truncate statements.
+3. **Update current-behavior docs.** Remove cache/snapshot claims and rebuild
+   endpoint references from the ledger/architecture docs and README so they
+   describe live balance derivation only. Historical planning timelines and
+   backup "snapshot" terminology are out of scope.
+
+### Consequences
+
+- There is one fewer table and write path; balances are always computed from
+  the ledger on read.
+- Clients can no longer rebuild snapshots, and an archived-trip rebuild test is
+  no longer applicable.
+- Existing databases lose only the disposable cache table; no ledger data is
+  affected.
 
 ---
 

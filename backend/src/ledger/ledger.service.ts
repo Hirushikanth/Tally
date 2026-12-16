@@ -7,7 +7,6 @@ import {
   Paginated,
 } from '../common/pagination/paginate';
 import { PaginationQueryDto } from '../common/pagination/pagination.dto';
-import { assertTripWritable } from '../trips/trip-writable';
 
 export interface MemberBalanceDto {
   memberId: string;
@@ -275,53 +274,5 @@ export class LedgerService {
     ]);
 
     return paginate(items, total, page, pageSize);
-  }
-
-  /**
-   * Rebuilds BalanceSnapshot projection table from ground-truth Postings.
-   */
-  async rebuildBalanceSnapshots(tripId?: string) {
-    if (tripId) {
-      await assertTripWritable(this.prisma, tripId);
-    }
-
-    const members = await this.prisma.member.findMany({
-      where: tripId ? { tripId, leftAt: null } : { leftAt: null },
-      select: { id: true },
-    });
-
-    const postingSums = await this.prisma.posting.groupBy({
-      by: ['memberId'],
-      where: tripId ? { member: { tripId } } : undefined,
-      _sum: { amount: true },
-    });
-
-    const postingMap = new Map<string, number>();
-    for (const ps of postingSums) {
-      postingMap.set(ps.memberId, ps._sum.amount ?? 0);
-    }
-
-    const now = new Date();
-    await this.prisma.$transaction(
-      members.map((m) =>
-        this.prisma.balanceSnapshot.upsert({
-          where: { memberId: m.id },
-          create: {
-            memberId: m.id,
-            balance: postingMap.get(m.id) ?? 0,
-            computedAt: now,
-          },
-          update: {
-            balance: postingMap.get(m.id) ?? 0,
-            computedAt: now,
-          },
-        }),
-      ),
-    );
-
-    return {
-      rebuiltCount: members.length,
-      computedAt: now,
-    };
   }
 }

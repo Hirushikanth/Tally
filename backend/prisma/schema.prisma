@@ -130,8 +130,7 @@ model Member {
   joinedAt DateTime   @default(now())
   leftAt   DateTime?
 
-  postings        Posting[]
-  balanceSnapshot BalanceSnapshot?
+  postings Posting[]
 
   @@unique([tripId, userId])
 }
@@ -202,15 +201,4 @@ model Posting {
 
   @@index([memberId])
   @@index([businessEventId])
-}
-
-// ------------------------------------------------------------
-// Balance — materialized cache ONLY. Always rebuildable from Postings.
-// ------------------------------------------------------------
-
-model BalanceSnapshot {
-  memberId   String   @id
-  member     Member   @relation(fields: [memberId], references: [id])
-  balance    Int
-  computedAt DateTime @default(now())
 }

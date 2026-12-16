@@ -69,7 +69,7 @@ describe('Phase 3 — Auth, Trips & Members E2E', () => {
 
   beforeEach(async () => {
     await prisma.$executeRawUnsafe(
-      `TRUNCATE TABLE "Posting", "Attachment", "BusinessEvent", "BalanceSnapshot", "Member", "Trip", "User", "RefreshToken", "SecurityQuestion", "PasswordResetToken" CASCADE;`,
+      `TRUNCATE TABLE "Posting", "Attachment", "BusinessEvent", "Member", "Trip", "User", "RefreshToken", "SecurityQuestion", "PasswordResetToken" CASCADE;`,
     );
   });
 
@@ -1405,15 +1405,6 @@ describe('Phase 3 — Auth, Trips & Members E2E', () => {
         .set('Authorization', `Bearer ${aliceToken}`)
         .expect(200);
       expect(members.body).toHaveLength(2);
-    });
-
-    it('rejects snapshot rebuild on an archived trip', async () => {
-      const res = await supertest(app.getHttpServer())
-        .post(`/trips/${tripId}/ledger/rebuild-snapshots`)
-        .set('Authorization', `Bearer ${aliceToken}`)
-        .expect(409);
-      expect(res.body.message).toBe('Trip is archived and read-only');
-      expect(await prisma.balanceSnapshot.count()).toBe(0);
     });
 
     it('archives idempotently and keeps read routes available', async () => {

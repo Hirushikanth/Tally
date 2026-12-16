@@ -91,7 +91,7 @@ There is exactly one journal per Trip. It is not split by member. A "member's le
 Balance(member) = SUM(Posting.amount) WHERE memberId = member
 ```
 
-Any stored "balance" value (e.g. a `BalanceSnapshot` cache) is a **disposable projection**. It may be wrong, stale, or deleted without loss of information, because it can always be rebuilt from Postings. No code path may write to a balance field except a rebuild/cache job, and no code path may trust a cached balance without the ability to recompute and compare it.
+Balances are computed live from Posting rows on every read. There is no stored balance or snapshot cache table to fall out of sync; the Postings journal is the single source of truth.
 
 ### 3.3 History is immutable
 

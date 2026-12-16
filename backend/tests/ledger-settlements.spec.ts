@@ -1,5 +1,5 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
-import { MemberRole, TripStatus } from '@prisma/client';
+import { NotFoundException } from '@nestjs/common';
+import { MemberRole } from '@prisma/client';
 import { PrismaService } from '../src/common/prisma/prisma.service';
 import {
   LedgerService,
@@ -213,9 +213,6 @@ describe('Phase 5 — Read Path & Debt Simplification', () => {
           findMany: jest.fn(),
           count: jest.fn(),
           aggregate: jest.fn(),
-        },
-        balanceSnapshot: {
-          upsert: jest.fn(),
         },
         $transaction: jest.fn((promises) => Promise.all(promises)),
       };
@@ -434,41 +431,6 @@ describe('Phase 5 — Read Path & Debt Simplification', () => {
         await expect(
           service.getMemberLedger('trip-1', 'invalid-member'),
         ).rejects.toThrow(NotFoundException);
-      });
-    });
-
-    describe('rebuildBalanceSnapshots', () => {
-      it('recomputes balance snapshots for all members', async () => {
-        mockPrisma.trip.findUnique.mockResolvedValue({
-          status: TripStatus.ACTIVE,
-        });
-        mockPrisma.member.findMany.mockResolvedValue([
-          { id: 'm1' },
-          { id: 'm2' },
-        ]);
-
-        mockPrisma.posting.groupBy.mockResolvedValue([
-          { memberId: 'm1', _sum: { amount: 5000 } },
-          { memberId: 'm2', _sum: { amount: -5000 } },
-        ]);
-
-        mockPrisma.balanceSnapshot.upsert.mockResolvedValue({});
-
-        const result = await service.rebuildBalanceSnapshots('trip-1');
-
-        expect(result.rebuiltCount).toBe(2);
-        expect(mockPrisma.balanceSnapshot.upsert).toHaveBeenCalledTimes(2);
-      });
-
-      it('rejects rebuilding snapshots for an archived trip', async () => {
-        mockPrisma.trip.findUnique.mockResolvedValue({
-          status: TripStatus.ARCHIVED,
-        });
-
-        await expect(service.rebuildBalanceSnapshots('trip-1')).rejects.toThrow(
-          ConflictException,
-        );
-        expect(mockPrisma.balanceSnapshot.upsert).not.toHaveBeenCalled();
       });
     });
   });

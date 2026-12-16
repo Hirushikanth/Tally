@@ -72,7 +72,7 @@ describe('Phase 4 — Business Event APIs E2E', () => {
 
   beforeEach(async () => {
     await prisma.$executeRawUnsafe(
-      `TRUNCATE TABLE "Posting", "Attachment", "BusinessEvent", "BalanceSnapshot", "Member", "Trip", "User" CASCADE;`,
+      `TRUNCATE TABLE "Posting", "Attachment", "BusinessEvent", "Member", "Trip", "User" CASCADE;`,
     );
 
     // Register Users (+ login for tokens — registration no longer creates a session)

@@ -51,7 +51,7 @@ These goals are ordered deliberately — when in doubt, correctness wins over de
                                                           ▼
 ┌─────────────────────────────────────────────────────────────────────┐
 │                     POSTGRESQL (Neon, serverless)                   │
-│   BusinessEvent · Posting · Member · Trip · BalanceSnapshot          │
+│   BusinessEvent · Posting · Member · Trip                            │
 │   + constraint triggers enforcing zero-sum & append-only            │
 │   (see migration_enforce_invariants.sql)                            │
 └─────────────────────────────────────────────────────────────────────┘
@@ -151,10 +151,9 @@ This is the *only* path by which a Posting is ever created. There is no admin pa
 
 Reads are architecturally simpler and deliberately kept separate from the write path (a lightweight CQRS split, without the full ceremony of a separate read database):
 
-- **Member balance** = `SELECT SUM(amount) FROM "Posting" WHERE "memberId" = X`, optionally served from `BalanceSnapshot` for speed, always reconcilable against the live sum (docs/accounting/ACCOUNTING.md §3.2).
+- **Member balance** = `SELECT SUM(amount) FROM "Posting" WHERE "memberId" = X`, computed live from Postings (docs/accounting/ACCOUNTING.md §3.2).
 - **Member ledger view** = `SELECT * FROM "Posting" WHERE "memberId" = X ORDER BY "createdAt"`, joined to `BusinessEvent` for display context. This *is* "the member's ledger" — a filtered query, not a separate stored structure (§3.1 of docs/accounting/ACCOUNTING.md).
 - **Debt simplification / settlement suggestions** = computed on demand from current balances, never persisted as a transaction unless the user actually acts on it (docs/accounting/ACCOUNTING.md §3.7). This lives in its own `SettlementSuggestionService`, which reads balances but never writes postings.
-- **BalanceSnapshot rebuild job** = a scheduled/triggerable job that recomputes and overwrites the cache table from `Posting`. It's the only code path allowed to write to `BalanceSnapshot`, and it's safe to run at any time or delete the whole table, because it's a pure projection.
 
 ---
 

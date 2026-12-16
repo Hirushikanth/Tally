@@ -64,7 +64,7 @@ These were actively chosen, not defaulted into — do not "helpfully" add scope 
 - **Business Event** — the *only* way a financial fact enters the system. An immutable record of something that happened in the real world, described in human/business terms (never accounting terms: no "debit," "credit," "account" anywhere near a Business Event). See §7 for the exhaustive list of types.
 - **Posting** — a single signed amount attributed to one Member, produced by the Posting Engine from a Business Event. The `Posting` table **is** the unified ledger/journal.
 - **Ledger** — not a separate stored structure. "A member's ledger" = all Postings where `memberId = X`, ordered by time. It is a filtered *view*, not a table per member.
-- **Balance** — `SUM(Posting.amount)` for a given member. Never stored as ground truth; may be cached (`BalanceSnapshot`) but the cache must always be reconcilable to this sum on demand.
+- **Balance** — `SUM(Posting.amount)` for a given member. Always computed live from Postings, never stored as a separate balance record.
 - **Posting Engine** — the pure-function accounting core that turns a Business Event's financial facts into a balanced array of Postings. Has no database access, no HTTP awareness, no side effects.
 - **Settlement Suggestion** — a computed, non-persisted recommendation (e.g. "A should pay C $50 to simplify debts"). Never a Business Event. Becomes real only if a user records an actual `SETTLEMENT` event for the suggested payment.
 - **Chart of Accounts** — in this system, reduced to a single account type: the Member Account. See §6.
@@ -184,7 +184,6 @@ Member        — a User's participation in one Trip (id, tripId, userId, joined
 BusinessEvent — the human-facing "what happened" record (id, tripId, type, notes, category?, amount, createdBy, createdAt, refundOfId?)
 Attachment    — receipts/images/PDFs linked to a BusinessEvent
 Posting       — the accounting-facing "what moved" record (id, businessEventId, memberId, amount [signed, minor units], createdAt)
-BalanceSnapshot — disposable cache (memberId, balance, computedAt) — rebuildable from Posting at any time
 ```
 
 ### 9.2 Key Relationships
@@ -194,7 +193,6 @@ BalanceSnapshot — disposable cache (memberId, balance, computedAt) — rebuild
 - `BusinessEvent 1—N Posting` — every event produces one or more Postings.
 - `BusinessEvent 0—1 BusinessEvent` (self-relation, `refundOfId`) — a `REFUND` event points back at the original event it reverses.
 - `Member 1—N Posting` — a member's ledger is `Posting` filtered by `memberId`.
-- `Member 0—1 BalanceSnapshot` — cached balance, always rebuildable.
 
 ### 9.3 Full Prisma Schema
 
@@ -248,7 +246,6 @@ model Member {
   joinedAt        DateTime  @default(now())
   leftAt          DateTime?
   postings        Posting[]
-  balanceSnapshot BalanceSnapshot?
 
   @@unique([tripId, userId])
 }
@@ -303,13 +300,6 @@ model Posting {
   @@index([memberId])
   @@index([businessEventId])
 }
-
-model BalanceSnapshot {
-  memberId   String   @id
-  member     Member   @relation(fields: [memberId], references: [id])
-  balance    Int
-  computedAt DateTime @default(now())
-}
 ```
 
 ### 9.4 Database-Level Invariant Enforcement
@@ -356,10 +346,9 @@ This is the **only** path by which a Posting is ever created — no admin panel,
 
 ### 10.3 Read Paths (lightweight CQRS split, no full event-sourcing ceremony)
 
-- **Balance:** `SUM(Posting.amount)` per member, servable from `BalanceSnapshot` cache, always reconcilable to the live sum.
+- **Balance:** `SUM(Posting.amount)` per member, computed live from Postings.
 - **Ledger view:** `Posting` filtered by `memberId`, joined to `BusinessEvent`, ordered by time.
 - **Settlement suggestions:** computed on demand in a dedicated `SettlementSuggestionService` that reads balances but never writes postings.
-- **BalanceSnapshot rebuild:** a scheduled/triggerable job, the only writer to that table.
 
 ### 10.4 Permissions Model
 
