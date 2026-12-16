@@ -4,7 +4,7 @@ Architecture Decision Records (ADRs) for deliberate choices and divergences from
 earlier plans or architecture docs. Each entry records the decision, context,
 and consequences.
 
-The remaining Phase 0 decisions (D3–D5, D7) are tracked in
+The remaining Phase 0 decisions (D4–D5, D7) are tracked in
 [the v1.1 readiness plan](planning/FEATURE_READINESS_PLAN.md) and will be
 recorded here during the Phase 2 documentation sweep.
 
@@ -97,6 +97,39 @@ append-only journal.
   no longer applicable.
 - Existing databases lose only the disposable cache table; no ledger data is
   affected.
+
+---
+
+## D3 — Node 24 runtime
+
+- **Status:** Accepted — 2026-12-16
+- **Area:** Build/runtime toolchain, Docker images, package metadata
+
+### Context
+
+The repository already standardised on Node 24 in `.nvmrc`, CI and deploy
+workflows (`actions/setup-node` with `node-version: 24`), README, and
+CONTRIBUTING. However, both Dockerfiles still built and ran on
+`node:22-alpine`, and the root `engines.node` field allowed `>=20`. That left
+Docker and Render/local installs on a different runtime than the documented and
+CI-tested version.
+
+### Decision
+
+1. **Use `node:24-alpine` in all Docker stages.** Update the backend builder
+   and runner stages and the frontend builder stage to Node 24 Alpine.
+2. **Align the root package engine.** Set `engines.node` to `>=24` so package
+   metadata matches the documented runtime.
+3. **Keep the rest of the docs sweep out of scope.** README, CONTRIBUTING,
+   `.nvmrc`, CI, and deploy workflows already declare Node 24; historical
+   planning documents are left as written.
+
+### Consequences
+
+- Docker and CI now build and run on the same Node major version.
+- Node 20/22 are no longer declared as supported runtimes by `engines`.
+- Local Node 24 builds and Docker image builds were used for verification; no
+  production deploy was performed.
 
 ---
 
