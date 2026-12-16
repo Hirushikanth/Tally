@@ -6,6 +6,7 @@ import { useUIStore } from '@/store/ui.store';
 import { Button } from '@/components/common/Button';
 import { Modal } from '@/components/common/Modal';
 import { getApiErrorMessage } from '@/api/errors';
+import { currencySymbol } from '@/lib/utils';
 import type { TripMember } from '@/api/types';
 import './Modals.css';
 
@@ -71,45 +72,47 @@ export function AddLoanModal({ open, tripId, members, currency, currentMemberId,
   return (
     <Modal open={open} onClose={onClose} title="Record a loan">
       <form className="modal-form" onSubmit={handleSubmit(onSubmit)} noValidate>
-          <div className="form-group">
-            <label className="form-label" htmlFor="loan-lender">
-              Who lent the money
-            </label>
-            <select
-              id="loan-lender"
-              className="form-select"
-              {...register('lenderMemberId')}
-            >
-              {members.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.user.name}
-                </option>
-              ))}
-            </select>
-            {errors.lenderMemberId && (
-              <span className="form-error">{errors.lenderMemberId.message}</span>
-            )}
-          </div>
+          <div className="form-row">
+            <div className="form-group">
+              <label className="form-label" htmlFor="loan-lender">
+                Who lent the money
+              </label>
+              <select
+                id="loan-lender"
+                className="form-select"
+                {...register('lenderMemberId')}
+              >
+                {members.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.user.name}
+                  </option>
+                ))}
+              </select>
+              {errors.lenderMemberId && (
+                <span className="form-error" role="alert">{errors.lenderMemberId.message}</span>
+              )}
+            </div>
 
-          <div className="form-group">
-            <label className="form-label" htmlFor="loan-borrower">
-              Who borrowed
-            </label>
-            <select
-              id="loan-borrower"
-              className="form-select"
-              {...register('borrowerMemberId')}
-            >
-              <option value="">Select borrower</option>
-              {members.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.user.name}
-                </option>
-              ))}
-            </select>
-            {errors.borrowerMemberId && (
-              <span className="form-error">{errors.borrowerMemberId.message}</span>
-            )}
+            <div className="form-group">
+              <label className="form-label" htmlFor="loan-borrower">
+                Who borrowed
+              </label>
+              <select
+                id="loan-borrower"
+                className="form-select"
+                {...register('borrowerMemberId')}
+              >
+                <option value="">Select borrower</option>
+                {members.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.user.name}
+                  </option>
+                ))}
+              </select>
+              {errors.borrowerMemberId && (
+                <span className="form-error" role="alert">{errors.borrowerMemberId.message}</span>
+              )}
+            </div>
           </div>
 
           <div className="form-group">
@@ -117,7 +120,7 @@ export function AddLoanModal({ open, tripId, members, currency, currentMemberId,
               Amount ({currency})
             </label>
             <div className="amount-input-wrap">
-              <span className="amount-prefix">Rs</span>
+              <span className="amount-prefix">{currencySymbol(currency)}</span>
               <input
                 id="loan-amount"
                 type="number"
@@ -125,18 +128,17 @@ export function AddLoanModal({ open, tripId, members, currency, currentMemberId,
                 min="0"
                 className={`form-input form-input-mono ${errors.amount ? 'error' : ''}`}
                 placeholder="0.00"
-                style={{ paddingLeft: 40 }}
                 {...register('amount', { valueAsNumber: true })}
               />
             </div>
             {errors.amount && (
-              <span className="form-error">{errors.amount.message}</span>
+              <span className="form-error" role="alert">{errors.amount.message}</span>
             )}
           </div>
 
           <div className="form-group">
             <label className="form-label" htmlFor="loan-notes">
-              Description <span style={{ color: 'var(--text-low)' }}>(optional)</span>
+              Description <span className="form-optional">(optional)</span>
             </label>
             <input
               id="loan-notes"

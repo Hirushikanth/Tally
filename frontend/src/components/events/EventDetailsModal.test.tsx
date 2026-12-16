@@ -173,6 +173,37 @@ describe('EventDetailsModal', () => {
     expect(sentence.textContent).toContain('Rs 100');
   });
 
+  it('formats adjustment allocations in the trip currency', () => {
+    render(
+      <EventDetailsModal
+        open
+        event={{
+          id: 'e5',
+          tripId: 't1',
+          type: 'ADJUSTMENT',
+          notes: 'Correction',
+          category: null,
+          amount: 5000,
+          createdById: 'u1',
+          createdAt: '2026-07-02T00:00:00.000Z',
+          refundOfId: null,
+          metadata: {
+            allocations: [
+              { memberId: 'm1', amount: 5000 },
+              { memberId: 'm2', amount: -5000 },
+            ],
+          },
+        }}
+        currency="USD"
+        members={members}
+        onClose={() => {}}
+      />,
+    );
+
+    expect(screen.getByText('+ USD 50.00')).toBeInTheDocument();
+    expect(screen.getByText('− USD 50.00')).toBeInTheDocument();
+  });
+
   it('closes when the close button is pressed', async () => {
     const user = userEvent.setup();
     renderModal(makeSharedExpense());

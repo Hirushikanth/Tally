@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { authApi } from '@/api/auth';
 import { useAuthStore } from '@/store/auth.store';
+import { useThemeStore } from '@/store/theme.store';
 import { Button } from '@/components/common/Button';
 import { PasswordInput } from '@/components/common/PasswordInput';
 import { getApiErrorMessage } from '@/api/errors';
@@ -68,6 +69,8 @@ type SecurityQuestionsForm = z.infer<typeof securityQuestionsSchema>;
 export function SettingsPage() {
   useDocumentTitle('Settings');
   const setAuth = useAuthStore((s) => s.setAuth);
+  const theme = useThemeStore((s) => s.theme);
+  const setTheme = useThemeStore((s) => s.setTheme);
 
   const { data: currentQuestions } = useQuery({
     queryKey: ['security-questions'],
@@ -135,8 +138,66 @@ export function SettingsPage() {
       </div>
 
       <div className="settings-grid">
+        <section className="glass settings-card settings-appearance">
+          <h2 className="settings-card-title">Appearance</h2>
+          <p className="settings-card-sub">
+            Choose the look of Tally. Your choice is saved on this device.
+          </p>
+          <div
+            className="theme-options"
+            role="group"
+            aria-label="Theme"
+          >
+            <button
+              type="button"
+              className="theme-option"
+              aria-pressed={theme === 'light'}
+              onClick={() => setTheme('light')}
+            >
+              <span
+                className="theme-swatch theme-swatch--light"
+                aria-hidden="true"
+              >
+                <span className="theme-swatch-bar theme-swatch-bar--owe" />
+                <span className="theme-swatch-bar theme-swatch-bar--owed" />
+                <span className="theme-swatch-zero" />
+              </span>
+              <span className="theme-option-text">
+                <span className="theme-option-name">Paper &amp; Copper</span>
+                <span className="theme-option-desc">Warm cream, deep teal</span>
+              </span>
+              <span className="theme-option-check" aria-hidden="true">
+                {theme === 'light' ? '✓' : ''}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="theme-option"
+              aria-pressed={theme === 'dark'}
+              onClick={() => setTheme('dark')}
+            >
+              <span
+                className="theme-swatch theme-swatch--dark"
+                aria-hidden="true"
+              >
+                <span className="theme-swatch-bar theme-swatch-bar--owe" />
+                <span className="theme-swatch-bar theme-swatch-bar--owed" />
+                <span className="theme-swatch-zero" />
+              </span>
+              <span className="theme-option-text">
+                <span className="theme-option-name">Night Teal</span>
+                <span className="theme-option-desc">Deep teal, copper glow</span>
+              </span>
+              <span className="theme-option-check" aria-hidden="true">
+                {theme === 'dark' ? '✓' : ''}
+              </span>
+            </button>
+          </div>
+        </section>
+
         <section className="glass settings-card">
-          <div className="settings-card-title">Change password</div>
+          <h2 className="settings-card-title">Change password</h2>
           <p className="settings-card-sub">
             You'll be asked for your current password first. Other devices are
             signed out.
@@ -160,7 +221,7 @@ export function SettingsPage() {
                 {...passwordForm.register('currentPassword')}
               />
               {passwordForm.formState.errors.currentPassword && (
-                <span className="form-error">
+                <span className="form-error" role="alert">
                   {passwordForm.formState.errors.currentPassword.message}
                 </span>
               )}
@@ -177,7 +238,7 @@ export function SettingsPage() {
                 {...passwordForm.register('password')}
               />
               {passwordForm.formState.errors.password && (
-                <span className="form-error">
+                <span className="form-error" role="alert">
                   {passwordForm.formState.errors.password.message}
                 </span>
               )}
@@ -196,14 +257,14 @@ export function SettingsPage() {
                 {...passwordForm.register('confirmPassword')}
               />
               {passwordForm.formState.errors.confirmPassword && (
-                <span className="form-error">
+                <span className="form-error" role="alert">
                   {passwordForm.formState.errors.confirmPassword.message}
                 </span>
               )}
             </div>
 
             {passwordError && (
-              <div className="auth-server-error">{passwordError}</div>
+              <div className="auth-server-error" role="alert">{passwordError}</div>
             )}
             {passwordSuccess && (
               <div className="auth-success" role="status">
@@ -222,7 +283,7 @@ export function SettingsPage() {
         </section>
 
         <section className="glass settings-card">
-          <div className="settings-card-title">Security questions</div>
+          <h2 className="settings-card-title">Security questions</h2>
           <p className="settings-card-sub">
             Used to recover your account if you forget your password.
           </p>
@@ -258,7 +319,7 @@ export function SettingsPage() {
                 {...questionsForm.register('currentPassword')}
               />
               {questionsForm.formState.errors.currentPassword && (
-                <span className="form-error">
+                <span className="form-error" role="alert">
                   {questionsForm.formState.errors.currentPassword.message}
                 </span>
               )}
@@ -284,7 +345,7 @@ export function SettingsPage() {
                 ))}
               </select>
               {questionsForm.formState.errors.question1 && (
-                <span className="form-error">
+                <span className="form-error" role="alert">
                   {questionsForm.formState.errors.question1.message}
                 </span>
               )}
@@ -303,7 +364,7 @@ export function SettingsPage() {
                 {...questionsForm.register('answer1')}
               />
               {questionsForm.formState.errors.answer1 && (
-                <span className="form-error">
+                <span className="form-error" role="alert">
                   {questionsForm.formState.errors.answer1.message}
                 </span>
               )}
@@ -329,7 +390,7 @@ export function SettingsPage() {
                 ))}
               </select>
               {questionsForm.formState.errors.question2 && (
-                <span className="form-error">
+                <span className="form-error" role="alert">
                   {questionsForm.formState.errors.question2.message}
                 </span>
               )}
@@ -348,14 +409,14 @@ export function SettingsPage() {
                 {...questionsForm.register('answer2')}
               />
               {questionsForm.formState.errors.answer2 && (
-                <span className="form-error">
+                <span className="form-error" role="alert">
                   {questionsForm.formState.errors.answer2.message}
                 </span>
               )}
             </div>
 
             {questionsError && (
-              <div className="auth-server-error">{questionsError}</div>
+              <div className="auth-server-error" role="alert">{questionsError}</div>
             )}
             {questionsSuccess && (
               <div className="auth-success" role="status">

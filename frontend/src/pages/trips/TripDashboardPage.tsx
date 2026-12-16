@@ -1,23 +1,25 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { useParams, Navigate } from 'react-router';
 import { useTrip } from '@/hooks/useTrips';
-import { useEvents } from '@/hooks/useEvents';
+import { useAllEvents } from '@/hooks/useEvents';
 import { useBalances } from '@/hooks/useLedger';
 import { useAuthStore } from '@/store/auth.store';
 import { useUIStore } from '@/store/ui.store';
 import { Button } from '@/components/common/Button';
-import { GlassCard } from '@/components/common/GlassCard';
-import { Avatar } from '@/components/common/Avatar';
 import { MonoAmount } from '@/components/common/MonoAmount';
 import { QueryErrorState } from '@/components/common/QueryErrorState';
+import { BalanceChart } from '@/components/ledger/BalanceChart';
 import { EventDetailsModal } from '@/components/events/EventDetailsModal';
 import { AddExpenseModal } from './modals/AddExpenseModal';
 import { AddLoanModal } from './modals/AddLoanModal';
 import { AddCashMovementModal } from './modals/AddCashMovementModal';
 import { AddMemberModal } from './modals/AddMemberModal';
-import { formatAmount, formatBalance, categoryIcon, eventTypeLabel, formatDate } from '@/lib/utils';
+import { formatAmount, eventTypeLabel, formatDate } from '@/lib/utils';
+import { categoryColor, normalizeCategoryLabel } from '@/lib/categories';
+import { getRecentEvents, summarizeSpending } from '@/lib/tripSummary';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
-import type { BusinessEvent, MemberBalanceDto } from '@/api/types';
+import type { BusinessEvent, TripMember } from '@/api/types';
 import './TripDashboardPage.css';
 
 export function TripDashboardPage() {
@@ -34,16 +36,26 @@ export function TripDashboardPage() {
   const addMemberModalOpen = useUIStore((s) => s.addMemberModalOpen);
 
   const { data: trip, isLoading: tripLoading, isError: tripError, refetch: refetchTrip } = useTrip(tripId ?? null);
-  const { data: events, isLoading: eventsLoading, isError: eventsError, refetch: refetchEvents } = useEvents(tripId ?? null);
-  const { data: balancesData, isError: balancesError, refetch: refetchBalances } = useBalances(tripId ?? null);
+  const { data: eventsData, isLoading: eventsLoading, isError: eventsError, refetch: refetchEvents } = useAllEvents(tripId ?? null);
+  const {
+    data: balancesData,
+    isLoading: balancesLoading,
+    isError: balancesError,
+    refetch: refetchBalances,
+  } = useBalances(tripId ?? null);
   useDocumentTitle(trip?.name ?? 'Trip');
+
+  const events = useMemo(() => eventsData?.items ?? [], [eventsData]);
+  const spending = useMemo(() => summarizeSpending(events), [events]);
+  const recentEvents = useMemo(() => getRecentEvents(events, 5), [events]);
 
   if (!tripId) return <Navigate to="/trips" replace />;
 
   if (tripLoading) {
     return (
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh' }}>
-        <div className="spinner spinner-lg" />
+      <div className="dashboard-loading">
+        <div className="spinner spinner-lg" aria-hidden="true" />
+        <span className="sr-only">Loading trip…</span>
       </div>
     );
   }
@@ -57,182 +69,180 @@ export function TripDashboardPage() {
     );
   }
 
-  // Find the current user's member record
+  // Find the current user's member record and backend-computed position.
   const myMember = trip.members.find((m) => m.userId === user?.id);
   const myBalance = balancesData?.balances.find((b) => b.userId === user?.id);
-  const totalSpent = events?.items.reduce((sum, e) => sum + e.amount, 0) ?? 0;
-
-  // Category breakdown from events (first page)
-  const categoryTotals = buildCategoryTotals(events?.items ?? []);
-  const maxCategory = Math.max(...Object.values(categoryTotals), 1);
-
-  // Recent events (last 5)
-  const recentEvents = [...(events?.items ?? [])]
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
-    .slice(0, 5);
-
   const memberCount = trip.members.length;
+
+  let positionLabel = 'Your position';
+  let positionValue = '—';
+  let positionTone = 'dashboard-figure-value--muted';
+
+  if (!myMember) {
+    positionValue = 'Not a member';
+  } else if (balancesLoading) {
+    positionValue = '…';
+  } else if (balancesError || !myBalance) {
+    positionValue = '—';
+  } else if (myBalance.balance > 0) {
+    positionLabel = 'You are owed';
+    positionValue = formatAmount(myBalance.balance, trip.currency);
+    positionTone = 'dashboard-figure-value--owed';
+  } else if (myBalance.balance < 0) {
+    positionLabel = 'You owe';
+    positionValue = formatAmount(Math.abs(myBalance.balance), trip.currency);
+    positionTone = 'dashboard-figure-value--owe';
+  } else {
+    positionLabel = 'You are';
+    positionValue = 'square';
+    positionTone = '';
+  }
 
   return (
     <div className="dashboard">
       {/* Top bar */}
       <div className="dashboard-topbar">
-        <div>
+        <div className="dashboard-heading">
           <h1 className="dashboard-title">{trip.name}</h1>
-          <div className="dashboard-sub">
-            {memberCount} traveler{memberCount !== 1 ? 's' : ''}
+          <p className="dashboard-sub">
+            <span>
+              {memberCount} traveler{memberCount !== 1 ? 's' : ''}
+            </span>
+            <span className="dashboard-sep" aria-hidden="true">
+              ·
+            </span>
+            <span>{trip.currency}</span>
             {trip.description && (
               <>
-                <span className="dashboard-sep">·</span>
+                <span className="dashboard-sep" aria-hidden="true">
+                  ·
+                </span>
                 <span>{trip.description}</span>
               </>
             )}
-            <span className="dashboard-sep">·</span>
-            <span style={{ color: 'var(--text-low)' }}>{trip.currency}</span>
-          </div>
+          </p>
         </div>
         <div className="dashboard-actions">
-          <Button onClick={() => setAddMemberModalOpen(true)}>
-            <span aria-hidden="true">👤</span> Add member
-          </Button>
-          <Button onClick={() => setAddLoanModalOpen(true)}>
-            <span aria-hidden="true">💸</span> Loan
-          </Button>
+          <Button onClick={() => setAddMemberModalOpen(true)}>Add member</Button>
+          <Button onClick={() => setAddLoanModalOpen(true)}>Loan</Button>
           <Button onClick={() => setAddCashMovementModalOpen(true)}>
-            <span aria-hidden="true">✓</span> Record payment
+            Record payment
           </Button>
           <Button variant="primary" onClick={() => setAddExpenseModalOpen(true)}>
-            + Add expense
+            Add expense
           </Button>
         </div>
       </div>
 
-      {/* Stat cards */}
-      <div className="dashboard-stats">
-        <StatCard
-          label="Total spent"
-          value={formatAmount(totalSpent, trip.currency)}
-          valueClass="gold"
-          delta={`${trip._count?.businessEvents ?? 0} expenses recorded`}
-        />
-        <StatCard
-          label="Your share"
-          value={myBalance ? formatAmount(Math.abs(myBalance.balance), trip.currency) : '—'}
-          delta={myBalance
-            ? myBalance.balance >= 0
-              ? '✓ You are owed this'
-              : 'You owe this'
-            : 'No activity yet'}
-          deltaClass={myBalance?.balance && myBalance.balance >= 0 ? 'positive' : undefined}
-        />
-        <StatCard
-          label={myBalance?.balance && myBalance.balance > 0 ? 'You are owed' : 'You owe'}
-          value={myBalance ? formatBalance(myBalance.balance) : '—'}
-          valueClass={myBalance?.balance && myBalance.balance >= 0 ? 'green' : 'red'}
-          delta={`from ${memberCount - 1} other traveler${memberCount !== 2 ? 's' : ''}`}
-        />
-        <StatCard
-          label="Members"
-          value={String(memberCount)}
-          delta={trip.members.slice(0, 3).map((m) => m.user.name.split(' ')[0]).join(', ')}
-        />
-      </div>
+      {/* Headline figures */}
+      <dl className="dashboard-figures">
+        <div className="dashboard-figure">
+          <dt>Spent together</dt>
+          <dd>
+            {eventsLoading
+              ? '…'
+              : eventsError
+              ? '—'
+              : formatAmount(spending.totalSpent, trip.currency)}
+          </dd>
+        </div>
+        <div className="dashboard-figure">
+          <dt>{positionLabel}</dt>
+          <dd className={positionTone}>{positionValue}</dd>
+        </div>
+      </dl>
 
-      {/* Content grid */}
-      <div className="dashboard-grid">
-        {/* Recent expenses panel */}
-        <GlassCard className="dashboard-panel">
-          <div className="panel-header">
-            <h3 className="panel-title">Recent expenses</h3>
-            <span className="panel-tag">{events?.total ?? 0} total</span>
-          </div>
+      {/* Where everyone stands (zero-line chart) */}
+      <BalanceChart
+        balances={balancesData?.balances ?? []}
+        totalSum={balancesData?.totalSum}
+        currentUserId={user?.id}
+        currency={trip.currency}
+        isLoading={balancesLoading}
+        isError={balancesError}
+        onRetry={() => refetchBalances()}
+      />
+
+      {/* Spending + recent activity */}
+      <div className="dashboard-two">
+        <section className="glass overview-card" aria-labelledby="spending-heading">
+          <h2 id="spending-heading">Where the money went</h2>
           {eventsLoading ? (
-            <div style={{ padding: '32px 0', display: 'flex', justifyContent: 'center' }}>
-              <div className="spinner" />
-            </div>
+            <CardLoading label="Loading spending breakdown…" />
           ) : eventsError ? (
-            <QueryErrorState
-              message="We could not load recent expenses."
+            <CardError
+              message="We could not load spending."
+              onRetry={() => refetchEvents()}
+            />
+          ) : spending.categories.length === 0 ? (
+            <p className="overview-empty">
+              No shared spending yet. Add an expense and the breakdown will
+              appear here.
+            </p>
+          ) : (
+            <>
+              <div className="category-seg" aria-hidden="true">
+                {spending.categories.map((entry) => (
+                  <span
+                    key={entry.category}
+                    style={{
+                      flexGrow: entry.amount,
+                      flexBasis: 0,
+                      background: categoryColor(entry.category),
+                    }}
+                  />
+                ))}
+              </div>
+              <ul className="category-legend">
+                {spending.categories.map((entry) => (
+                  <li key={entry.category} className="category-legend-row">
+                    <span className="category-legend-name">
+                      <span
+                        className="category-dot"
+                        style={
+                          { '--c': categoryColor(entry.category) } as CSSProperties
+                        }
+                        aria-hidden="true"
+                      />
+                      {entry.category}
+                    </span>
+                    <span className="category-legend-amount">
+                      {formatAmount(entry.amount, trip.currency)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+
+        <section className="glass overview-card" aria-labelledby="latest-heading">
+          <h2 id="latest-heading">Latest</h2>
+          {eventsLoading ? (
+            <CardLoading label="Loading recent activity…" />
+          ) : eventsError ? (
+            <CardError
+              message="We could not load recent activity."
               onRetry={() => refetchEvents()}
             />
           ) : recentEvents.length === 0 ? (
-            <div className="empty-state" style={{ padding: '40px 0' }}>
-              <div className="empty-state-icon" aria-hidden="true">🧾</div>
-              <div className="empty-state-title">No expenses yet</div>
-              <div className="empty-state-desc">Add your first expense to start tracking.</div>
-            </div>
+            <p className="overview-empty">
+              No activity yet. Add an expense, loan, or payment to see it here.
+            </p>
           ) : (
-            recentEvents.map((event, idx) => (
-              <ExpenseRow
-                key={event.id}
-                event={event}
-                currency={trip.currency}
-                index={idx}
-                onSelect={() => setSelectedEvent(event)}
-              />
-            ))
+            <div className="latest-list">
+              {recentEvents.map((event) => (
+                <LatestRow
+                  key={event.id}
+                  event={event}
+                  members={trip.members}
+                  currency={trip.currency}
+                  onSelect={() => setSelectedEvent(event)}
+                />
+              ))}
+            </div>
           )}
-        </GlassCard>
-
-        {/* Right column */}
-        <div className="dashboard-right">
-          {/* Category breakdown */}
-          <GlassCard className="dashboard-panel">
-            <div className="panel-header">
-              <h3 className="panel-title">By category</h3>
-            </div>
-            {Object.keys(categoryTotals).length === 0 ? (
-              <p style={{ color: 'var(--text-low)', fontSize: 13, padding: '8px 0' }}>
-                No categorized expenses yet
-              </p>
-            ) : (
-              Object.entries(categoryTotals)
-                .sort(([, a], [, b]) => b - a)
-                .map(([cat, total]) => (
-                  <div key={cat} className="cat-bar">
-                    <div className="cat-bar-top">
-                      <span className="cat-bar-name">{cat}</span>
-                      <span className="cat-bar-value">
-                        <MonoAmount value={total} currency={trip.currency} />
-                      </span>
-                    </div>
-                    <div className="cat-bar-track">
-                      <div
-                        className="cat-bar-fill"
-                        style={{ width: `${(total / maxCategory) * 100}%` }}
-                      />
-                    </div>
-                  </div>
-                ))
-            )}
-          </GlassCard>
-
-          {/* Balances panel */}
-          <GlassCard className="dashboard-panel">
-            <div className="panel-header">
-              <h3 className="panel-title">Balances</h3>
-            </div>
-            {balancesError ? (
-              <QueryErrorState
-                message="We could not load balances."
-                onRetry={() => refetchBalances()}
-              />
-            ) : balancesData?.balances.map((b, idx) => (
-              <BalanceRow key={b.memberId} balance={b} currentUserId={user?.id} index={idx} />
-            ))}
-            {(!balancesError && (!balancesData || balancesData.balances.length === 0)) && (
-              <p style={{ color: 'var(--text-low)', fontSize: 13, padding: '8px 0' }}>
-                No balances yet
-              </p>
-            )}
-            <button
-              className="settle-btn"
-              onClick={() => setAddCashMovementModalOpen(true)}
-            >
-              Settle up <span aria-hidden="true">→</span>
-            </button>
-          </GlassCard>
-        </div>
+        </section>
       </div>
 
       {/* Modals */}
@@ -282,112 +292,89 @@ export function TripDashboardPage() {
 
 // ── Sub-components ──
 
-function StatCard({
-  label,
-  value,
-  valueClass,
-  delta,
-  deltaClass,
-}: {
-  label: string;
-  value: string;
-  valueClass?: string;
-  delta?: string;
-  deltaClass?: string;
-}) {
+function CardLoading({ label }: { label: string }) {
   return (
-    <GlassCard className="stat-card">
-      <div className="stat-label">{label}</div>
-      <div className={`stat-value ${valueClass ? `stat-value--${valueClass}` : ''}`}>
-        {value}
-      </div>
-      {delta && (
-        <div className={`stat-delta ${deltaClass ? `stat-delta--${deltaClass}` : ''}`}>
-          {delta}
-        </div>
-      )}
-    </GlassCard>
-  );
-}
-
-function ExpenseRow({
-  event,
-  currency,
-  index,
-  onSelect,
-}: {
-  event: BusinessEvent;
-  currency: string;
-  index: number;
-  onSelect: () => void;
-}) {
-  const icon = categoryIcon(event.category);
-  const paidBy = event.createdBy?.name ?? 'Unknown';
-
-  return (
-    <button
-      type="button"
-      className="expense-row enter-fade-up"
-      style={{ animationDelay: `${index * 40}ms` }}
-      aria-label={`View details for ${event.notes || eventTypeLabel(event.type)}`}
-      onClick={onSelect}
-    >
-      <div className="expense-icon" aria-hidden="true">{icon}</div>
-      <div className="expense-main">
-        <div className="expense-title">
-          {event.notes || eventTypeLabel(event.type)}
-        </div>
-        <div className="expense-meta">
-          {event.category && <span>{event.category} · </span>}
-          paid by {paidBy} · {formatDate(event.createdAt)}
-        </div>
-      </div>
-      <div className="expense-type-badge">
-        <span className="badge" style={{ fontSize: 11 }}>
-          {eventTypeLabel(event.type)}
-        </span>
-      </div>
-      <div className="expense-amount">
-        <MonoAmount value={event.amount} currency={currency} />
-      </div>
-    </button>
-  );
-}
-
-function BalanceRow({
-  balance,
-  currentUserId,
-  index,
-}: {
-  balance: MemberBalanceDto;
-  currentUserId?: string;
-  index: number;
-}) {
-  const isMe = balance.userId === currentUserId;
-  return (
-    <div
-      className="balance-row enter-fade-up"
-      style={{ animationDelay: `${index * 40}ms` }}
-    >
-      <div className="balance-who">
-        <Avatar name={balance.userName} size="sm" />
-        <span>
-          {isMe ? 'You' : balance.userName}
-          {balance.balance >= 0
-            ? ' · owed'
-            : ' · owes'}
-        </span>
-      </div>
-      <MonoAmount value={balance.balance} asBalance />
+    <div className="overview-state" role="status">
+      <div className="spinner" aria-hidden="true" />
+      <span className="sr-only">{label}</span>
     </div>
   );
 }
 
-function buildCategoryTotals(events: BusinessEvent[]): Record<string, number> {
-  const totals: Record<string, number> = {};
-  for (const event of events) {
-    const cat = event.category ?? 'Other';
-    totals[cat] = (totals[cat] ?? 0) + event.amount;
+function CardError({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry: () => void;
+}) {
+  return (
+    <div className="overview-error">
+      <p>{message}</p>
+      <Button variant="primary" size="sm" onClick={onRetry}>
+        Retry
+      </Button>
+    </div>
+  );
+}
+
+function LatestRow({
+  event,
+  members,
+  currency,
+  onSelect,
+}: {
+  event: BusinessEvent;
+  members: TripMember[];
+  currency: string;
+  onSelect: () => void;
+}) {
+  const title = event.notes?.trim() || eventTypeLabel(event.type);
+  const meta = buildEventMeta(event, members);
+
+  return (
+    <button
+      type="button"
+      className="latest-row"
+      aria-label={`View details for ${title}`}
+      onClick={onSelect}
+    >
+      <span
+        className="category-dot latest-dot"
+        style={{ '--c': categoryColor(event.category) } as CSSProperties}
+        aria-hidden="true"
+      />
+      <span className="latest-main">
+        <span className="latest-title">{title}</span>
+        <span className="latest-meta">{meta}</span>
+      </span>
+      <span className="latest-amount">
+        <MonoAmount value={event.amount} currency={currency} size="14px" />
+      </span>
+    </button>
+  );
+}
+
+function buildEventMeta(event: BusinessEvent, members: TripMember[]): string {
+  const date = formatDate(event.createdAt);
+
+  if (event.type === 'SHARED_EXPENSE') {
+    const payerId = event.metadata?.payers?.[0]?.memberId;
+    const payerName = payerId
+      ? members.find((member) => member.id === payerId)?.user.name
+      : undefined;
+    const parts = [normalizeCategoryLabel(event.category), date];
+    if (payerName) {
+      parts.push(`paid by ${payerName}`);
+    } else if (event.createdBy?.name) {
+      parts.push(`created by ${event.createdBy.name}`);
+    }
+    return parts.join(' · ');
   }
-  return totals;
+
+  const parts = [eventTypeLabel(event.type), date];
+  if (event.createdBy?.name) {
+    parts.push(`recorded by ${event.createdBy.name}`);
+  }
+  return parts.join(' · ');
 }

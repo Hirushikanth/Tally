@@ -28,6 +28,11 @@ const ExpensesPage = lazy(() =>
 const BalancesPage = lazy(() =>
   import('@/pages/trips/BalancesPage').then((m) => ({ default: m.BalancesPage })),
 );
+const SettleUpPage = lazy(() =>
+  import('@/pages/trips/SettleUpPage').then((m) => ({
+    default: m.SettleUpPage,
+  })),
+);
 const LedgerPage = lazy(() =>
   import('@/pages/trips/LedgerPage').then((m) => ({ default: m.LedgerPage })),
 );
@@ -70,7 +75,7 @@ export function App() {
           <Route path="/trips/:tripId/expenses" element={<ExpensesPage />} />
           <Route path="/trips/:tripId/balances" element={<BalancesPage />} />
           <Route path="/trips/:tripId/ledger" element={<LedgerPage />} />
-          <Route path="/trips/:tripId/settle" element={<BalancesPage />} />
+          <Route path="/trips/:tripId/settle" element={<SettleUpPage />} />
         </Route>
 
         {/* Default redirect */}

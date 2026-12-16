@@ -1,4 +1,4 @@
-import { formatAmount, formatBalance } from '@/lib/utils';
+import { formatAmount, formatSignedAmount } from '@/lib/utils';
 
 interface MonoAmountProps {
   /** Amount in minor units (e.g. 84200 = Rs 842.00) */
@@ -26,7 +26,7 @@ export function MonoAmount({
         className={`mono-amount ${colorClass} ${className ?? ''}`}
         style={size ? { fontSize: size } : undefined}
       >
-        {formatBalance(value)}
+        {formatSignedAmount(value, currency)}
       </span>
     );
   }

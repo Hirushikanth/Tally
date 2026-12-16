@@ -1,8 +1,10 @@
 import { useMemo } from 'react';
+import type { CSSProperties } from 'react';
 import { Modal } from '@/components/common/Modal';
 import { Avatar } from '@/components/common/Avatar';
 import { MonoAmount } from '@/components/common/MonoAmount';
-import { categoryIcon, eventTypeLabel, formatDate, formatAmount } from '@/lib/utils';
+import { eventTypeLabel, formatDate, formatAmount } from '@/lib/utils';
+import { categoryColor, normalizeCategoryLabel } from '@/lib/categories';
 import { buildBreakdown } from '@/lib/eventBreakdown';
 import type {
   BusinessEvent,
@@ -38,25 +40,31 @@ export function EventDetailsModal({ open, event, currency, members, onClose }: P
         {/* Header */}
         <div className="event-detail-head">
           <div className="event-detail-icon" aria-hidden="true">
-            {categoryIcon(event.category)}
+            <span
+              className="category-dot event-detail-dot"
+              style={{ '--c': categoryColor(event.category) } as CSSProperties}
+            />
           </div>
           <div className="event-detail-main">
             <div className="event-detail-title">
               {event.notes || eventTypeLabel(event.type)}
             </div>
             <div className="event-detail-meta">
-              <span className="badge" style={{ fontSize: 11, marginRight: 6 }}>
+              <span className="badge event-detail-type">
                 {eventTypeLabel(event.type)}
               </span>
-              {event.category && <span>{event.category} · </span>}
-              <span>by {event.createdBy?.name ?? 'Unknown'} · {formatDate(event.createdAt)}</span>
+              {event.category && (
+                <span>{normalizeCategoryLabel(event.category)}</span>
+              )}
+              <span>by {event.createdBy?.name ?? 'Unknown'}</span>
+              <span>{formatDate(event.createdAt)}</span>
             </div>
           </div>
         </div>
 
         {/* Summary */}
         <div className="event-detail-total">
-          <MonoAmount value={event.amount} currency={currency} size="26px" />
+          <MonoAmount value={event.amount} currency={currency} />
           {breakdown.method && (
             <span className="event-detail-total-sub">
               {breakdown.method}
@@ -224,8 +232,7 @@ function FlowDetail({
       )}
       <p className="event-detail-flow-sentence">
         {fromName} {flow === 'lent to' ? 'lent' : 'paid'}{' '}
-        <MonoAmount value={event.amount} currency={currency} />{' '}
-        {flow === 'lent to' ? 'to' : 'to'} {toName}.
+        <MonoAmount value={event.amount} currency={currency} /> to {toName}.
       </p>
       {!meta && fromFallback && toFallback && (
         <p className="event-detail-note">Details derived from the ledger.</p>
@@ -247,10 +254,12 @@ function RefundDetail({
 
   return (
     <div className="event-detail-section">
-      <div className="event-detail-flow-sentence">
-        A refund of <MonoAmount value={event.amount} currency={currency} /> from an{' '}
-        <MonoAmount value={originalAmount} currency={currency} /> expense
-        {event.createdBy ? `, recorded by ${event.createdBy.name}` : ''}.
+      <div className="event-detail-panel">
+        <div className="event-detail-flow-sentence">
+          A refund of <MonoAmount value={event.amount} currency={currency} /> from an{' '}
+          <MonoAmount value={originalAmount} currency={currency} /> expense
+          {event.createdBy ? `, recorded by ${event.createdBy.name}` : ''}.
+        </div>
       </div>
       {!originalId && (
         <p className="event-detail-note">The original expense is no longer available.</p>
@@ -279,6 +288,11 @@ function AdjustmentDetail({
     <div className="event-detail-section">
       <div className="event-detail-section-title">Applies a balance adjustment of</div>
       <div className="event-detail-rows">
+        {allocations.length === 0 && (
+          <div className="event-detail-row event-detail-row-muted">
+            <span>No allocation detail available.</span>
+          </div>
+        )}
         {allocations.map((a) => (
           <div key={a.memberId} className="event-detail-row">
             <Avatar name={memberName(a.memberId)} size="sm" />

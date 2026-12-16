@@ -7,11 +7,10 @@ import { authApi } from '@/api/auth';
 import type { SecurityQuestion } from '@/api/types';
 import { Button } from '@/components/common/Button';
 import { PasswordInput } from '@/components/common/PasswordInput';
-import { Stars } from '@/components/Stars';
+import { AuthLayout } from './AuthLayout';
 import { getApiErrorMessage } from '@/api/errors';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { confirmPasswordSchema } from '@/lib/password';
-import './AuthPages.css';
 
 type Step = 'email' | 'answers' | 'new-password' | 'done';
 
@@ -122,17 +121,7 @@ export function ForgotPasswordPage() {
   };
 
   return (
-    <>
-      <Stars />
-      <div className="auth-page">
-        <div className="auth-card glass">
-          <div className="auth-brand">
-            <div className="auth-brand-mark">T</div>
-            <div className="auth-brand-name">
-              Tally<span>.</span>
-            </div>
-          </div>
-
+    <AuthLayout>
           {step === 'email' && (
             <>
               <div className="auth-header">
@@ -160,14 +149,14 @@ export function ForgotPasswordPage() {
                     {...emailForm.register('email')}
                   />
                   {emailForm.formState.errors.email && (
-                    <span className="form-error">
+                    <span className="form-error" role="alert">
                       {emailForm.formState.errors.email.message}
                     </span>
                   )}
                 </div>
 
                 {serverError && (
-                  <div className="auth-server-error">{serverError}</div>
+                  <div className="auth-server-error" role="alert">{serverError}</div>
                 )}
 
                 <Button
@@ -211,7 +200,7 @@ export function ForgotPasswordPage() {
                       {...answersForm.register(`answers.${index}.answer`)}
                     />
                     {answersForm.formState.errors.answers?.[index]?.answer && (
-                      <span className="form-error">
+                      <span className="form-error" role="alert">
                         {answersForm.formState.errors.answers[index]?.answer
                           ?.message}
                       </span>
@@ -220,7 +209,7 @@ export function ForgotPasswordPage() {
                 ))}
 
                 {serverError && (
-                  <div className="auth-server-error">{serverError}</div>
+                  <div className="auth-server-error" role="alert">{serverError}</div>
                 )}
 
                 <Button
@@ -270,7 +259,7 @@ export function ForgotPasswordPage() {
                     {...passwordForm.register('password')}
                   />
                   {passwordForm.formState.errors.password && (
-                    <span className="form-error">
+                    <span className="form-error" role="alert">
                       {passwordForm.formState.errors.password.message}
                     </span>
                   )}
@@ -290,14 +279,14 @@ export function ForgotPasswordPage() {
                     {...passwordForm.register('confirmPassword')}
                   />
                   {passwordForm.formState.errors.confirmPassword && (
-                    <span className="form-error">
+                    <span className="form-error" role="alert">
                       {passwordForm.formState.errors.confirmPassword.message}
                     </span>
                   )}
                 </div>
 
                 {serverError && (
-                  <div className="auth-server-error">{serverError}</div>
+                  <div className="auth-server-error" role="alert">{serverError}</div>
                 )}
 
                 <Button
@@ -336,8 +325,6 @@ export function ForgotPasswordPage() {
               </Link>
             </p>
           )}
-        </div>
-      </div>
-    </>
+    </AuthLayout>
   );
 }

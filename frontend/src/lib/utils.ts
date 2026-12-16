@@ -16,17 +16,25 @@ export function formatAmount(minorUnits: number, currency = 'LKR'): string {
   return `${currency} ${major.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
 }
 
-/**
- * Format a minor-unit balance with sign prefix and no currency symbol.
- * Used in balance displays where color provides the sign context.
- */
-export function formatBalance(minorUnits: number): string {
-  const major = Math.abs(minorUnits) / 100;
-  const prefix = minorUnits >= 0 ? '+ Rs ' : '− Rs ';
-  if (Number.isInteger(major)) {
-    return `${prefix}${major.toLocaleString('en-IN')}`;
-  }
-  return `${prefix}${major.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+/** Compact currency prefix for amount inputs (falls back to the currency code). */
+export function currencySymbol(currency = 'LKR'): string {
+  const map: Record<string, string> = {
+    LKR: 'Rs',
+    USD: '$',
+    EUR: '€',
+    GBP: '£',
+    JPY: '¥',
+    IDR: 'Rp',
+  };
+  const code = currency.trim().toUpperCase();
+  return map[code] ?? code;
+}
+
+/** Format a signed minor-unit amount with the trip currency and a +/- sign. */
+export function formatSignedAmount(minorUnits: number, currency = 'LKR'): string {
+  if (minorUnits === 0) return formatAmount(0, currency);
+  const sign = minorUnits > 0 ? '+' : '−';
+  return `${sign} ${formatAmount(Math.abs(minorUnits), currency)}`;
 }
 
 /**

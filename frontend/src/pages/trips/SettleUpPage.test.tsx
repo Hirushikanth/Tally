@@ -1,0 +1,286 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { SettleUpPage } from '@/pages/trips/SettleUpPage';
+import { useUIStore } from '@/store/ui.store';
+import { mockTrip } from '@/test/fixtures';
+import { createTestQueryClient } from '@/test/testUtils';
+import type { SuggestedSettlement } from '@/api/types';
+
+vi.mock('@/hooks/useTrips', () => ({
+  useTrip: vi.fn(),
+}));
+
+vi.mock('@/hooks/useSettlements', () => ({
+  useSuggestions: vi.fn(),
+}));
+
+vi.mock('@/hooks/useEvents', () => ({
+  useCreateCashMovement: vi.fn(),
+}));
+
+import { useTrip } from '@/hooks/useTrips';
+import { useSuggestions } from '@/hooks/useSettlements';
+import { useCreateCashMovement } from '@/hooks/useEvents';
+
+const mockedUseTrip = vi.mocked(useTrip);
+const mockedUseSuggestions = vi.mocked(useSuggestions);
+const mockedUseCreateCashMovement = vi.mocked(useCreateCashMovement);
+
+const SUGGESTIONS: SuggestedSettlement[] = [
+  {
+    fromMemberId: 'm2',
+    fromMemberName: 'Bob',
+    toMemberId: 'm1',
+    toMemberName: 'Alice',
+    amount: 50000,
+  },
+  {
+    fromMemberId: 'm3',
+    fromMemberName: 'Carol',
+    toMemberId: 'm1',
+    toMemberName: 'Alice',
+    amount: 25000,
+  },
+];
+
+let mutateAsync: ReturnType<typeof vi.fn>;
+
+beforeEach(() => {
+  mockedUseTrip.mockReset();
+  mockedUseSuggestions.mockReset();
+  mockedUseCreateCashMovement.mockReset();
+  mutateAsync = vi.fn().mockResolvedValue({});
+  mockedUseCreateCashMovement.mockReturnValue({ mutateAsync } as never);
+  useUIStore.setState({ toasts: [] });
+
+  mockedUseTrip.mockReturnValue({
+    data: mockTrip({ id: 't1', name: 'Kandy → Ella', currency: 'LKR' }),
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  } as never);
+  mockedUseSuggestions.mockReturnValue({
+    data: { tripId: 't1', suggestedSettlements: SUGGESTIONS },
+    isLoading: false,
+    isError: false,
+    refetch: vi.fn(),
+  } as never);
+});
+
+function renderSettlePage() {
+  return render(
+    <QueryClientProvider client={createTestQueryClient()}>
+      <MemoryRouter initialEntries={['/trips/t1/settle']}>
+        <Routes>
+          <Route path="/trips/:tripId/settle" element={<SettleUpPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+describe('SettleUpPage', () => {
+  it('renders backend suggestions and records a settlement', async () => {
+    const user = userEvent.setup();
+    renderSettlePage();
+
+    expect(screen.getByRole('heading', { name: 'Settle up' })).toBeInTheDocument();
+    expect(screen.getByText(/Kandy → Ella/)).toBeInTheDocument();
+
+    const card = screen.getByRole('region', { name: 'Bob pays Alice' });
+    expect(within(card).getByText('Bob')).toBeInTheDocument();
+    expect(within(card).getByText('Alice')).toBeInTheDocument();
+    expect(within(card).getByText('Rs 500')).toBeInTheDocument();
+
+    await user.click(within(card).getByRole('button', { name: 'Record payment' }));
+
+    await waitFor(() => {
+      expect(mutateAsync).toHaveBeenCalledWith({
+        cashPayerMemberId: 'm2',
+        cashReceiverMemberId: 'm1',
+        amount: 50000,
+        type: 'SETTLEMENT',
+        notes: 'Settlement: Bob → Alice',
+      });
+    });
+
+    await waitFor(() => {
+      expect(useUIStore.getState().toasts).toEqual([
+        expect.objectContaining({
+          message: 'Recorded settlement of Rs 500',
+          type: 'success',
+        }),
+      ]);
+    });
+  });
+
+  it('disables only the pending transfer card while a payment is in flight', async () => {
+    const user = userEvent.setup();
+    let resolvePayment: (value: unknown) => void = () => {};
+    mutateAsync.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolvePayment = resolve;
+        }),
+    );
+    renderSettlePage();
+
+    const bobCard = screen.getByRole('region', { name: 'Bob pays Alice' });
+    const carolCard = screen.getByRole('region', { name: 'Carol pays Alice' });
+    const bobButton = within(bobCard).getByRole('button', {
+      name: 'Record payment',
+    });
+    const carolButton = within(carolCard).getByRole('button', {
+      name: 'Record payment',
+    });
+
+    await user.click(bobButton);
+
+    expect(bobButton).toBeDisabled();
+    expect(carolButton).not.toBeDisabled();
+    expect(mutateAsync).toHaveBeenCalledTimes(1);
+
+    resolvePayment({});
+    await waitFor(() => expect(bobButton).not.toBeDisabled());
+  });
+
+  it('renders long member names in full', () => {
+    mockedUseSuggestions.mockReturnValue({
+      data: {
+        tripId: 't1',
+        suggestedSettlements: [
+          {
+            fromMemberId: 'm2',
+            fromMemberName: 'Alexandria Montgomery-Wellington',
+            toMemberId: 'm1',
+            toMemberName: 'Hirushikanth Manamperi',
+            amount: 50000,
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    renderSettlePage();
+
+    expect(
+      screen.getByText('Alexandria Montgomery-Wellington'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Hirushikanth Manamperi')).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', {
+        name: 'Alexandria Montgomery-Wellington pays Hirushikanth Manamperi',
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('shows an error toast when recording a settlement fails', async () => {
+    const user = userEvent.setup();
+    mutateAsync.mockRejectedValue(new Error('Insufficient permissions'));
+    renderSettlePage();
+
+    const card = screen.getByRole('region', { name: 'Bob pays Alice' });
+    const button = within(card).getByRole('button', {
+      name: 'Record payment',
+    });
+    await user.click(button);
+
+    await waitFor(() => {
+      expect(useUIStore.getState().toasts).toEqual([
+        expect.objectContaining({
+          message: 'Insufficient permissions',
+          type: 'error',
+        }),
+      ]);
+    });
+    await waitFor(() => expect(button).not.toBeDisabled());
+  });
+
+  it('shows the Everyone is square empty state with trip links', () => {
+    mockedUseSuggestions.mockReturnValue({
+      data: { tripId: 't1', suggestedSettlements: [] },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    renderSettlePage();
+
+    expect(
+      screen.getByRole('heading', { name: 'Everyone is square' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Nothing needs settling/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View expenses' })).toHaveAttribute(
+      'href',
+      '/trips/t1/expenses',
+    );
+    expect(screen.getByRole('link', { name: 'Trip overview' })).toHaveAttribute(
+      'href',
+      '/trips/t1',
+    );
+    expect(screen.queryByRole('button', { name: 'Record payment' })).toBeNull();
+  });
+
+  it('shows loading and error/retry states for suggestions', async () => {
+    const user = userEvent.setup();
+    const refetch = vi.fn();
+    mockedUseSuggestions.mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      isError: false,
+      refetch,
+    } as never);
+    const { unmount } = renderSettlePage();
+
+    expect(
+      screen.getByText('Loading settlement suggestions…'),
+    ).toBeInTheDocument();
+    unmount();
+
+    mockedUseSuggestions.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      refetch,
+    } as never);
+    renderSettlePage();
+
+    expect(
+      screen.getByText('We could not load settlement suggestions.'),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(refetch).toHaveBeenCalledOnce();
+  });
+
+  it('handles trip loading and trip error states', async () => {
+    const user = userEvent.setup();
+    const refetchTrip = vi.fn();
+    mockedUseTrip.mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      isError: false,
+      refetch: refetchTrip,
+    } as never);
+    const { unmount } = renderSettlePage();
+
+    expect(screen.getByText('Loading trip…')).toBeInTheDocument();
+    unmount();
+
+    mockedUseTrip.mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      refetch: refetchTrip,
+    } as never);
+    renderSettlePage();
+
+    expect(
+      screen.getByText('We could not load this trip.'),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(refetchTrip).toHaveBeenCalledOnce();
+  });
+});

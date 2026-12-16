@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   categoryIcon,
+  currencySymbol,
   eventTypeLabel,
   formatAmount,
-  formatBalance,
   formatDate,
+  formatSignedAmount,
   getInitials,
 } from '@/lib/utils';
 
@@ -26,21 +27,31 @@ describe('formatAmount', () => {
   });
 });
 
-describe('formatBalance', () => {
-  it('prefixes positive balances with + Rs', () => {
-    expect(formatBalance(5000)).toBe('+ Rs 50');
+describe('currencySymbol', () => {
+  it('maps supported trip currencies to compact input prefixes', () => {
+    expect(currencySymbol('LKR')).toBe('Rs');
+    expect(currencySymbol('usd')).toBe('$');
+    expect(currencySymbol('EUR')).toBe('€');
+    expect(currencySymbol('GBP')).toBe('£');
+    expect(currencySymbol('JPY')).toBe('¥');
+    expect(currencySymbol('IDR')).toBe('Rp');
   });
 
-  it('prefixes negative balances with − Rs', () => {
-    expect(formatBalance(-5000)).toBe('− Rs 50');
+  it('falls back to the currency code for unknown currencies', () => {
+    expect(currencySymbol('AUD')).toBe('AUD');
+    expect(currencySymbol()).toBe('Rs');
+  });
+});
+
+describe('formatSignedAmount', () => {
+  it('signs positive and negative amounts with the trip currency', () => {
+    expect(formatSignedAmount(5000)).toBe('+ Rs 50');
+    expect(formatSignedAmount(-5000)).toBe('− Rs 50');
+    expect(formatSignedAmount(250000, 'USD')).toBe('+ USD 2,500.00');
   });
 
-  it('uses neutral + Rs for zero', () => {
-    expect(formatBalance(0)).toBe('+ Rs 0');
-  });
-
-  it('keeps decimals when not whole', () => {
-    expect(formatBalance(-12345)).toBe('− Rs 123.45');
+  it('omits the sign for zero', () => {
+    expect(formatSignedAmount(0)).toBe('Rs 0');
   });
 });
 

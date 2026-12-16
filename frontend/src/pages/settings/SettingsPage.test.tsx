@@ -5,6 +5,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { SettingsPage } from '@/pages/settings/SettingsPage';
 import { authApi } from '@/api/auth';
 import { useAuthStore } from '@/store/auth.store';
+import { THEME_STORAGE_KEY, applyTheme, useThemeStore } from '@/store/theme.store';
 import { createTestQueryClient } from '@/test/testUtils';
 import { mockAuthResponse } from '@/test/fixtures';
 import { SECURITY_QUESTIONS } from '@/pages/auth/securityQuestions';
@@ -46,6 +47,9 @@ beforeEach(() => {
     refreshToken: 'old-refresh',
     isAuthenticated: true,
   });
+  window.localStorage.removeItem(THEME_STORAGE_KEY);
+  useThemeStore.setState({ theme: 'light' });
+  applyTheme('light');
 });
 
 function renderSettingsPage() {
@@ -57,6 +61,29 @@ function renderSettingsPage() {
 }
 
 describe('SettingsPage', () => {
+  it('switches between Paper & Copper and Night Teal and persists the choice', async () => {
+    const user = userEvent.setup();
+    renderSettingsPage();
+
+    const paper = screen.getByRole('button', { name: /Paper & Copper/ });
+    const night = screen.getByRole('button', { name: /Night Teal/ });
+
+    expect(paper).toHaveAttribute('aria-pressed', 'true');
+    expect(night).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(night);
+    expect(night).toHaveAttribute('aria-pressed', 'true');
+    expect(paper).toHaveAttribute('aria-pressed', 'false');
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
+
+    await user.click(paper);
+    expect(paper).toHaveAttribute('aria-pressed', 'true');
+    expect(night).toHaveAttribute('aria-pressed', 'false');
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
+  });
+
   it('renders both sections and the current security questions', async () => {
     renderSettingsPage();
 

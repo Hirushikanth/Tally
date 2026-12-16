@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { CSSProperties } from 'react';
 import { useParams, Navigate } from 'react-router';
 import { useInfiniteEvents } from '@/hooks/useEvents';
 import { useTrip } from '@/hooks/useTrips';
@@ -8,7 +9,8 @@ import { Button } from '@/components/common/Button';
 import { QueryErrorState } from '@/components/common/QueryErrorState';
 import { EventDetailsModal } from '@/components/events/EventDetailsModal';
 import { useUIStore } from '@/store/ui.store';
-import { categoryIcon, eventTypeLabel, formatDate } from '@/lib/utils';
+import { eventTypeLabel, formatDate } from '@/lib/utils';
+import { categoryColor, normalizeCategoryLabel } from '@/lib/categories';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import type { BusinessEvent } from '@/api/types';
 import { AddExpenseModal } from './modals/AddExpenseModal';
@@ -60,22 +62,21 @@ export function ExpensesPage() {
           </p>
         </div>
         <div className="expenses-actions">
-          <Button onClick={() => setAddLoanModalOpen(true)}>
-            <span aria-hidden="true">💸</span> Loan
-          </Button>
+          <Button onClick={() => setAddLoanModalOpen(true)}>Loan</Button>
           <Button onClick={() => setAddCashMovementModalOpen(true)}>
-            <span aria-hidden="true">✓</span> Record payment
+            Record payment
           </Button>
           <Button variant="primary" onClick={() => setAddExpenseModalOpen(true)}>
-            + Add expense
+            Add expense
           </Button>
         </div>
       </div>
 
       <GlassCard className="expenses-list">
         {isLoading ? (
-          <div style={{ padding: 40, display: 'flex', justifyContent: 'center' }}>
-            <div className="spinner" />
+          <div className="expenses-loading" role="status">
+            <div className="spinner" aria-hidden="true" />
+            <span className="sr-only">Loading expenses…</span>
           </div>
         ) : isError ? (
           <QueryErrorState
@@ -83,46 +84,25 @@ export function ExpensesPage() {
             onRetry={() => refetch()}
           />
         ) : sortedEvents.length === 0 ? (
-          <div className="empty-state" style={{ padding: '60px 0' }}>
+          <div className="empty-state expenses-empty">
             <div className="empty-state-icon" aria-hidden="true">🧾</div>
             <div className="empty-state-title">No expenses yet</div>
             <div className="empty-state-desc">
               Add your first expense to start tracking this trip's spending.
             </div>
             <Button variant="primary" onClick={() => setAddExpenseModalOpen(true)}>
-              + Add expense
+              Add expense
             </Button>
           </div>
         ) : (
           <>
             {sortedEvents.map((event) => (
-              <button
+              <EventRow
                 key={event.id}
-                type="button"
-                className="expenses-row"
-                aria-label={`View details for ${event.notes || eventTypeLabel(event.type)}`}
-                onClick={() => setSelectedEvent(event)}
-              >
-                <div className="expenses-icon" aria-hidden="true">{categoryIcon(event.category)}</div>
-                <div className="expenses-main">
-                  <div className="expenses-row-title">
-                    {event.notes || eventTypeLabel(event.type)}
-                  </div>
-                  <div className="expenses-row-meta">
-                    {event.category && (
-                      <span className="badge" style={{ fontSize: 11, marginRight: 6 }}>
-                        {event.category}
-                      </span>
-                    )}
-                    <span>{eventTypeLabel(event.type)}</span>
-                    <span className="expenses-sep">·</span>
-                    <span>by {event.createdBy?.name ?? 'Unknown'}</span>
-                    <span className="expenses-sep">·</span>
-                    <span>{formatDate(event.createdAt)}</span>
-                  </div>
-                </div>
-                <MonoAmount value={event.amount} currency={trip?.currency ?? 'LKR'} />
-              </button>
+                event={event}
+                currency={trip?.currency ?? 'LKR'}
+                onSelect={() => setSelectedEvent(event)}
+              />
             ))}
             {hasNextPage && (
               <div className="expenses-load-more">
@@ -175,5 +155,56 @@ export function ExpensesPage() {
         onClose={() => setSelectedEvent(null)}
       />
     </div>
+  );
+}
+
+function EventRow({
+  event,
+  currency,
+  onSelect,
+}: {
+  event: BusinessEvent;
+  currency: string;
+  onSelect: () => void;
+}) {
+  const title = event.notes?.trim() || eventTypeLabel(event.type);
+  const category = event.category?.trim()
+    ? normalizeCategoryLabel(event.category)
+    : null;
+  const typeLabel = eventTypeLabel(event.type);
+  const creator = event.createdBy?.name ?? 'Unknown';
+
+  return (
+    <button
+      type="button"
+      className="expenses-row"
+      aria-label={`View details for ${title}`}
+      onClick={onSelect}
+    >
+      <span
+        className="category-dot expenses-dot"
+        style={{ '--c': categoryColor(event.category) } as CSSProperties}
+        aria-hidden="true"
+      />
+      <span className="expenses-main">
+        <span className="expenses-row-title">{title}</span>
+        <span className="expenses-row-meta">
+          {category && (
+            <>
+              <span>{category}</span>
+              <span className="expenses-sep" aria-hidden="true">·</span>
+            </>
+          )}
+          <span>{typeLabel}</span>
+          <span className="expenses-sep" aria-hidden="true">·</span>
+          <span>recorded by {creator}</span>
+          <span className="expenses-sep" aria-hidden="true">·</span>
+          <span>{formatDate(event.createdAt)}</span>
+        </span>
+      </span>
+      <span className="expenses-row-amount">
+        <MonoAmount value={event.amount} currency={currency} />
+      </span>
+    </button>
   );
 }

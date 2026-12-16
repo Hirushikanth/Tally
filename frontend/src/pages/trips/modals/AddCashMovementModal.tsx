@@ -7,6 +7,7 @@ import { useUIStore } from '@/store/ui.store';
 import { Button } from '@/components/common/Button';
 import { Modal } from '@/components/common/Modal';
 import { getApiErrorMessage } from '@/api/errors';
+import { currencySymbol } from '@/lib/utils';
 import type { TripMember } from '@/api/types';
 import './Modals.css';
 
@@ -86,13 +87,18 @@ export function AddCashMovementModal({
       <form className="modal-form" onSubmit={handleSubmit(onSubmit)} noValidate>
           {/* Type toggle — one shared form, label-only difference */}
           <div className="form-group">
-            <div className="form-label" style={{ marginBottom: 10 }}>
+            <div className="form-label" id="cash-type-label">
               What kind of payment
             </div>
-            <div className="split-tabs">
+            <div
+              className="split-tabs"
+              role="group"
+              aria-labelledby="cash-type-label"
+            >
               <button
                 type="button"
                 className={`split-tab ${type === 'SETTLEMENT' ? 'active' : ''}`}
+                aria-pressed={type === 'SETTLEMENT'}
                 onClick={() => setType('SETTLEMENT')}
               >
                 Settle up
@@ -100,6 +106,7 @@ export function AddCashMovementModal({
               <button
                 type="button"
                 className={`split-tab ${type === 'REPAYMENT' ? 'active' : ''}`}
+                aria-pressed={type === 'REPAYMENT'}
                 onClick={() => setType('REPAYMENT')}
               >
                 Repay a debt
@@ -107,45 +114,47 @@ export function AddCashMovementModal({
             </div>
           </div>
 
-          <div className="form-group">
-            <label className="form-label" htmlFor="cash-payer">
-              Who paid
-            </label>
-            <select
-              id="cash-payer"
-              className="form-select"
-              {...register('cashPayerMemberId')}
-            >
-              {members.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.user.name}
-                </option>
-              ))}
-            </select>
-            {errors.cashPayerMemberId && (
-              <span className="form-error">{errors.cashPayerMemberId.message}</span>
-            )}
-          </div>
+          <div className="form-row">
+            <div className="form-group">
+              <label className="form-label" htmlFor="cash-payer">
+                Who paid
+              </label>
+              <select
+                id="cash-payer"
+                className="form-select"
+                {...register('cashPayerMemberId')}
+              >
+                {members.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.user.name}
+                  </option>
+                ))}
+              </select>
+              {errors.cashPayerMemberId && (
+                <span className="form-error" role="alert">{errors.cashPayerMemberId.message}</span>
+              )}
+            </div>
 
-          <div className="form-group">
-            <label className="form-label" htmlFor="cash-receiver">
-              Who received
-            </label>
-            <select
-              id="cash-receiver"
-              className="form-select"
-              {...register('cashReceiverMemberId')}
-            >
-              <option value="">Select receiver</option>
-              {members.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.user.name}
-                </option>
-              ))}
-            </select>
-            {errors.cashReceiverMemberId && (
-              <span className="form-error">{errors.cashReceiverMemberId.message}</span>
-            )}
+            <div className="form-group">
+              <label className="form-label" htmlFor="cash-receiver">
+                Who received
+              </label>
+              <select
+                id="cash-receiver"
+                className="form-select"
+                {...register('cashReceiverMemberId')}
+              >
+                <option value="">Select receiver</option>
+                {members.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.user.name}
+                  </option>
+                ))}
+              </select>
+              {errors.cashReceiverMemberId && (
+                <span className="form-error" role="alert">{errors.cashReceiverMemberId.message}</span>
+              )}
+            </div>
           </div>
 
           <div className="form-group">
@@ -153,7 +162,7 @@ export function AddCashMovementModal({
               Amount ({currency})
             </label>
             <div className="amount-input-wrap">
-              <span className="amount-prefix">Rs</span>
+              <span className="amount-prefix">{currencySymbol(currency)}</span>
               <input
                 id="cash-amount"
                 type="number"
@@ -161,18 +170,17 @@ export function AddCashMovementModal({
                 min="0"
                 className={`form-input form-input-mono ${errors.amount ? 'error' : ''}`}
                 placeholder="0.00"
-                style={{ paddingLeft: 40 }}
                 {...register('amount', { valueAsNumber: true })}
               />
             </div>
             {errors.amount && (
-              <span className="form-error">{errors.amount.message}</span>
+              <span className="form-error" role="alert">{errors.amount.message}</span>
             )}
           </div>
 
           <div className="form-group">
             <label className="form-label" htmlFor="cash-notes">
-              Description <span style={{ color: 'var(--text-low)' }}>(optional)</span>
+              Description <span className="form-optional">(optional)</span>
             </label>
             <input
               id="cash-notes"

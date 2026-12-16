@@ -7,7 +7,7 @@ import { authApi } from '@/api/auth';
 import { useAuthStore } from '@/store/auth.store';
 import { Button } from '@/components/common/Button';
 import { PasswordInput } from '@/components/common/PasswordInput';
-import { Stars } from '@/components/Stars';
+import { AuthLayout } from './AuthLayout';
 import { getApiErrorMessage } from '@/api/errors';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import {
@@ -15,7 +15,6 @@ import {
   SECURITY_QUESTIONS,
 } from './securityQuestions';
 import { passwordSchema } from '@/lib/password';
-import './AuthPages.css';
 
 const registerSchema = z
   .object({
@@ -95,18 +94,7 @@ export function RegisterPage() {
   };
 
   return (
-    <>
-      <Stars />
-      <div className="auth-page">
-        <div className="auth-card glass">
-          {/* Brand */}
-          <div className="auth-brand">
-            <div className="auth-brand-mark">T</div>
-            <div className="auth-brand-name">
-              Tally<span>.</span>
-            </div>
-          </div>
-
+    <AuthLayout>
           <div className="auth-header">
             <h1 className="auth-title">Create your account</h1>
             <p className="auth-subtitle">
@@ -128,7 +116,7 @@ export function RegisterPage() {
                 {...register('name')}
               />
               {errors.name && (
-                <span className="form-error">{errors.name.message}</span>
+                <span className="form-error" role="alert">{errors.name.message}</span>
               )}
             </div>
 
@@ -145,7 +133,7 @@ export function RegisterPage() {
                 {...register('email')}
               />
               {errors.email && (
-                <span className="form-error">{errors.email.message}</span>
+                <span className="form-error" role="alert">{errors.email.message}</span>
               )}
             </div>
 
@@ -161,7 +149,7 @@ export function RegisterPage() {
                 {...register('password')}
               />
               {errors.password && (
-                <span className="form-error">{errors.password.message}</span>
+                <span className="form-error" role="alert">{errors.password.message}</span>
               )}
             </div>
 
@@ -177,7 +165,7 @@ export function RegisterPage() {
                 {...register('confirmPassword')}
               />
               {errors.confirmPassword && (
-                <span className="form-error">
+                <span className="form-error" role="alert">
                   {errors.confirmPassword.message}
                 </span>
               )}
@@ -207,7 +195,7 @@ export function RegisterPage() {
                 ))}
               </select>
               {errors.question1 && (
-                <span className="form-error">{errors.question1.message}</span>
+                <span className="form-error" role="alert">{errors.question1.message}</span>
               )}
             </div>
 
@@ -224,7 +212,7 @@ export function RegisterPage() {
                 {...register('answer1')}
               />
               {errors.answer1 && (
-                <span className="form-error">{errors.answer1.message}</span>
+                <span className="form-error" role="alert">{errors.answer1.message}</span>
               )}
             </div>
 
@@ -248,7 +236,7 @@ export function RegisterPage() {
                 ))}
               </select>
               {errors.question2 && (
-                <span className="form-error">{errors.question2.message}</span>
+                <span className="form-error" role="alert">{errors.question2.message}</span>
               )}
             </div>
 
@@ -265,12 +253,12 @@ export function RegisterPage() {
                 {...register('answer2')}
               />
               {errors.answer2 && (
-                <span className="form-error">{errors.answer2.message}</span>
+                <span className="form-error" role="alert">{errors.answer2.message}</span>
               )}
             </div>
 
             {serverError && (
-              <div className="auth-server-error">{serverError}</div>
+              <div className="auth-server-error" role="alert">{serverError}</div>
             )}
 
             <Button
@@ -290,8 +278,6 @@ export function RegisterPage() {
               Sign in
             </Link>
           </p>
-        </div>
-      </div>
-    </>
+    </AuthLayout>
   );
 }

@@ -5,19 +5,19 @@ export function ToastContainer() {
   const removeToast = useUIStore((s) => s.removeToast);
 
   return (
-    <div className="toast-container">
+    <div className="toast-container" role="status" aria-live="polite">
       {toasts.map((toast) => (
-        <div
+        <button
           key={toast.id}
+          type="button"
           className={`toast ${toast.type} toast-enter`}
           onClick={() => removeToast(toast.id)}
-          style={{ cursor: 'pointer' }}
         >
           <span aria-hidden="true">
             {toast.type === 'success' ? '✓' : toast.type === 'error' ? '✕' : 'ℹ'}
           </span>
           {toast.message}
-        </div>
+        </button>
       ))}
     </div>
   );

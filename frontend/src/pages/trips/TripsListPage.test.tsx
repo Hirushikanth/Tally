@@ -46,6 +46,13 @@ describe('TripsListPage', () => {
     // "Archived" appears as the section label and the archived card's badge.
     expect(screen.getAllByText('Archived').length).toBeGreaterThan(0);
     expect(screen.queryByText('No trips yet')).not.toBeInTheDocument();
+
+    const activeLink = screen.getByRole('link', { name: /Kandy → Ella/ });
+    expect(activeLink).toHaveAttribute('href', '/trips/t1');
+    expect(activeLink).toHaveTextContent('Active');
+    expect(activeLink).toHaveTextContent('LKR');
+    expect(activeLink).toHaveTextContent('1 traveler');
+    expect(activeLink).toHaveTextContent('0 expenses');
   });
 
   it('shows the empty state when there are no trips', () => {

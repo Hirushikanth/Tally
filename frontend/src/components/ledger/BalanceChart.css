@@ -1,0 +1,209 @@
+.balance-chart {
+  --zc-name-w: clamp(140px, 23%, 172px);
+  --zc-amount-w: 112px;
+  --zc-gap: 12px;
+  padding: 26px;
+  min-width: 0;
+  border-radius: var(--radius-card);
+}
+
+.balance-chart-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--tx);
+}
+
+.balance-chart-sub {
+  margin: 4px 0 0;
+  color: var(--tx2);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.balance-chart-body {
+  margin-top: 24px;
+}
+
+.zc-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.zc-row {
+  display: grid;
+  grid-template-columns: var(--zc-name-w) minmax(0, 1fr) var(--zc-amount-w);
+  align-items: center;
+  gap: var(--zc-gap);
+  padding: 8px 0;
+}
+
+.zc-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  min-width: 0;
+  font-weight: 500;
+  font-size: 15px;
+  line-height: 1.25;
+  color: var(--tx);
+}
+
+.zc-name-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.zc-you {
+  flex-shrink: 0;
+  padding: 2px 6px;
+  border-radius: var(--radius-full);
+  background: var(--acc-dim);
+  color: var(--tx);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.zc-track {
+  position: relative;
+  height: 30px;
+  min-width: 0;
+}
+
+.zc-track::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -8px;
+  bottom: -8px;
+  width: 1px;
+  background: var(--tx3);
+  transform: translateX(-50%);
+}
+
+.zc-bar {
+  position: absolute;
+  top: 3px;
+  z-index: 1;
+  height: 24px;
+  width: 0;
+  transition: width 1s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.balance-chart--go .zc-bar {
+  width: var(--w);
+}
+
+.zc-bar--owe {
+  right: 50%;
+  background: var(--owe);
+  border-radius: 8px 2px 2px 8px;
+}
+
+.zc-bar--owed {
+  left: 50%;
+  background: var(--owed);
+  border-radius: 2px 8px 8px 2px;
+}
+
+.zc-amount {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--tx2);
+  opacity: 0;
+  transition: opacity 0.4s 0.35s;
+}
+
+.balance-chart--go .zc-amount {
+  opacity: 1;
+}
+
+.zc-amount--square {
+  color: var(--tx3);
+}
+
+.zc-axis {
+  display: grid;
+  grid-template-columns: var(--zc-name-w) minmax(0, 1fr) var(--zc-amount-w);
+  gap: var(--zc-gap);
+  margin-top: 10px;
+  color: var(--tx3);
+  font-size: 13px;
+}
+
+.zc-axis-labels {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.zc-net {
+  margin: 18px 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  color: var(--tx2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.balance-chart-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 28px 0 8px;
+  text-align: center;
+  color: var(--tx2);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.balance-chart-state--text {
+  align-items: flex-start;
+  text-align: left;
+}
+
+@media (max-width: 560px) {
+  .balance-chart {
+    --zc-name-w: 92px;
+    --zc-amount-w: 78px;
+    --zc-gap: 6px;
+    padding: 20px;
+  }
+
+  .zc-name {
+    font-size: 14px;
+  }
+
+  .zc-you {
+    padding: 1px 5px;
+    font-size: 10px;
+  }
+
+  .zc-amount {
+    font-size: 12px;
+  }
+
+  .zc-axis {
+    font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zc-bar,
+  .zc-amount {
+    transition: none;
+  }
+}

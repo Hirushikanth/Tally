@@ -7,10 +7,9 @@ import { authApi } from '@/api/auth';
 import { useAuthStore } from '@/store/auth.store';
 import { Button } from '@/components/common/Button';
 import { PasswordInput } from '@/components/common/PasswordInput';
-import { Stars } from '@/components/Stars';
+import { AuthLayout } from './AuthLayout';
 import { getApiErrorMessage } from '@/api/errors';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
-import './AuthPages.css';
 
 const loginSchema = z.object({
   email: z.string().trim().email('Enter a valid email'),
@@ -51,18 +50,7 @@ export function LoginPage() {
   };
 
   return (
-    <>
-      <Stars />
-      <div className="auth-page">
-        <div className="auth-card glass">
-          {/* Brand */}
-          <div className="auth-brand">
-            <div className="auth-brand-mark">T</div>
-            <div className="auth-brand-name">
-              Tally<span>.</span>
-            </div>
-          </div>
-
+    <AuthLayout>
           <div className="auth-header">
             <h1 className="auth-title">Welcome back</h1>
             <p className="auth-subtitle">Sign in to your account to continue</p>
@@ -88,7 +76,7 @@ export function LoginPage() {
                 {...register('email')}
               />
               {errors.email && (
-                <span className="form-error">{errors.email.message}</span>
+                <span className="form-error" role="alert">{errors.email.message}</span>
               )}
             </div>
 
@@ -104,7 +92,7 @@ export function LoginPage() {
                 {...register('password')}
               />
               {errors.password && (
-                <span className="form-error">{errors.password.message}</span>
+                <span className="form-error" role="alert">{errors.password.message}</span>
               )}
             </div>
 
@@ -115,7 +103,7 @@ export function LoginPage() {
             </div>
 
             {serverError && (
-              <div className="auth-server-error">{serverError}</div>
+              <div className="auth-server-error" role="alert">{serverError}</div>
             )}
 
             <Button
@@ -135,8 +123,6 @@ export function LoginPage() {
               Create an account
             </Link>
           </p>
-        </div>
-      </div>
-    </>
+    </AuthLayout>
   );
 }
