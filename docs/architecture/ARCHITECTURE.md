@@ -299,7 +299,8 @@ backend/
 │   │   ├── 20261216150000_add_refresh_token_family_id/
 │   │   ├── 20261216160000_conditional_revoke_append_only_privileges/
 │   │   ├── 20261216170000_drop_balance_snapshot/
-│   │   └── 20261217090000_add_read_path_indexes/
+│   │   ├── 20261217090000_add_read_path_indexes/
+│   │   └── 20261218000000_refund_trigger_advisory_lock/
 │   └── ...                            # each migration dir contains migration.sql
 │
 ├── tests/                             # actual test suites (see §8)

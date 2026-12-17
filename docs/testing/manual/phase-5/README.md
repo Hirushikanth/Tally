@@ -14,8 +14,13 @@ explicitly states it was run against the deployed stack.
 - **Baseline (WP0):** local gate suite executed 2026-12-17 under Node 24 —
   all recorded gates green; local Docker Compose smoke green. **These are
   local results, not live verification.**
-- **Live verification (WP3–WP4):** not yet performed. Every live case in
-  [MANUAL_TEST_REPORT.md](MANUAL_TEST_REPORT.md) is PENDING.
+- **Live verification (WP3–WP4):** v1.1.0 deployed 2026-12-17 (deploy run
+  [50113489192](https://github.com/Hirushikanth/Tally/actions/runs/50113489192)).
+  Automated live API/security cases LQ-01–LQ-06 and the API halves of
+  LQ-08/LQ-09/LQ-10 PASS; browser UI cases (including the LQ-10 browser
+  half), LQ-07, LQ-11–LQ-17 and maintainer cases remain PENDING. See the
+  Stage B/C section and the production demo seeding section below, and
+  [MANUAL_TEST_REPORT.md](MANUAL_TEST_REPORT.md).
 - **Maintainer human checks (WP3 Stage C / L-5):** SR-01–SR-05, VC-07/VC-09,
   VC-08 and N-07 confirmation are pending on the deployed app.
 
@@ -324,6 +329,103 @@ Remaining advisories and deferral rationale:
 | `pnpm --filter frontend check:bundle` | **WARN** on raw (acceptable for a security patch; not a fail) — total JS raw **577,814 B = 564.27 KiB** (printed 564 kB `[WARN]`; baseline 549.99 KiB; warn >550 KiB, fail >700 KiB) and initial-load gzip **111,340 B = 108.8 kB** (baseline 104.1 kB; warn >130 kB, fail >160 kB; `[ok]`) |
 | `pnpm --filter frontend e2e` (Playwright) | **128 passed, 16 skipped** (52.2 s); no visual diffs, baselines unchanged |
 | `pnpm --filter backend build` | pass (`nest build`) |
+
+## Stage B/C — v1.1.0 deploy (2026-12-17)
+
+Release PR #37 (`Dev` → `main`) merged at `ba149df`
+(`ba149df54523ef3ad9336cf057b819aeff830a32`); the deploy pipeline and
+automated live spot checks were executed on 2026-12-17 (curl only, no browser,
+no dashboard logins, no production mutations beyond the QA account described).
+
+- **Deploy workflow (`deploy.yml`) run:** [50113489192](https://github.com/Hirushikanth/Tally/actions/runs/50113489192)
+  — **SUCCESS** (17:25:21–17:28:25 UTC, all steps green).
+  - Migrations (owner connection): 13 migrations found, **7 pending applied
+    cleanly** (6 earlier migrations already on production from v1.0.0) —
+    `20261216120000_enforce_member_leave_zero_balance`,
+    `20261216130000_remove_settled_trip_status`,
+    `20261216140000_enforce_refund_and_posting_integrity`,
+    `20261216150000_add_refresh_token_family_id`,
+    `20261216160000_conditional_revoke_append_only_privileges`,
+    `20261216170000_drop_balance_snapshot`,
+    `20261217090000_add_read_path_indexes`; "All migrations have been
+    successfully applied."
+  - Render: deploy `dep-dci1meflot8c73emilig` reached `live` (attempt 8, ~71 s);
+    health wait passed after 10 s.
+  - Vercel: production deploy ready in 25 s, aliased to
+    `https://tally-spa.vercel.app`.
+  - Live smoke: "Smoke journey passed: register -> trip -> expense ->
+    balances" (17:28:16 UTC).
+- **CI workflow (`ci.yml`) run on the same commit:** [50113489223](https://github.com/Hirushikanth/Tally/actions/runs/50113489223)
+  — **SUCCESS** (completed 17:30:56 UTC; backend integration 88 passed, e2e 59
+  passed).
+
+**Live checks (17:29–17:32 UTC)**
+
+| Check | Result | Evidence |
+|---|---|---|
+| LQ-01 health | PASS | `GET /health` 200 `{"status":"ok"}`; `GET /health/ready` 200 `database: up` |
+| LQ-02 Helmet headers | PASS | CSP, HSTS, nosniff, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: no-referrer`, COOP/CORP, etc. present; `X-Powered-By` absent |
+| LQ-03 CSP smoke (Vercel) | PASS | `/`, `/theme-init.js`, `/assets/index-C91AALLx.js` all 200 with identical strict CSP matching `frontend/vercel.json` (`script-src 'self'`, no inline scripts; sentry ingest hosts in `connect-src`) |
+| LQ-04 error mapping | PASS | duplicate email 409; unknown trip `GET /trips/:id` 404; invalid body 400; all include `requestId`, no internals (ledger route on unknown trip returns 403 via membership guard — documented non-member posture) |
+| LQ-05 recovery endpoint | PASS | `forgot-password` known QA email 200 `{found:true, questions:[2]}`; unknown email 200 `{found:false, questions:[]}` (D6 accepted); verify/reset + inline UI not exercised |
+| LQ-06 throttling spacing | PASS | 6 spaced auth calls (17–19 s apart) all accepted, no premature 429; threshold not deliberately tripped |
+| LQ-07 masked 5xx | PENDING | Genuine 5xx case not triggered |
+| LQ-08 API half | PASS | register 201, login 200, uppercase-email login 200; browser logout/reload/refresh half pending |
+| LQ-09 API half | PASS | trip 201 (`Phase 5 QA journey`), shared expense 201 (10000 minor units), balances 200 `{tripId,totalSum:0,balances:[{memberId,userId,userName,userEmail,role,balance}]}`, summary 200 (`totalSpent:10000`); single-member only, all six event types/second member/settle UI pending |
+
+**QA account used:** `qa-phase5+1797528597@example.com` (created via live
+`POST /auth/register` with two security questions; password not recorded in
+the repo).
+
+**Deferred / not run:** browser UI journey cases (LQ-08/09 browser halves,
+LQ-10 browser half, LQ-11–LQ-16), local backend-stopped error states (LQ-17),
+Sentry boot/event verification, `visual.yml` dispatch, tagging, and maintainer
+SR/VC/N-07 checks. (Production demo seeding and the LQ-10 API half were
+completed separately on 2026-12-17 — see below.)
+
+## Demo seeding — production (2026-12-17)
+
+Production demo account seeded for L-3 against the live Neon database
+(`neondb`, project Tally, branch `production`; the project has one database).
+
+- **Connection obtained via Neon dashboard:** Connect → `production` branch,
+  pooled endpoint (`-pooler`, `channel_binding=require`), existing
+  `app_runtime` role password revealed with the dashboard's Show password
+  toggle and copied with Copy snippet (no password reset). **Path A.**
+- **First attempt (`app_runtime`) failed and rolled back:** `pnpm --filter
+  backend seed:demo` stopped at a `BusinessEvent` insert with `42501
+  permission denied for table BusinessEvent`. Root cause: the
+  `enforce_refund_integrity` trigger runs `SELECT ... FOR UPDATE` on
+  `BusinessEvent` for the REFUND event, which needs UPDATE privilege; migration
+  `20261216160000_conditional_revoke_append_only_privileges` revoked UPDATE
+  from `app_runtime`. The seed transaction rolled back (confirmed no
+  `demo@tally.app` user or demo trip afterwards). Observation for follow-up:
+  the same trigger privilege requirement applies to live API refund writes
+  under `app_runtime`.
+- **Successful seed (owner connection from the same dashboard dialog):** with
+  the dashboard-revealed existing `neondb_owner` pooled connection string
+  (again no reset), the same command succeeded:
+  - trip `Kandy Weekend — demo` (`cmxrunn0k0008czg8jkyxzxii`) — ARCHIVED, LKR;
+  - 5 members, 9 events; per-trip posting sum 0;
+  - balances (minor units): Demo User (OWNER) −1,720,000; Nimal (ADMIN)
+    +480,000; Amaya (MEMBER) +1,240,000; Kasun (MEMBER) 0; Tharindu (VIEWER) 0.
+- **Live API verification (2026-12-17, curl; single auth call):**
+  - `POST /auth/login` (`demo@tally.app`) → **200** with access and refresh
+    tokens;
+  - `GET /trips` (authenticated) → **200**, `Kandy Weekend — demo`
+    (`cmxrunn0k0008czg8jkyxzxii`) present with status **ARCHIVED**, 5 members,
+    9 events;
+  - `POST /trips/:id/events/shared-expense` → **409** `Trip is archived and
+    read-only` (body includes `requestId`);
+  - `GET /trips/:id/summary` → **200**, `totalSpent: 8100000` (Stay 5,000,000;
+    Food 1,350,000; Transport 1,000,000; Activities 750,000).
+  - LQ-10 API half PASS; browser half (archived banner, hidden write controls,
+    rendered content) remains PENDING.
+- **Temp role:** none created (Path B not needed); no role or password was
+  reset or altered, so no cleanup was required.
+- **Secrets:** the connection strings and passwords were passed only as
+  one-command shell environment variables; none were written to any file,
+  commit, or documentation.
 
 ## Release checklist backlog (unchecked live items)
 
