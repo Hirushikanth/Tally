@@ -154,6 +154,47 @@ describe('Modal', () => {
     );
   });
 
+  it('returns focus to the dialog when a focused control is disabled and focus drops to body', async () => {
+    const user = userEvent.setup();
+    function PendingHarness() {
+      const [open, setOpen] = useState(false);
+      const [pending, setPending] = useState(false);
+      return (
+        <div>
+          <button type="button" onClick={() => setOpen(true)}>
+            Open modal
+          </button>
+          <Modal open={open} onClose={() => setOpen(false)} title="Async dialog">
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => {
+                setPending(true);
+                (document.activeElement as HTMLElement | null)?.blur();
+              }}
+            >
+              Submit action
+            </button>
+          </Modal>
+        </div>
+      );
+    }
+    render(<PendingHarness />);
+    const trigger = screen.getByRole('button', { name: 'Open modal' });
+    await user.click(trigger);
+    await user.click(screen.getByRole('button', { name: 'Submit action' }));
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Submit action' })).toBeDisabled();
+
+    await user.keyboard('{Escape}');
+    expect(trigger).toHaveFocus();
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+  });
+
   it('closes on Escape even when focus has moved outside the dialog', async () => {
     const user = userEvent.setup();
     render(<ModalHarness />);

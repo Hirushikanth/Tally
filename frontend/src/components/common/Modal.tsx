@@ -230,6 +230,30 @@ export function Modal({
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [open]);
 
+  // Recover focus if the browser drops it to <body> while the dialog is still
+  // open. This happens when the focused submit button becomes disabled during
+  // an async submit; keeping focus in the panel preserves dialog context even
+  // when the request fails and the control re-enables.
+  useEffect(() => {
+    if (!open) return;
+    const panel = panelRef.current;
+    if (!panel || getTopmostModal()?.id !== modalIdRef.current) return;
+    const active = document.activeElement;
+    const activeIsDisabledControl =
+      active instanceof HTMLElement &&
+      active !== panel &&
+      panel.contains(active) &&
+      active.matches(':disabled');
+    if (
+      active === null ||
+      active === document.body ||
+      active === document.documentElement ||
+      activeIsDisabledControl
+    ) {
+      panel.focus();
+    }
+  });
+
   if (!mounted) return null;
 
   // Portal to <body> so the fixed overlay is positioned against the viewport.
