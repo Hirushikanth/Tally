@@ -79,6 +79,44 @@ not live verification.**
   questions; password not recorded here).
 - **Live live-check artifact timestamp:** 2026-12-17 17:29–17:32 UTC, curl only.
 
+## Refund hotfix — live verification (2026-12-17)
+
+- **Hotfix merge:** PR #39 (`Dev` → `main`), `main` @
+  `ebffdc757a455aa890f5145846651932c6db8b2e`.
+- **Deploy workflow run:
+  [50121334056](https://github.com/Hirushikanth/Tally/actions/runs/50121334056)
+  — SUCCESS** (18:03:50–18:06:15 UTC).
+  - **Migration:** `prisma migrate deploy` found **14 migrations** and applied
+    `20261218000000_refund_trigger_advisory_lock` cleanly (owner connection);
+    "All migrations have been successfully applied."
+  - **Render:** deploy `dep-dci287u1egvs73e8aqcg` triggered; status reached
+    `live` on attempt 8; `/health` healthy after 10 s.
+  - **Vercel:** production deploy
+    `https://tally-ifoyna4m4-hirushi123m-gmailcoms-projects.vercel.app`
+    ready in 21 s, aliased to `https://tally-spa.vercel.app`.
+  - **Live smoke:** "Smoke journey passed: register -> trip -> expense ->
+    balances" (18:06:12 UTC).
+- **CI workflow run on the same commit:
+  [50121334028](https://github.com/Hirushikanth/Tally/actions/runs/50121334028)
+  — SUCCESS** (completed 18:09:44 UTC).
+- **Live API rerun (2026-12-17, curl; auth calls spaced ≥15 s):**
+  - QA account `qa-refund+1797530822@example.com` registered **201**, login
+    **200**.
+  - Trip `Refund hotfix QA` created **201**; `SHARED_EXPENSE` 5000 minor
+    units (EQUAL, single member) **201**.
+  - `POST /trips/:id/events/refund` 1000 → **201** (previously 500/42501);
+    second refund 4000 → **201** (exact cumulative full refund allowed);
+    third refund 1 → **400** `Cumulative refunds cannot exceed the original
+    event amount (5000)` (advisory-lock cap still enforced).
+  - `GET /trips/:id/ledger/balances` → **200**, `totalSum: 0`, sole member
+    balance 0; `GET /trips/:id/ledger` → **200** with both REFUND postings and
+    the SHARED_EXPENSE posting; `GET /trips/:id/summary` → **200**,
+    `totalSpent: 0`, both refunds reflected (5000 expense + 5000 refunded).
+  - Post-deploy `GET /health` → **200** `{"status":"ok"}`;
+    `GET /health/ready` → **200** `database: up`.
+- **Result:** Finding 1 fixed and verified live; refunds work end to end
+  through the live API under `app_runtime`.
+
 ## Results — Live API & security spot checks (A.1)
 
 | ID | Scope | Result | Evidence / notes |
@@ -131,4 +169,8 @@ human checks) stay PENDING. Log any defect in [FIX_PLAN.md](FIX_PLAN.md).
 
 ## Re-test log
 
-_None yet._ Append dated re-tests after fixes and pipeline re-deploy.
+- **2026-12-17 — Finding 1 (refund trigger advisory lock): VERIFIED LIVE.**
+  Deploy run [50121334056](https://github.com/Hirushikanth/Tally/actions/runs/50121334056)
+  applied migration `20261218000000_refund_trigger_advisory_lock` (14
+  migrations) and deployed the hotfix; live refund sequence 201/201/400 with
+  zero-sum ledger. See "Refund hotfix — live verification (2026-12-17)".
