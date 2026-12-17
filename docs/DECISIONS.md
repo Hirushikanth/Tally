@@ -16,6 +16,11 @@ and consequences.
 | D6 | Recovery flow and enumeration posture | Accepted — 2026-12-16 |
 | D7 | Product scope and design direction | Accepted — 2026-12-16 |
 | D8 | Visual regression and real-browser a11y approach | Accepted — 2026-12-17 |
+| L-1 | Sentry enabled for v1.1.0 | Accepted — 2026-12-17 |
+| L-2 | Render cold start: frontend message + docs, no warm-up ping | Accepted — 2026-12-17 |
+| L-3 | Public read-only demo trip with non-production credentials | Accepted — 2026-12-17 |
+| L-4 | Static self-reported coverage badge | Accepted — 2026-12-17 |
+| L-5 | Maintainer SR/VC/N checks folded into Phase 5 sign-off | Accepted — 2026-12-17; human checks DEFERRED — 2026-12-18 |
 
 ---
 
@@ -446,6 +451,161 @@ anti-aliasing rasterization. GitHub also rejects dispatching a
   until it exists on `main`; CI time and repo size stay bounded to Tier 1.
 - `ExpensesPage` is outside Tier 1 and retains an older aria-label pattern; it
   should be checked if added to real-browser `wcag21a` scans later.
+
+---
+
+## Phase 5 launch decisions (L-1–L-5)
+
+These launch decisions were recorded in the Phase 5 plan on 2026-12-17 and are
+encoded here at close-out; see the
+[Phase 5 completion record](planning/PHASE5_LAUNCH_READINESS_PLAN.md#completion-record-2026-12-18)
+for evidence and deferrals.
+
+### L-1 — Sentry enabled for v1.1.0
+
+- **Status:** Accepted — 2026-12-17
+- **Area:** Error reporting, Sentry projects and DSNs, CSP `connect-src`
+
+**Decision.** Enable Sentry for v1.1.0 instead of repeating the v1.0.0
+omission. Org `tally-rz` hosts projects `tally-api` (NestJS, id
+`4512618094723072`) and `tally-spa` (React, id `4512618097344512`);
+`SENTRY_DSN` is set in Render and `VITE_SENTRY_DSN` in Vercel **Production**
+before the release build (build-time only — unset tree-shakes Sentry out).
+Both `frontend/vercel.json` and `frontend/nginx/default.conf.template` already
+allow the standard Sentry ingest hosts in `connect-src`, so no CSP change was
+needed. DSN values are client-public and are recorded only in the dashboards,
+not in this repo.
+
+**Verification — live data flow, not a boot event.** The earlier "boot/startup
+event" wording was **corrected**: no `sentry_sdk.init` boot event exists —
+the API calls `Sentry.init` without an explicit boot message. Verification is
+that live data arrives: the 2026-12-17 dashboard check showed `tally-api`
+receiving live transactions/traces, both releases `ba149df54523` and
+`ebffdc757a45` tracked (24h adoption 47% / 53%), 100% crash-free, 0 crashes,
+0 new issues. No deliberate production 500 or frontend render error was
+triggered; `tally-spa` has DSN setup only and showed no events (SPA delivery is
+not confirmed by a received event).
+
+**Consequences.** Production API errors/traces and release adoption are
+visible live; the SPA remains configured-but-unobserved until a real error or
+deliberate check occurs; verification never required fake production errors.
+
+### L-2 — Render cold start: frontend message + docs, no warm-up ping
+
+- **Status:** Accepted — 2026-12-17
+- **Area:** Render free-tier cold starts, frontend slow-request notice,
+  deployment docs
+
+**Decision.** Address Render free-tier spin-down (first request after idle can
+take 30–60 s) with a frontend message plus documentation, not standing
+automation. When an in-flight `/api` request exceeds 8 s, the SPA shows a
+dismissible, non-blocking notice — *"Tally's free server may be waking up —
+this can take up to a minute. Hang tight or try again shortly."* — clearing
+when the last slow request settles. It reuses the existing toast container and
+semantic tokens, respects reduced motion, and uses no accounting vocabulary.
+`DEPLOYMENT.md` gets a "Cold starts (free tier)" subsection and the README
+trade-offs section states the limitation and the always-on alternative. No
+warm-up ping or scheduler is added. Implementation commit `63b1bb9`; tests
+cover threshold, clearing and fast-request non-display.
+
+**Consequences.** No standing pings, extra service or cost; the first request
+after idle still waits, now explained to the user. The live notice did not
+trigger naturally in the live passes (LQ-13 pending — the 401 → refresh →
+retry chain completed ~6.4 s, below 8 s), so the live copy/threshold and
+>8 s recovery remain unverified; warm-up automation stays a reversible
+option only if real-user feedback warrants it.
+
+### L-3 — Public read-only demo trip with non-production credentials
+
+- **Status:** Accepted — 2026-12-17
+- **Area:** Public demo account/trip, seed tooling, security trade-offs
+
+**Decision.** Provide a public, clearly non-production read-only demo: a seeded
+demo account owning one richly populated **archived** trip (D4 makes archived
+trips read-only for everyone), so there is no write surface and nothing
+sensitive in the account. The public credentials — `demo@tally.app` /
+`DemoOnly2026` — are published in the README and
+[`DEMO.md`](operations/DEMO.md) as *the* demo credential, not leaked secrets.
+Seed tooling (`backend/scripts/seed-demo.ts`, `pnpm --filter backend
+seed:demo`, `--recreate` additive reset; `71d07c8`) computes postings with the
+pure posting-engine functions in one atomic transaction; `--recreate` appends
+a new dated archived trip and never deletes, because `Posting`/`BusinessEvent`
+are append-only for every role (D1). Production was seeded on 2026-12-17
+(`Kandy Weekend — demo`, trip `cmxrunn0k0008czg8jkyxzxii`, LKR, 5 members,
+9 events across all six event types, 4 categories); other members are
+stand-ins with unpublished random passwords. The public-demo trade-off is
+recorded in `SECURITY.md`.
+
+**Consequences.** Anyone can read the demo with the published credentials by
+design; direct writes return `409 Trip is archived and read-only` (verified
+live in LQ-10); reset is additive, never delete-based; the account holds
+nothing sensitive and auth throttling still applies.
+
+### L-4 — Static self-reported coverage badge
+
+- **Status:** Accepted — 2026-12-17
+- **Area:** README coverage badge, coverage reporting
+
+**Decision.** Use a static `shields.io` badge in the README carrying the local
+coverage numbers with an as-of date — no coverage service and no workflow
+change. Values sourced from the Phase 5 WP0 baseline evidence (Node 24,
+`pnpm --filter frontend test:coverage`, 54 files / 397 tests, thresholds
+40/40/40/30): **94.2% statements / 89.89% branches / 97.16% functions /
+96.61% lines**, as of **2026-12-17**, linked to the
+[phase-5 baseline record](testing/manual/phase-5/README.md). The README states
+explicitly that the badge is static and self-reported, not live CI output.
+
+**Consequences.** The badge is a dated local snapshot, not a live metric; the
+as-of date must be updated when coverage is re-recorded, and automating the
+badge remains a post-release follow-up rather than a launch dependency.
+
+### L-5 — Maintainer SR/VC/N checks folded into Phase 5 sign-off
+
+- **Status:** Accepted — 2026-12-17; **human checks DEFERRED at sign-off —
+  2026-12-18** (not ticked as pass)
+- **Area:** Phase 4 maintainer manual accessibility/device checks, Phase 5
+  release sign-off
+
+**Decision.** Fold the Phase 4 maintainer-only checks — SR-01–SR-05 (real
+screen reader on the deployed app: dashboard/chart, dialogs, expense rows,
+archived banner, settle cards), VC-07/VC-09 (real phone touch targets, real
+iOS Safari), VC-08/N-07 (real notched landscape device, including 844×390
+desktop-rail confirmation) — into Phase 5 sign-off against the deployed
+v1.1.0 app, so they are tracked in one release gate rather than a separate
+Phase 4 track.
+
+**Current status — DEFERRED.** At the 2026-12-18 v1.1.0 sign-off the
+maintainer deferred these human checks: owner **maintainer**; to complete
+**before v1.1.1 planning begins**. They remain unchecked/unpassed in the
+[release checklist](operations/RELEASE_CHECKLIST.md) "Exceptions / deferred at
+sign-off" block and in the
+[phase-5 manual test report](testing/manual/phase-5/MANUAL_TEST_REPORT.md);
+optional VC-12 Windows forced-colors was also not run. Automated/emulated
+live checks passed (LQ-14 responsive/keyboard, LQ-15 axe 0 violations, LQ-16
+reduced motion), but they do not substitute for the human/device checks.
+
+**Consequences.** v1.1.0 was released with human/device accessibility checks
+explicitly deferred, not claimed as passed; the maintainer must complete them
+and resolve any blockers before v1.1.1 planning begins.
+
+## Phase 5 close-out notes (non-ADR)
+
+v1.1.0 was deployed through `deploy.yml` on 2026-12-17 (runs 50113489192,
+50121334056, 50134631637), tagged `v1.1.0` at `749e58a` (PR #47) and published
+as a [GitHub release](https://github.com/Hirushikanth/Tally/releases/tag/v1.1.0);
+sign-off is recorded on 2026-12-18 in
+[RELEASE_CHECKLIST.md](operations/RELEASE_CHECKLIST.md) and the completion
+record in
+[PHASE5_LAUNCH_READINESS_PLAN.md](planning/PHASE5_LAUNCH_READINESS_PLAN.md).
+Two launch defects found by the phase's own verification were fixed and
+re-verified live: **F-1** the refund trigger advisory-lock migration
+(`e09b6fe`, `20261218000000_refund_trigger_advisory_lock`; the **D5 amendment**
+is already recorded in [D5](#d5--refund-integrity-allowed-sources-and-caps)
+above — not duplicated here) and **F-2** the Vercel SPA fallback rewrite
+(`48d5405`). Checklist evidence, live cases, WP4 ops drills and deferred
+items/exceptions are in the [phase-5 records](testing/manual/phase-5/README.md)
+and [FIX_PLAN.md](testing/manual/phase-5/FIX_PLAN.md). Release bookkeeping
+lives on `Dev`; `main` @ `749e58a` stays the tagged release commit.
 
 ---
 
