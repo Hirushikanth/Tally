@@ -159,6 +159,92 @@ left one demo trip.
 | `pnpm --filter backend build` | pass (`nest build`; `dist/main.js` intact) |
 | `pnpm --filter frontend test` | **54 files / 402 tests passed** (frontend untouched) |
 
+## WP3 Stage A — pre-deploy evidence (2026-12-17)
+
+Preparation for the Stage A pre-deploy gates in the
+[Phase 5 plan](../../../planning/PHASE5_LAUNCH_READINESS_PLAN.md), on branch
+`feat/phase5-release-prep` from `Dev` @ `9ee0db3` (Node v24.22.1). Local
+command evidence only; no live dashboard was touched, nothing was deployed,
+and no config file was changed.
+
+### Production-data audit (A1–A4)
+
+Maintainer executed audit queries A1–A4 against production Neon via the Neon
+SQL editor on 2026-12-17 and reported successful execution; no violating rows
+were surfaced.
+
+> **Honesty note:** raw query outputs were not captured as artifacts; evidence
+> strength is maintainer-reported.
+
+### `pnpm audit --prod`
+
+**Findings (recorded honestly; no fixes attempted in this WP):**
+
+```text
+47 vulnerabilities found
+Severity: 3 low | 16 moderate | 27 high | 1 critical
+```
+
+`pnpm audit --prod` exited 1 (288 production dependencies audited). This does
+**not** match the RELEASE_CHECKLIST §5 expectation that `pnpm audit --prod`
+reports no known vulnerabilities — the gate remains unsatisfied and should be
+triaged separately (dependency upgrades belong outside this WP). Flagged
+advisory groups include: `proxy-addr` (1 critical,
+`backend>@nestjs/platform-express>express>proxy-addr`); `fast-uri` (multiple
+high/moderate/low, `frontend>@hookform/resolvers>ajv>fast-uri`); `multer`
+(multiple high/moderate/low, `backend>@nestjs/platform-express>multer`);
+`axios` (multiple high/moderate, `frontend>axios`); `react-router` (multiple
+high/moderate, `frontend>react-router`); `qs` (moderate,
+`backend>@nestjs/platform-express>express>qs`); plus high advisories in
+`deepmerge-ts` (`backend>prisma>@prisma/config>deepmerge-ts`),
+`follow-redirects`, `zod`, `body-parser`, and `effect`, and moderate in
+`semver` (`backend>@nestjs/jwt>jsonwebtoken>semver`).
+
+### Deploy config verification (read-only)
+
+No mismatches with RELEASE_CHECKLIST §1 were found; no config files were
+modified.
+
+- **`render.yaml`: pass.** `NODE_ENV=production` set; `CORS_ORIGINS` and
+  `FRONTEND_URL` both `https://tally-spa.vercel.app` (matches the SPA origin);
+  `PORT=3000` and `LOG_LEVEL=info`; `DATABASE_URL` and `JWT_SECRET` declared as
+  secrets (`sync: false`); `SENTRY_DSN` declared as an optional secret
+  (`sync: false`, comment: "optional; omit to disable Sentry error reporting").
+  Observations only (not checklist mismatches): `autoDeploy: true` is set for
+  the Render service, and `DATABASE_URL_OWNER` is intentionally not in this
+  blueprint (it is a GitHub Actions deploy secret used for migrations).
+- **`frontend/vercel.json`: pass.** Strict CSP present (same policy as nginx),
+  including `connect-src 'self'` plus `https://*.ingest.sentry.io`,
+  `https://*.ingest.us.sentry.io`, `https://*.ingest.de.sentry.io`, and
+  `https://*.ingest.eu.sentry.io`; `/api/:path*` rewrite destination is
+  `https://tally-api-f95d.onrender.com/:path*`.
+- **`frontend/nginx/default.conf.template`: pass.** Identical strict CSP
+  repeated with `always` on all three SPA locations (hashed assets, static
+  files, SPA fallback), with `Cache-Control` preserved on each.
+- **CSP parity test: pass.** `pnpm --filter frontend exec vitest run
+  src/lib/csp.test.ts` → **1 file / 3 tests passed**. (The broader
+  `pnpm --filter frontend test -- src/lib/csp.test.ts` invocation ran the full
+  frontend suite: 54 files / 402 tests passed, including `csp.test.ts`.)
+- **`.github/workflows/deploy.yml`: pass.** Triggers on push to `main` and
+  `workflow_dispatch`; step order is checkout → secrets-check → pnpm/Node 24 →
+  frozen install → owner `prisma migrate deploy` (using `DATABASE_URL_OWNER`) →
+  Render deploy trigger → wait for Render `live` → wait for API `/health` →
+  Vercel `--prod` deploy → live smoke journey (register → trip → shared expense
+  → balances). Secrets referenced: `DATABASE_URL_OWNER`, `RENDER_API_KEY`,
+  `RENDER_SERVICE_ID`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`,
+  and `API_URL`. Observation only: the secrets-check guard tests
+  `RENDER_API_KEY`, `RENDER_SERVICE_ID`, `DATABASE_URL_OWNER`, and `API_URL`
+  but not the Vercel secrets, so a missing Vercel secret would fail at the
+  Vercel step rather than skip the deploy.
+
+### Pending (browser track)
+
+- **Pending — Sentry DSNs in Render/Vercel:** in progress by the parallel agent
+  handling the browser-based Sentry/Render/Vercel setup. `SENTRY_DSN` on Render
+  and `VITE_SENTRY_DSN` on Vercel (Production, before the release build) were
+  **not** verified in this local run; live dashboard values are out of scope
+  here.
+
 ## Release checklist backlog (unchecked live items)
 
 Tracking backlog from `docs/operations/RELEASE_CHECKLIST.md` at WP0
