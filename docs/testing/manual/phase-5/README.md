@@ -427,6 +427,20 @@ Production demo account seeded for L-3 against the live Neon database
   one-command shell environment variables; none were written to any file,
   commit, or documentation.
 
+## Refund hotfix deploy (2026-12-17)
+
+- **Deploy workflow (`deploy.yml`) run:** [50121334056](https://github.com/Hirushikanth/Tally/actions/runs/50121334056)
+  — **SUCCESS** (main @ `ebffdc7`): 14 migrations found, applied
+  `20261218000000_refund_trigger_advisory_lock`; Render live; Vercel deployed
+  and aliased to `https://tally-spa.vercel.app`; live smoke passed.
+- **CI workflow run:** [50121334028](https://github.com/Hirushikanth/Tally/actions/runs/50121334028)
+  — **SUCCESS**.
+- **Live refund proof:** REFUND 1000 → 201, REFUND 4000 → 201, over-cap
+  REFUND 1 → 400; ledger balances `totalSum: 0`, summary `totalSpent: 0`;
+  `/health` and `/health/ready` 200. Details in
+  [MANUAL_TEST_REPORT.md](MANUAL_TEST_REPORT.md) "Refund hotfix — live
+  verification (2026-12-17)".
+
 ## Release checklist backlog (unchecked live items)
 
 Tracking backlog from `docs/operations/RELEASE_CHECKLIST.md` at WP0
