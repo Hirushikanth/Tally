@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Modal } from '@/components/common/Modal';
 
@@ -20,9 +20,14 @@ function ModalHarness({ initialOpen = false }: { initialOpen?: boolean }) {
 }
 
 describe('Modal', () => {
-  it('renders nothing when closed', () => {
+  it('renders nothing when closed and does not steal focus', () => {
+    const button = document.createElement('button');
+    document.body.appendChild(button);
+    button.focus();
     render(<Modal open={false} onClose={vi.fn()} title="T">content</Modal>);
     expect(screen.queryByText('content')).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(button);
+    button.remove();
   });
 
   it('renders content when open', () => {
@@ -65,6 +70,31 @@ describe('Modal', () => {
     render(<Modal open onClose={onClose} title="T">content</Modal>);
     await user.click(screen.getByText('content'));
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('does not close when a drag starts inside content and releases on the overlay', () => {
+    const onClose = vi.fn();
+    render(<Modal open onClose={onClose} title="T">content</Modal>);
+    const overlay = screen.getByRole('dialog').parentElement!;
+    fireEvent.mouseDown(screen.getByText('content'));
+    fireEvent.click(overlay);
+    expect(onClose).not.toHaveBeenCalled();
+
+    // A normal overlay press still closes.
+    fireEvent.mouseDown(overlay);
+    fireEvent.click(overlay);
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('locks body scroll while open and restores it on close', async () => {
+    const user = userEvent.setup();
+    document.body.style.overflow = 'auto';
+    render(<ModalHarness />);
+    await user.click(screen.getByRole('button', { name: 'Open modal' }));
+    expect(document.body.style.overflow).toBe('hidden');
+    await user.keyboard('{Escape}');
+    expect(document.body.style.overflow).toBe('auto');
+    document.body.style.overflow = '';
   });
 
   it('closes on Escape', async () => {

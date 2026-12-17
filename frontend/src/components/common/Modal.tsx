@@ -27,6 +27,27 @@ const FOCUSABLE_SELECTOR = [
 /** Must match the .modal transition-duration in index.css. */
 const EXIT_MS = 280;
 
+let bodyScrollLockCount = 0;
+let previousBodyOverflow: string | null = null;
+
+function lockBodyScroll() {
+  if (typeof document === 'undefined') return;
+  if (bodyScrollLockCount === 0) {
+    previousBodyOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+  }
+  bodyScrollLockCount += 1;
+}
+
+function unlockBodyScroll() {
+  if (typeof document === 'undefined' || bodyScrollLockCount === 0) return;
+  bodyScrollLockCount -= 1;
+  if (bodyScrollLockCount === 0) {
+    document.body.style.overflow = previousBodyOverflow ?? '';
+    previousBodyOverflow = null;
+  }
+}
+
 export function Modal({
   open,
   onClose,
@@ -39,7 +60,16 @@ export function Modal({
   const panelRef = useRef<HTMLDivElement>(null);
   const lastFocusedRef = useRef<Element | null>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
+  const overlayMouseDownRef = useRef(false);
+  const wasOpenRef = useRef(false);
   returnFocusRef.current = returnFocusTo ?? null;
+
+  // Lock background scrolling while the dialog is open.
+  useEffect(() => {
+    if (!open) return;
+    lockBodyScroll();
+    return unlockBodyScroll;
+  }, [open]);
   const exitTimerRef = useRef<number | null>(null);
   const [mounted, setMounted] = useState(open);
   const [leaving, setLeaving] = useState(false);
@@ -79,7 +109,12 @@ export function Modal({
   // to another), then the captured trigger if it is still connected, then the
   // main landmark as a safe fallback.
   useEffect(() => {
-    if (open) return;
+    if (open) {
+      wasOpenRef.current = true;
+      return;
+    }
+    if (!wasOpenRef.current) return;
+    wasOpenRef.current = false;
     const explicit = returnFocusRef.current;
     const previous = lastFocusedRef.current;
     lastFocusedRef.current = null;
@@ -131,7 +166,16 @@ export function Modal({
   return createPortal(
     <div
       className={`modal-overlay${leaving ? ' modal-overlay-leaving' : ''}`}
-      onClick={onClose}
+      onMouseDown={(e) => {
+        overlayMouseDownRef.current = e.target === e.currentTarget;
+      }}
+      onClick={(e) => {
+        const startedOnOverlay = overlayMouseDownRef.current;
+        overlayMouseDownRef.current = false;
+        if (e.target === e.currentTarget && startedOnOverlay) {
+          onClose();
+        }
+      }}
     >
       <div
         ref={panelRef}
