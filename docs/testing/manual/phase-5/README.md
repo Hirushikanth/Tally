@@ -245,6 +245,72 @@ modified.
   **not** verified in this local run; live dashboard values are out of scope
   here.
 
+## Stage A — dependency security patch (2026-12-17)
+
+Follow-up to the WP3 Stage A audit triage, executed locally on branch
+`feat/phase5-release-prep` @ `2a771af` (Node v24.22.1, pnpm 10.33.2). No
+deploys, no config changes, no major bumps.
+
+**Bumped (old → new, from `pnpm-lock.yaml` diff)**
+
+| Package | Old → New | Via |
+|---|---|---|
+| `axios` | `1.19.0` → `1.22.0` | `pnpm --filter frontend update axios react-router` (direct range `^1.9.0` → `^1.22.0`) |
+| `react-router` | `8.3.0` → `8.5.5` | same command (direct range `^8.3.0` → `^8.5.5`) |
+| `@nestjs/platform-express` | `11.1.28` → `11.2.14` | `pnpm --filter backend update @nestjs/platform-express` (direct range `^11.0.1` → `^11.2.14`) |
+| `multer` | `2.2.0` → `2.5.0` | transitive of `@nestjs/platform-express` |
+| `follow-redirects` | `1.16.0` → `1.16.3` | transitive of `axios` |
+
+**Root `pnpm.overrides`** (added in `/package.json` because these transitives
+were still below their fix versions after the in-range updates; each pinned to
+the **minimum** patched version):
+
+| Package | Old → New | Reason |
+|---|---|---|
+| `proxy-addr` | `2.0.7` → `2.0.8` | transitive of `backend>@nestjs/platform-express>express` (GHSA-jqcg-44mw-7w3h, critical) |
+| `body-parser` | `2.3.0` → `2.4.0` | transitive of `backend>@nestjs/platform-express>express` (GHSA-27r3-jxmh-p828) |
+| `qs` | `6.15.3` → `6.16.1` | transitive of `backend>@nestjs/platform-express>express` (minimum covering all qs advisories) |
+| `semver@>=7.0.0 <7.8.6` | `7.8.5` → `7.8.6` | version-scoped so `semver@6.3.1` (dev-only Babel) is untouched; production path `backend>@nestjs/jwt>jsonwebtoken>semver` (GHSA-rfgr-cjwv-66j6) |
+| `fast-uri` | `3.1.4` → `3.1.9` | transitive of `frontend>@hookform/resolvers>ajv` (minimum covering all fast-uri advisories) |
+
+No override was added for `zod`, `deepmerge-ts`, or `effect`.
+
+**Final `pnpm audit --prod`** (exit 1; 3 remaining, all deferred exceptions):
+
+```text
+3 vulnerabilities found
+Severity: 3 high
+```
+
+Remaining advisories and deferral rationale:
+
+- **`zod` — GHSA-mrhx-c7xc-m3w5** (high, `<4.6.6`; prod path `backend>zod`):
+  deferred because the fix requires the zod v3 → v4 major migration (breaking
+  changes across backend schemas and frontend forms). Not runtime-reachable as
+  an attack vector: backend zod validates trusted environment/config values at
+  startup, and frontend zod is client-side form validation.
+- **`deepmerge-ts` — GHSA-ggr8-5vv4-36mx** (high, `<8.0.0`; prod path
+  `backend>prisma>@prisma/config>deepmerge-ts`): deferred because it is
+  exact-pinned by Prisma under `@prisma/config`. Not runtime-reachable:
+  `@prisma/config` is Prisma CLI/config-time only, not loaded by the running
+  server.
+- **`effect` — GHSA-7589-6fvf-x4pw** (high, `<=3.22.0`; prod path
+  `backend>prisma>@prisma/config>effect`): deferred because it is exact-pinned
+  by Prisma under `@prisma/config`. Not runtime-reachable: Prisma CLI/config-time
+  only, not server runtime.
+
+**Re-gate after lockfile change (local, Node v24.22.1, local PostgreSQL 16)**
+
+| Gate | Result |
+|---|---|
+| `pnpm lint` | pass — backend ESLint and frontend oxlint |
+| `pnpm test` | pass — backend posting-engine **7 suites / 104 tests**, integration **5 suites / 88 tests**, e2e **5 suites / 59 tests**; frontend **54 files / 402 tests** |
+| `pnpm --filter frontend test:coverage` | **402 passed**; coverage 94.2% statements / 89.89% branches / 97.16% functions / 96.61% lines |
+| `pnpm --filter frontend build` | pass (`tsc -b && vite build`, 32 JS chunks) |
+| `pnpm --filter frontend check:bundle` | **WARN** on raw (acceptable for a security patch; not a fail) — total JS raw **577,814 B = 564.27 KiB** (printed 564 kB `[WARN]`; baseline 549.99 KiB; warn >550 KiB, fail >700 KiB) and initial-load gzip **111,340 B = 108.8 kB** (baseline 104.1 kB; warn >130 kB, fail >160 kB; `[ok]`) |
+| `pnpm --filter frontend e2e` (Playwright) | **128 passed, 16 skipped** (52.2 s); no visual diffs, baselines unchanged |
+| `pnpm --filter backend build` | pass (`nest build`) |
+
 ## Release checklist backlog (unchecked live items)
 
 Tracking backlog from `docs/operations/RELEASE_CHECKLIST.md` at WP0

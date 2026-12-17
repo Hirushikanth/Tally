@@ -21,8 +21,28 @@ owner.
 
 ## Deferred / follow-ups
 
-_None yet._ Any non-blocker found during launch verification belongs here with
-an owner and target (post-release backlog).
+Post-release dependency advisories deferred by the pre-deploy Stage A patch
+(2026-12-17; see [README.md](README.md) for the audit evidence):
+
+1. **`zod` v4 migration — GHSA-mrhx-c7xc-m3w5** (high; `backend>zod`, currently
+   `3.25.76`, fixed in `>=4.6.6`). Deferred because zod v4 is a breaking major
+   migration across backend startup config validation and frontend form
+   schemas. Not runtime-reachable as an attack vector: backend validates
+   trusted env vars at startup and frontend validation is client-side.
+   **Long-term fix:** migrate backend and frontend to zod v4 in a dedicated
+   change, verify schemas/error handling, then bump to `>=4.6.6`.
+2. **`deepmerge-ts` — GHSA-ggr8-5vv4-36mx** (high; `backend>prisma>@prisma/config>deepmerge-ts`,
+   currently `7.1.5`, fixed in `>=8.0.0`). Deferred because it is exact-pinned
+   by Prisma under `@prisma/config` (CLI/config-time only, never loaded by the
+   server runtime). **Long-term fix:** revisit when Prisma updates its
+   `@prisma/config` pins (or on the next Prisma upgrade); do not force a major
+   override.
+3. **`effect` — GHSA-7589-6fvf-x4pw** (high; `backend>prisma>@prisma/config>effect`,
+   currently `3.21.0`, fixed in `>=3.22.1`). Deferred because it is
+   exact-pinned by Prisma under `@prisma/config` (CLI/config-time only, never
+   loaded by the server runtime). **Long-term fix:** revisit when Prisma
+   updates its `@prisma/config` pins (or on the next Prisma upgrade); do not
+   force an override.
 
 ## Re-test criteria
 
