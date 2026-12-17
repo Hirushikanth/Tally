@@ -6,6 +6,8 @@ import { useTrip } from '@/hooks/useTrips';
 import { MonoAmount } from '@/components/common/MonoAmount';
 import { GlassCard } from '@/components/common/GlassCard';
 import { Button } from '@/components/common/Button';
+import { ActionMenu } from '@/components/common/ActionMenu';
+import type { ActionMenuItem } from '@/components/common/ActionMenu';
 import { QueryErrorState } from '@/components/common/QueryErrorState';
 import { StateMessage } from '@/components/common/StateMessage';
 import { ReceiptIcon } from '@/components/common/icons';
@@ -32,6 +34,7 @@ export function ExpensesPage() {
   const [selectedEvent, setSelectedEvent] = useState<BusinessEvent | null>(null);
   const [refundTarget, setRefundTarget] = useState<BusinessEvent | null>(null);
   const detailsTriggerRef = useRef<HTMLElement | null>(null);
+  const actionsTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [adjustModalOpen, setAdjustModalOpen] = useState(false);
   const { data: trip } = useTrip(tripId ?? null);
   const {
@@ -56,6 +59,29 @@ export function ExpensesPage() {
   const canWrite = canWriteEvents(trip, myMember);
   const canAdjust = canAdjustBalances(trip, myMember);
 
+  const moreActions: ActionMenuItem[] = [];
+  if (canWrite) {
+    moreActions.push(
+      {
+        id: 'add-loan',
+        label: 'Loan',
+        onSelect: () => setAddLoanModalOpen(true),
+      },
+      {
+        id: 'record-payment',
+        label: 'Record payment',
+        onSelect: () => setAddCashMovementModalOpen(true),
+      },
+    );
+  }
+  if (canAdjust) {
+    moreActions.push({
+      id: 'adjust-balances',
+      label: 'Adjust balances',
+      onSelect: () => setAdjustModalOpen(true),
+    });
+  }
+
   const events = eventsData?.pages.flatMap((page) => page.items) ?? [];
   const totalEvents = eventsData?.pages[0]?.total ?? 0;
 
@@ -72,25 +98,21 @@ export function ExpensesPage() {
             {totalEvents} expense{totalEvents !== 1 ? 's' : ''} in {trip?.name ?? '…'}
           </p>
         </div>
-        {(canWrite || canAdjust) && (
+        {(canWrite || moreActions.length > 0) && (
           <div className="expenses-actions">
             {canWrite && (
-              <>
-                <Button onClick={() => setAddLoanModalOpen(true)}>Loan</Button>
-                <Button onClick={() => setAddCashMovementModalOpen(true)}>
-                  Record payment
-                </Button>
-              </>
-            )}
-            {canAdjust && (
-              <Button onClick={() => setAdjustModalOpen(true)}>
-                Adjust balances
-              </Button>
-            )}
-            {canWrite && (
-              <Button variant="primary" onClick={() => setAddExpenseModalOpen(true)}>
+              <Button
+                variant="primary"
+                onClick={() => setAddExpenseModalOpen(true)}
+              >
                 Add expense
               </Button>
+            )}
+            {moreActions.length > 0 && (
+              <ActionMenu
+                items={moreActions}
+                triggerRef={actionsTriggerRef}
+              />
             )}
           </div>
         )}

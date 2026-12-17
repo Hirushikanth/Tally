@@ -101,6 +101,11 @@ const LOAN: BusinessEvent = {
 let archiveMutateAsync: ReturnType<typeof vi.fn>;
 let leaveMutateAsync: ReturnType<typeof vi.fn>;
 
+async function openMoreActions(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: 'More actions' }));
+  return screen.getByRole('menu', { name: 'More actions' });
+}
+
 function renderDashboard() {
   return render(
     <QueryClientProvider client={createTestQueryClient()}>
@@ -234,12 +239,30 @@ describe('TripDashboardPage', () => {
     expect(screen.getByRole('heading', { name: 'Kandy → Ella' })).toBeInTheDocument();
     expect(screen.getByText('Hills trip')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add expense' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add member' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Loan' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Record payment' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Archive trip' })).toBeInTheDocument();
+    const moreActions = screen.getByRole('button', { name: 'More actions' });
+    expect(moreActions).toHaveAttribute('aria-haspopup', 'menu');
+    expect(moreActions).toHaveAttribute('aria-expanded', 'false');
+    // Secondary and danger actions are not top-level buttons.
+    expect(screen.queryByRole('button', { name: 'Add member' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Loan' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Record payment' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Archive trip' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Leave trip' })).not.toBeInTheDocument();
     expect(screen.queryByText('This trip is archived and read-only')).not.toBeInTheDocument();
+
+    await user.click(moreActions);
+    const menu = screen.getByRole('menu', { name: 'More actions' });
+    expect(moreActions).toHaveAttribute('aria-expanded', 'true');
+    expect(within(menu).getByRole('menuitem', { name: 'Add member' })).toBeInTheDocument();
+    expect(within(menu).getByRole('menuitem', { name: 'Loan' })).toBeInTheDocument();
+    expect(within(menu).getByRole('menuitem', { name: 'Record payment' })).toBeInTheDocument();
+    expect(within(menu).getByRole('menuitem', { name: 'Adjust balances' })).toBeInTheDocument();
+    expect(within(menu).getByRole('menuitem', { name: 'Archive trip' })).toBeInTheDocument();
+    expect(within(menu).queryByRole('menuitem', { name: 'Leave trip' })).not.toBeInTheDocument();
+    expect(within(menu).getByRole('separator')).toBeInTheDocument();
+    expect(within(menu).getByRole('menuitem', { name: 'Archive trip' })).toHaveClass(
+      'action-menu-item--danger',
+    );
 
     const figures = [...container.querySelectorAll('.dashboard-figure')].map((figure) => ({
       label: figure.querySelector('dt')?.textContent,
@@ -393,78 +416,102 @@ describe('TripDashboardPage', () => {
     expect(screen.queryByText('You owe')).not.toBeInTheDocument();
     expect(screen.queryByText('You are square')).not.toBeInTheDocument();
     expect(screen.getByText('Where everyone stands')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add expense' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Add member' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Loan' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Archive trip' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Leave trip' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 
   it.each<{
     role: MemberRole;
-    visible: string[];
-    hidden: string[];
+    canWrite: boolean;
+    menuVisible: string[];
+    menuHidden: string[];
   }>([
     {
       role: 'OWNER',
-      visible: [
-        'Add member',
+      canWrite: true,
+      menuVisible: [
         'Loan',
         'Record payment',
+        'Add member',
         'Adjust balances',
-        'Add expense',
         'Archive trip',
       ],
-      hidden: ['Leave trip'],
+      menuHidden: ['Leave trip'],
     },
     {
       role: 'ADMIN',
-      visible: [
-        'Add member',
+      canWrite: true,
+      menuVisible: [
         'Loan',
         'Record payment',
+        'Add member',
         'Adjust balances',
-        'Add expense',
         'Leave trip',
       ],
-      hidden: ['Archive trip'],
+      menuHidden: ['Archive trip'],
     },
     {
       role: 'MEMBER',
-      visible: ['Loan', 'Record payment', 'Add expense', 'Leave trip'],
-      hidden: ['Add member', 'Adjust balances', 'Archive trip'],
+      canWrite: true,
+      menuVisible: ['Loan', 'Record payment', 'Leave trip'],
+      menuHidden: ['Add member', 'Adjust balances', 'Archive trip'],
     },
     {
       role: 'VIEWER',
-      visible: ['Leave trip'],
-      hidden: [
+      canWrite: false,
+      menuVisible: ['Leave trip'],
+      menuHidden: [
         'Add member',
         'Loan',
         'Record payment',
         'Adjust balances',
-        'Add expense',
         'Archive trip',
       ],
     },
-  ])('gates write actions for an active trip as $role', ({ role, visible, hidden }) => {
-    mockTripData({ role });
-    mockSummary();
-    mockBalances(0);
+  ])(
+    'gates write actions for an active trip as $role',
+    async ({ role, canWrite, menuVisible, menuHidden }) => {
+      const user = userEvent.setup();
+      mockTripData({ role });
+      mockSummary();
+      mockBalances(0);
 
-    renderDashboard();
+      renderDashboard();
 
-    for (const name of visible) {
-      expect(
-        screen.getByRole('button', { name }),
-        `${role} should see ${name}`,
-      ).toBeInTheDocument();
-    }
-    for (const name of hidden) {
-      expect(
-        screen.queryByRole('button', { name }),
-        `${role} should not see ${name}`,
-      ).not.toBeInTheDocument();
-    }
-  });
+      // Add expense is the only primary top-level action, and only writers get it.
+      if (canWrite) {
+        expect(
+          screen.getByRole('button', { name: 'Add expense' }),
+          `${role} should see Add expense`,
+        ).toBeInTheDocument();
+      } else {
+        expect(
+          screen.queryByRole('button', { name: 'Add expense' }),
+          `${role} should not see Add expense`,
+        ).not.toBeInTheDocument();
+      }
+
+      // Every active role has at least one secondary or danger action.
+      const menu = await openMoreActions(user);
+      for (const name of menuVisible) {
+        expect(
+          within(menu).getByRole('menuitem', { name }),
+          `${role} should see ${name}`,
+        ).toBeInTheDocument();
+      }
+      for (const name of menuHidden) {
+        expect(
+          within(menu).queryByRole('menuitem', { name }),
+          `${role} should not see ${name}`,
+        ).not.toBeInTheDocument();
+      }
+    },
+  );
 
   it('hides all write controls and shows the read-only banner for archived trips', () => {
     mockTripData({ role: 'OWNER', status: 'ARCHIVED' });
@@ -480,6 +527,7 @@ describe('TripDashboardPage', () => {
     expect(banner).toHaveTextContent(/expenses, balances, settle up, and the ledger/i);
 
     for (const name of [
+      'More actions',
       'Add member',
       'Loan',
       'Record payment',
@@ -490,6 +538,10 @@ describe('TripDashboardPage', () => {
     ]) {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
     }
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(
+      document.querySelector('.dashboard-actions'),
+    ).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     // Reads remain available.
@@ -515,18 +567,22 @@ describe('TripDashboardPage', () => {
     mockBalances(0);
 
     renderDashboard();
-
-    await user.click(screen.getByRole('button', { name: 'Archive trip' }));
+    const moreActions = screen.getByRole('button', { name: 'More actions' });
+    await user.click(moreActions);
+    await user.click(screen.getByRole('menuitem', { name: 'Archive trip' }));
     let dialog = screen.getByRole('dialog', { name: 'Archive trip' });
     expect(dialog).toHaveTextContent(/cannot be unarchived/i);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
 
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() =>
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
+    expect(moreActions).toHaveFocus();
     expect(archiveMutateAsync).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole('button', { name: 'Archive trip' }));
+    await user.click(moreActions);
+    await user.click(screen.getByRole('menuitem', { name: 'Archive trip' }));
     dialog = screen.getByRole('dialog', { name: 'Archive trip' });
     await user.click(within(dialog).getByRole('button', { name: 'Archive' }));
 
@@ -552,7 +608,8 @@ describe('TripDashboardPage', () => {
 
     renderDashboard();
 
-    await user.click(screen.getByRole('button', { name: 'Archive trip' }));
+    await openMoreActions(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Archive trip' }));
     await user.click(screen.getByRole('button', { name: 'Archive' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -569,10 +626,62 @@ describe('TripDashboardPage', () => {
 
     renderDashboard();
 
-    await user.click(screen.getByRole('button', { name: 'Adjust balances' }));
+    await openMoreActions(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Adjust balances' }));
     expect(
       screen.getByRole('dialog', { name: 'Adjust balances' }),
     ).toBeInTheDocument();
+  });
+
+  it('opens each secondary modal from More actions and restores focus to the trigger', async () => {
+    const user = userEvent.setup();
+    mockTripData({ role: 'OWNER' });
+    mockSummary();
+    mockBalances(0);
+
+    renderDashboard();
+    const trigger = screen.getByRole('button', { name: 'More actions' });
+    const cases = [
+      { item: 'Loan', dialogName: 'Record a loan' },
+      { item: 'Record payment', dialogName: 'Record a payment' },
+      { item: 'Add member', dialogName: 'Add member' },
+      { item: 'Adjust balances', dialogName: 'Adjust balances' },
+    ];
+
+    for (const { item, dialogName } of cases) {
+      await user.click(trigger);
+      await user.click(screen.getByRole('menuitem', { name: item }));
+      expect(
+        screen.getByRole('dialog', { name: dialogName }),
+        `${item} should open ${dialogName}`,
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+
+      await user.keyboard('{Escape}');
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      );
+      expect(trigger).toHaveFocus();
+    }
+  });
+
+  it('supports keyboard-driven menu selection to open a modal', async () => {
+    const user = userEvent.setup();
+    mockTripData({ role: 'MEMBER' });
+    mockSummary();
+    mockBalances(0);
+
+    renderDashboard();
+    const trigger = screen.getByRole('button', { name: 'More actions' });
+    trigger.focus();
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('menuitem', { name: 'Loan' })).toHaveFocus();
+    await user.keyboard('{Enter}');
+
+    expect(
+      screen.getByRole('dialog', { name: 'Record a loan' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 
   it('opens the refund modal from an eligible event on the dashboard', async () => {
@@ -643,7 +752,8 @@ describe('TripDashboardPage', () => {
 
     renderDashboard();
 
-    await user.click(screen.getByRole('button', { name: 'Leave trip' }));
+    await openMoreActions(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Leave trip' }));
     const dialog = screen.getByRole('dialog', { name: 'Leave trip' });
     expect(dialog).toHaveTextContent(/balance must be settled first/i);
     const confirm = within(dialog).getByRole('button', { name: 'Leave' });
@@ -660,7 +770,8 @@ describe('TripDashboardPage', () => {
 
     renderDashboard();
 
-    await user.click(screen.getByRole('button', { name: 'Leave trip' }));
+    await openMoreActions(user);
+    await user.click(screen.getByRole('menuitem', { name: 'Leave trip' }));
     const dialog = screen.getByRole('dialog', { name: 'Leave trip' });
     await user.click(within(dialog).getByRole('button', { name: 'Leave' }));
 

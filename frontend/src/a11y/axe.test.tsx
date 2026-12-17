@@ -343,6 +343,14 @@ describe('axe accessibility scans', () => {
     await expectNoSeriousViolations();
   });
 
+  it('reports no critical/serious violations with the trip More actions menu open', async () => {
+    const user = userEvent.setup();
+    renderRoute('/trips/t1', '/trips/:tripId', <TripDashboardPage />);
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(screen.getByRole('menu', { name: 'More actions' })).toBeInTheDocument();
+    await expectNoSeriousViolations();
+  });
+
   it('reports no critical/serious violations with the archived trip banner', async () => {
     mockedUseTrip.mockReturnValue({
       data: mockTrip({
@@ -363,7 +371,8 @@ describe('axe accessibility scans', () => {
   it('reports no critical/serious violations with the archive confirmation dialog open', async () => {
     const user = userEvent.setup();
     renderRoute('/trips/t1', '/trips/:tripId', <TripDashboardPage />);
-    await user.click(screen.getByRole('button', { name: 'Archive trip' }));
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Archive trip' }));
     expect(
       screen.getByRole('dialog', { name: 'Archive trip' }),
     ).toBeInTheDocument();
@@ -388,7 +397,8 @@ describe('axe accessibility scans', () => {
       refetch: vi.fn(),
     } as never);
     renderRoute('/trips/t1', '/trips/:tripId', <TripDashboardPage />);
-    await user.click(screen.getByRole('button', { name: 'Leave trip' }));
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Leave trip' }));
     expect(
       screen.getByRole('dialog', { name: 'Leave trip' }),
     ).toBeInTheDocument();
@@ -398,6 +408,14 @@ describe('axe accessibility scans', () => {
   it('reports no critical/serious violations on the expenses page', async () => {
     renderRoute('/trips/t1/expenses', '/trips/:tripId/expenses', <ExpensesPage />);
     expect(screen.getByRole('heading', { name: 'All Expenses' })).toBeInTheDocument();
+    await expectNoSeriousViolations();
+  });
+
+  it('reports no critical/serious violations with the expenses More actions menu open', async () => {
+    const user = userEvent.setup();
+    renderRoute('/trips/t1/expenses', '/trips/:tripId/expenses', <ExpensesPage />);
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(screen.getByRole('menu', { name: 'More actions' })).toBeInTheDocument();
     await expectNoSeriousViolations();
   });
 
@@ -444,7 +462,8 @@ describe('axe accessibility scans', () => {
   it('reports no critical/serious violations with the adjust balances dialog open', async () => {
     const user = userEvent.setup();
     renderRoute('/trips/t1', '/trips/:tripId', <TripDashboardPage />);
-    await user.click(screen.getByRole('button', { name: 'Adjust balances' }));
+    await user.click(screen.getByRole('button', { name: 'More actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Adjust balances' }));
     expect(
       screen.getByRole('dialog', { name: 'Adjust balances' }),
     ).toBeInTheDocument();

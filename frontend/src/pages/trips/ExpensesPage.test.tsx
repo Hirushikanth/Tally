@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { MemoryRouter } from 'react-router';
@@ -60,6 +60,33 @@ function renderExpensesPage() {
       </MemoryRouter>
     </QueryClientProvider>,
   );
+}
+
+async function openMoreActions(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: 'More actions' }));
+  return screen.getByRole('menu', { name: 'More actions' });
+}
+
+function mockEventsPageData(overrides: { items?: BusinessEvent[] } = {}) {
+  mockedUseInfiniteEvents.mockReturnValue({
+    data: {
+      pages: [
+        {
+          items: overrides.items ?? [makeEvent()],
+          page: 1,
+          pageSize: 50,
+          total: overrides.items?.length ?? 1,
+          totalPages: 1,
+        },
+      ],
+    },
+    isLoading: false,
+    isError: false,
+    isFetchingNextPage: false,
+    hasNextPage: false,
+    fetchNextPage: vi.fn(),
+    refetch: vi.fn(),
+  } as never);
 }
 
 function makeEvent(overrides: Partial<BusinessEvent> = {}): BusinessEvent {
@@ -361,19 +388,12 @@ describe('ExpensesPage', () => {
     expect(screen.getByText('Who owes what')).toBeInTheDocument();
   });
 
-  it('shows write actions for MEMBER/ADMIN/OWNER and hides them for VIEWER', () => {
+  it('shows Add expense as the primary action and secondary actions in More actions for writers, and hides them for VIEWER', async () => {
+    const user = userEvent.setup();
     const membersFor = (role: 'MEMBER' | 'ADMIN' | 'OWNER' | 'VIEWER') => [
       mockMember({ id: 'm1', userId: 'u1', role }),
     ];
-    mockedUseInfiniteEvents.mockReturnValue({
-      data: { pages: [{ items: [makeEvent()], page: 1, pageSize: 50, total: 1, totalPages: 1 }] },
-      isLoading: false,
-      isError: false,
-      isFetchingNextPage: false,
-      hasNextPage: false,
-      fetchNextPage: vi.fn(),
-      refetch: vi.fn(),
-    } as never);
+    mockEventsPageData();
 
     for (const role of ['MEMBER', 'ADMIN', 'OWNER'] as const) {
       mockedUseTrip.mockReturnValue({
@@ -383,9 +403,21 @@ describe('ExpensesPage', () => {
         refetch: vi.fn(),
       } as never);
       const { unmount } = renderExpensesPage();
-      expect(screen.getByRole('button', { name: 'Loan' })).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Record payment' })).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Add expense' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Loan' })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Record payment' }),
+      ).not.toBeInTheDocument();
+      const trigger = screen.getByRole('button', { name: 'More actions' });
+      expect(trigger).toHaveAttribute('aria-haspopup', 'menu');
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
+
+      const menu = await openMoreActions(user);
+      expect(within(menu).getByRole('menuitem', { name: 'Loan' })).toBeInTheDocument();
+      expect(
+        within(menu).getByRole('menuitem', { name: 'Record payment' }),
+      ).toBeInTheDocument();
+      expect(trigger).toHaveAttribute('aria-expanded', 'true');
       unmount();
     }
 
@@ -397,9 +429,11 @@ describe('ExpensesPage', () => {
     } as never);
     renderExpensesPage();
 
+    expect(screen.queryByRole('button', { name: 'Add expense' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'More actions' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Loan' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Record payment' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Add expense' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     // Read access stays available.
     expect(screen.getByText('Dinner at the lodge')).toBeInTheDocument();
   });
@@ -463,24 +497,24 @@ describe('ExpensesPage', () => {
     expect(
       screen.getByText('This trip is archived and read-only'),
     ).toBeInTheDocument();
-    for (const name of ['Loan', 'Record payment', 'Adjust balances', 'Add expense']) {
+    for (const name of [
+      'More actions',
+      'Loan',
+      'Record payment',
+      'Adjust balances',
+      'Add expense',
+    ]) {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
     }
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(document.querySelector('.expenses-actions')).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByText('Dinner at the lodge')).toBeInTheDocument();
   });
 
   it('shows Adjust balances only for ADMIN and OWNER on active trips', async () => {
     const user = userEvent.setup();
-    mockedUseInfiniteEvents.mockReturnValue({
-      data: { pages: [{ items: [makeEvent()], page: 1, pageSize: 50, total: 1, totalPages: 1 }] },
-      isLoading: false,
-      isError: false,
-      isFetchingNextPage: false,
-      hasNextPage: false,
-      fetchNextPage: vi.fn(),
-      refetch: vi.fn(),
-    } as never);
+    mockEventsPageData();
 
     for (const role of ['OWNER', 'ADMIN'] as const) {
       mockedUseTrip.mockReturnValue({
@@ -490,7 +524,8 @@ describe('ExpensesPage', () => {
         refetch: vi.fn(),
       } as never);
       const { unmount } = renderExpensesPage();
-      await user.click(screen.getByRole('button', { name: 'Adjust balances' }));
+      await openMoreActions(user);
+      await user.click(screen.getByRole('menuitem', { name: 'Adjust balances' }));
       expect(screen.getByRole('dialog', { name: 'Adjust balances' })).toBeInTheDocument();
       unmount();
     }
@@ -503,8 +538,52 @@ describe('ExpensesPage', () => {
         refetch: vi.fn(),
       } as never);
       const { unmount } = renderExpensesPage();
-      expect(screen.queryByRole('button', { name: 'Adjust balances' })).not.toBeInTheDocument();
+      if (role === 'MEMBER') {
+        const menu = await openMoreActions(user);
+        expect(
+          within(menu).queryByRole('menuitem', { name: 'Adjust balances' }),
+        ).not.toBeInTheDocument();
+      } else {
+        expect(
+          screen.queryByRole('button', { name: 'More actions' }),
+        ).not.toBeInTheDocument();
+      }
+      expect(screen.queryByRole('menuitem', { name: 'Adjust balances' })).not.toBeInTheDocument();
       unmount();
+    }
+  });
+
+  it('opens each secondary modal from More actions and restores focus to the trigger', async () => {
+    const user = userEvent.setup();
+    mockEventsPageData();
+    mockedUseTrip.mockReturnValue({
+      data: mockTrip({ id: 't1', members: [mockMember({ role: 'MEMBER' })] }),
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+
+    renderExpensesPage();
+    const trigger = screen.getByRole('button', { name: 'More actions' });
+    const cases = [
+      { item: 'Loan', dialogName: 'Record a loan' },
+      { item: 'Record payment', dialogName: 'Record a payment' },
+    ];
+
+    for (const { item, dialogName } of cases) {
+      await user.click(trigger);
+      await user.click(screen.getByRole('menuitem', { name: item }));
+      expect(
+        screen.getByRole('dialog', { name: dialogName }),
+        `${item} should open ${dialogName}`,
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+
+      await user.keyboard('{Escape}');
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      );
+      expect(trigger).toHaveFocus();
     }
   });
 

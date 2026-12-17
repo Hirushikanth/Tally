@@ -6,6 +6,8 @@ import { useBalances } from '@/hooks/useLedger';
 import { useAuthStore } from '@/store/auth.store';
 import { useUIStore } from '@/store/ui.store';
 import { Button } from '@/components/common/Button';
+import { ActionMenu } from '@/components/common/ActionMenu';
+import type { ActionMenuItem } from '@/components/common/ActionMenu';
 import { MonoAmount } from '@/components/common/MonoAmount';
 import { QueryErrorState } from '@/components/common/QueryErrorState';
 import { BalanceChart } from '@/components/ledger/BalanceChart';
@@ -38,6 +40,7 @@ export function TripDashboardPage() {
   const [selectedEvent, setSelectedEvent] = useState<BusinessEvent | null>(null);
   const [refundTarget, setRefundTarget] = useState<BusinessEvent | null>(null);
   const detailsTriggerRef = useRef<HTMLElement | null>(null);
+  const actionsTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [adjustModalOpen, setAdjustModalOpen] = useState(false);
   const [archiveModalOpen, setArchiveModalOpen] = useState(false);
   const [leaveModalOpen, setLeaveModalOpen] = useState(false);
@@ -98,6 +101,52 @@ export function TripDashboardPage() {
   const canArchive = canArchiveTrip(trip, myMember);
   const canLeave = canLeaveTrip(trip, myMember);
 
+  const moreActions: ActionMenuItem[] = [];
+  if (canWrite) {
+    moreActions.push(
+      {
+        id: 'add-loan',
+        label: 'Loan',
+        onSelect: () => setAddLoanModalOpen(true),
+      },
+      {
+        id: 'record-payment',
+        label: 'Record payment',
+        onSelect: () => setAddCashMovementModalOpen(true),
+      },
+    );
+  }
+  if (canManage) {
+    moreActions.push({
+      id: 'add-member',
+      label: 'Add member',
+      onSelect: () => setAddMemberModalOpen(true),
+    });
+  }
+  if (canAdjust) {
+    moreActions.push({
+      id: 'adjust-balances',
+      label: 'Adjust balances',
+      onSelect: () => setAdjustModalOpen(true),
+    });
+  }
+  if (canArchive) {
+    moreActions.push({
+      id: 'archive-trip',
+      label: 'Archive trip',
+      variant: 'danger',
+      onSelect: () => setArchiveModalOpen(true),
+    });
+  }
+  if (canLeave) {
+    moreActions.push({
+      id: 'leave-trip',
+      label: 'Leave trip',
+      variant: 'danger',
+      onSelect: () => setLeaveModalOpen(true),
+    });
+  }
+
   let positionLabel = 'Your position';
   let positionValue = '—';
   let positionTone = 'dashboard-figure-value--muted';
@@ -146,40 +195,24 @@ export function TripDashboardPage() {
             )}
           </p>
         </div>
-        <div className="dashboard-actions">
-          {canManage && (
-            <Button onClick={() => setAddMemberModalOpen(true)}>Add member</Button>
-          )}
-          {canWrite && (
-            <>
-              <Button onClick={() => setAddLoanModalOpen(true)}>Loan</Button>
-              <Button onClick={() => setAddCashMovementModalOpen(true)}>
-                Record payment
+        {(canWrite || moreActions.length > 0) && (
+          <div className="dashboard-actions">
+            {canWrite && (
+              <Button
+                variant="primary"
+                onClick={() => setAddExpenseModalOpen(true)}
+              >
+                Add expense
               </Button>
-            </>
-          )}
-          {canAdjust && (
-            <Button onClick={() => setAdjustModalOpen(true)}>
-              Adjust balances
-            </Button>
-          )}
-          {canArchive && (
-            <Button
-              variant="danger"
-              onClick={() => setArchiveModalOpen(true)}
-            >
-              Archive trip
-            </Button>
-          )}
-          {canLeave && (
-            <Button onClick={() => setLeaveModalOpen(true)}>Leave trip</Button>
-          )}
-          {canWrite && (
-            <Button variant="primary" onClick={() => setAddExpenseModalOpen(true)}>
-              Add expense
-            </Button>
-          )}
-        </div>
+            )}
+            {moreActions.length > 0 && (
+              <ActionMenu
+                items={moreActions}
+                triggerRef={actionsTriggerRef}
+              />
+            )}
+          </div>
+        )}
       </div>
 
       <ArchivedTripBanner status={trip.status} />
