@@ -8,10 +8,8 @@ import { useUIStore } from '@/store/ui.store';
 import { useThemeStore } from '@/store/theme.store';
 import { Avatar } from '@/components/common/Avatar';
 import { BrandMark } from '@/components/common/BrandMark';
-import {
-  inertBackground,
-  MORE_SHEET_BACKGROUND_SELECTORS,
-} from '@/lib/backgroundInert';
+import { MORE_SHEET_BACKGROUND_SELECTORS } from '@/lib/backgroundInert';
+import { useDialog } from '@/hooks/useDialog';
 import './Sidebar.css';
 
 const TRIP_NAV_ITEMS = [
@@ -21,15 +19,6 @@ const TRIP_NAV_ITEMS = [
   { label: 'Settle up', path: 'settle', end: true },
   { label: 'Ledger', path: 'ledger', end: true },
 ];
-
-const FOCUSABLE_SELECTOR = [
-  'a[href]',
-  'button:not([disabled])',
-  'input:not([disabled])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])',
-].join(',');
 
 function IconBase({ children, ...props }: SVGProps<SVGSVGElement>) {
   return (
@@ -102,82 +91,24 @@ export function Sidebar() {
   const [moreOpen, setMoreOpen] = useState(false);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const sheetRef = useRef<HTMLDivElement>(null);
-  const wasMoreOpenRef = useRef(false);
 
   const themeToggleLabel =
     theme === 'dark'
       ? 'Switch to Paper & Copper (light theme)'
       : 'Switch to Night Teal (dark theme)';
 
+  const { panelRef: sheetRef, overlayHandlers } = useDialog({
+    open: moreOpen,
+    onClose: () => setMoreOpen(false),
+    inertSelectors: MORE_SHEET_BACKGROUND_SELECTORS,
+    initialFocusRef: closeButtonRef,
+    returnFocusRef: moreButtonRef,
+  });
+
   // Close the mobile sheet whenever navigation happens.
   useEffect(() => {
     setMoreOpen(false);
   }, [location.pathname]);
-
-  // Move focus into the sheet on open, and restore it to the trigger on close.
-  useEffect(() => {
-    if (moreOpen) {
-      wasMoreOpenRef.current = true;
-      closeButtonRef.current?.focus();
-      return;
-    }
-    if (wasMoreOpenRef.current) {
-      wasMoreOpenRef.current = false;
-      moreButtonRef.current?.focus();
-    }
-  }, [moreOpen]);
-
-  // Lock body scroll and handle Escape / focus trapping while the sheet is open.
-  useEffect(() => {
-    if (!moreOpen) return;
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    // Hide the app content behind the sheet from focus and assistive tech,
-    // while leaving the sheet and the live-region toast container usable.
-    const releaseInert = inertBackground(MORE_SHEET_BACKGROUND_SELECTORS);
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        setMoreOpen(false);
-        return;
-      }
-      if (event.key !== 'Tab') return;
-
-      const sheet = sheetRef.current;
-      if (!sheet) return;
-      const focusables = Array.from(
-        sheet.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-      );
-      if (focusables.length === 0) return;
-
-      const first = focusables[0]!;
-      const last = focusables[focusables.length - 1]!;
-      const active = document.activeElement;
-
-      if (!sheet.contains(active)) {
-        event.preventDefault();
-        first.focus();
-        return;
-      }
-      if (event.shiftKey && active === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && active === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-      releaseInert();
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [moreOpen]);
 
   const handleLogout = async () => {
     const refreshToken = useAuthStore.getState().refreshToken;
@@ -404,7 +335,7 @@ export function Sidebar() {
           <div
             className="more-backdrop backdrop-enter"
             aria-hidden="true"
-            onClick={() => setMoreOpen(false)}
+            {...overlayHandlers}
           />
           <div
             ref={sheetRef}

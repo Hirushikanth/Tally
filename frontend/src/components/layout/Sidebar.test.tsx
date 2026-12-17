@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -210,10 +210,14 @@ describe('Sidebar navigation', () => {
     expect(moreButton).toHaveFocus();
     expect(moreButton).toHaveAttribute('aria-expanded', 'false');
 
-    // Backdrop click also closes.
+    // Backdrop click also closes, unless the drag started inside the sheet.
     await user.click(moreButton);
-    expect(screen.getByRole('dialog', { name: 'More' })).toBeInTheDocument();
+    const sheet = screen.getByRole('dialog', { name: 'More' });
+    expect(sheet).toBeInTheDocument();
     const backdrop = container.querySelector('.more-backdrop') as HTMLElement;
+    fireEvent.mouseDown(sheet);
+    fireEvent.click(backdrop);
+    expect(screen.getByRole('dialog', { name: 'More' })).toBeInTheDocument();
     await user.click(backdrop);
     expect(screen.queryByRole('dialog', { name: 'More' })).toBeNull();
   });

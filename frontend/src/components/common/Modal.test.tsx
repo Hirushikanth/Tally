@@ -429,13 +429,15 @@ describe('Modal', () => {
     render(<ChainedModalsHarness />);
     expect(background.skip).toHaveAttribute('inert');
     expect(background.shell).toHaveAttribute('inert');
+    expect(document.body.style.overflow).toBe('hidden');
 
     const secondDialog = screen.getByRole('dialog', { name: 'Second dialog' });
     await user.click(within(secondDialog).getByRole('button', { name: 'Close' }));
-    // Closing the topmost dialog must leave the background inert while the
-    // first dialog is still open.
+    // Closing the topmost dialog must leave the background inert and scroll
+    // locked while the first dialog is still open.
     expect(background.skip).toHaveAttribute('inert');
     expect(background.shell).toHaveAttribute('inert');
+    expect(document.body.style.overflow).toBe('hidden');
 
     await waitFor(() =>
       expect(
@@ -444,10 +446,12 @@ describe('Modal', () => {
     );
     expect(background.skip).toHaveAttribute('inert');
     expect(background.shell).toHaveAttribute('inert');
+    expect(document.body.style.overflow).toBe('hidden');
 
     await user.keyboard('{Escape}');
     expect(background.skip).not.toHaveAttribute('inert');
     expect(background.shell).not.toHaveAttribute('inert');
+    expect(document.body.style.overflow).toBe('');
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: 'First dialog' })).not.toBeInTheDocument(),
     );
