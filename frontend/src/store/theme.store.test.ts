@@ -26,8 +26,18 @@ beforeEach(() => {
   window.localStorage.clear();
   document.documentElement.dataset.theme = '';
   document.documentElement.style.colorScheme = '';
+  document.head
+    .querySelectorAll('meta[name="theme-color"]')
+    .forEach((meta) => meta.remove());
+  const meta = document.createElement('meta');
+  meta.setAttribute('name', 'theme-color');
+  meta.setAttribute('content', '#fcf6ee');
+  document.head.appendChild(meta);
   useThemeStore.setState({ theme: 'light' });
 });
+
+const themeColor = () =>
+  document.querySelector('meta[name="theme-color"]')?.getAttribute('content');
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -64,7 +74,26 @@ describe('theme store', () => {
     expect(useThemeStore.getState().theme).toBe('dark');
     expect(document.documentElement.dataset.theme).toBe('dark');
     expect(document.documentElement.style.colorScheme).toBe('dark');
+    expect(themeColor()).toBe('#0a0f14');
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
+  });
+
+  it('syncs the theme-color meta whenever applyTheme runs', () => {
+    applyTheme('dark');
+    expect(themeColor()).toBe('#0a0f14');
+    applyTheme('light');
+    expect(themeColor()).toBe('#fcf6ee');
+  });
+
+  it('creates the theme-color meta if it is missing', () => {
+    document
+      .querySelectorAll('meta[name="theme-color"]')
+      .forEach((meta) => meta.remove());
+    applyTheme('dark');
+    expect(themeColor()).toBe('#0a0f14');
+    expect(document.querySelectorAll('meta[name="theme-color"]')).toHaveLength(
+      1,
+    );
   });
 
   it('toggles between light and dark and persists each change', () => {
@@ -73,11 +102,13 @@ describe('theme store', () => {
 
     useThemeStore.getState().toggleTheme();
     expect(useThemeStore.getState().theme).toBe('dark');
+    expect(themeColor()).toBe('#0a0f14');
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
 
     useThemeStore.getState().toggleTheme();
     expect(useThemeStore.getState().theme).toBe('light');
     expect(document.documentElement.dataset.theme).toBe('light');
+    expect(themeColor()).toBe('#fcf6ee');
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
   });
 });

@@ -6,6 +6,12 @@ export const THEME_STORAGE_KEY = 'tally-theme';
 
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 
+/** Browser toolbar color matching each resolved app theme's background. */
+export const THEME_COLORS: Record<Theme, string> = {
+  light: '#fcf6ee',
+  dark: '#0a0f14',
+};
+
 function isTheme(value: string | null): value is Theme {
   return value === 'light' || value === 'dark';
 }
@@ -44,6 +50,15 @@ export function applyTheme(theme: Theme): void {
   const root = document.documentElement;
   root.dataset.theme = theme;
   root.style.colorScheme = theme;
+  let meta = document.querySelector<HTMLMetaElement>(
+    'meta[name="theme-color"]',
+  );
+  if (!meta && document.head) {
+    meta = document.createElement('meta');
+    meta.setAttribute('name', 'theme-color');
+    document.head.appendChild(meta);
+  }
+  if (meta) meta.setAttribute('content', THEME_COLORS[theme]);
 }
 
 interface ThemeState {
