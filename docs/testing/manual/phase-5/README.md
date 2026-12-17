@@ -17,10 +17,13 @@ explicitly states it was run against the deployed stack.
 - **Live verification (WP3–WP4):** v1.1.0 deployed 2026-12-17 (deploy run
   [50113489192](https://github.com/Hirushikanth/Tally/actions/runs/50113489192)).
   Automated live API/security cases LQ-01–LQ-06 and the API halves of
-  LQ-08/LQ-09/LQ-10 PASS; browser UI cases (including the LQ-10 browser
-  half), LQ-07, LQ-11–LQ-17 and maintainer cases remain PENDING. See the
-  Stage B/C section and the production demo seeding section below, and
-  [MANUAL_TEST_REPORT.md](MANUAL_TEST_REPORT.md).
+  LQ-08/LQ-09/LQ-10 PASS. Live UI journey (Edge on macOS, 18:21–18:50 UTC):
+  LQ-09, LQ-10 (browser half), LQ-11, LQ-12, LQ-14, LQ-15, LQ-16 PASS;
+  **LQ-08 FAIL** — deep-link reload returns Vercel `404 NOT_FOUND`
+  (open launch-blocking finding); LQ-13 notice not observed after a ~16 min
+  idle attempt (request chain ~6.4 s < 8 s); LQ-07, LOCAL-only LQ-17 and
+  maintainer cases remain PENDING. See the "Live UI journey + Sentry check"
+  section below and [MANUAL_TEST_REPORT.md](MANUAL_TEST_REPORT.md).
 - **Maintainer human checks (WP3 Stage C / L-5):** SR-01–SR-05, VC-07/VC-09,
   VC-08 and N-07 confirmation are pending on the deployed app.
 
@@ -440,6 +443,66 @@ Production demo account seeded for L-3 against the live Neon database
   `/health` and `/health/ready` 200. Details in
   [MANUAL_TEST_REPORT.md](MANUAL_TEST_REPORT.md) "Refund hotfix — live
   verification (2026-12-17)".
+
+## Live UI journey + Sentry check (2026-12-17)
+
+Executed against the deployed v1.1.0 stack in **Microsoft Edge (Chromium) on
+macOS** via the browse extension (real profile, site storage cleared at start;
+viewports 1440×900, 820×1180, 390×844; light + dark). Two temporary QA accounts
+were registered through the UI (`qa-phase5-ui+1797531691@example.com`,
+`qa-phase5-ui2+1797531691@example.com`; passwords not recorded in the repo),
+auth actions spaced ≥15 s, then the public demo account was used for the
+archived-trip checks and screenshots. No production configuration or data was
+changed outside the normal QA journey writes.
+
+**Live browser results (18:21–18:50 UTC)**
+
+| Case | Result | Evidence |
+|---|---|---|
+| LQ-08 | **FAIL** | Register via UI passed, uppercase-email login 200 normalized lowercase, Sign out cleared `tally-auth` and redirected `/login` with `POST /api/auth/logout` 200. **Reload at `/trips` returned Vercel `404 NOT_FOUND`** (`curl` `/login` and `/trips` → 404; `frontend/vercel.json` has only the `/api/:path*` rewrite, no SPA fallback). Session persisted in localStorage across the 404: opening `/` loaded the SPA and landed on `/trips` as QA UI One. **Open launch-blocking finding** — needs SPA fallback rewrite to `/index.html`, re-deploy and re-test. |
+| LQ-09 | **PASS** | Browser created trip `Phase 5 Live UI Journey` (`cmxrw2bob0017g120ludhbf5e`), added QA UI Two, and recorded all six event types: shared expense Rs 1,000 EQUAL Food, loan Rs 300, repayment Rs 100, settlement Rs 200, refund Rs 100, adjustment +50/−50. Balances +Rs 500 / −Rs 500 (nets to 0); ledger 6 movements ending +Rs 500; settle-up suggestion `QA UI Two pays QA UI One Rs 500`; dashboard summary/recent loaded (`Spent together Rs 900`, Food Rs 900). |
+| LQ-10 | **PASS** (API + browser) | Demo login OK; `Kandy Weekend — demo` shows `This trip is archived and read-only` banner; seeded content renders (5 travelers, 9 expenses, Spent together Rs 81,000, You owe Rs 17,200, 4 categories, balances +12,400 / +4,800 / 0 / 0 / −17,200); zero write controls on dashboard/expenses/settle and no Refund button in details modal; reads work on all pages; direct browser-session write → **409** `Trip is archived and read-only` with `requestId`. |
+| LQ-11 | **PASS** | QA UI Two (non-owner, owes Rs 500): direct browser-session leave → **400** `Cannot leave this trip with a non-zero balance. Settle your balance first.`; Leave dialog showed guidance and disabled Leave; settled via Settle up → `Everyone is square`; Leave enabled and succeeded → `/trips` `No trips yet`. |
+| LQ-12 | **PASS** | After >16 min idle: Settings navigation `GET /api/auth/security-questions` **401** (1.04 s) → `POST /api/auth/refresh` **200** (4.68 s) → retried GET **200** (0.68 s), silently. Logout cleared auth; replayed stashed refresh token → **401** `Invalid refresh token` with `requestId`. |
+| LQ-13 | **PENDING** (attempted) | After ~16 min idle (last API call 18:31 UTC, trigger 18:47 UTC) the request chain completed in ~6.4 s total, never exceeding the 8 s threshold; no slow-request notice appeared. Notice/copy remains unverified live. |
+| LQ-14 | **PASS** | 48 layout checks across trips/dashboard/expenses/balances/settle/ledger/settings at 1440/820/390 × light/dark: zero horizontal overflow. Add-expense modal trap (30 Tab + 8 Shift+Tab inside dialog), background `inert`, Escape closes and restores focus; mobile More bottom sheet at 390×844 is `role=dialog`, `aria-modal`, trap + Escape restore; 2 px focus outline visible; emulated 390 touch audit all visible controls ≥44 px (only clipped off-screen skip-link 43 px excluded). Real-device checks remain maintainer PENDING. |
+| LQ-15 | **PASS** | Real Edge + axe-core 4.14.1 (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`): live login light/dark, trips dark, demo dashboard light/dark and active QA dashboard light — **0 violations** (0 critical/serious; 1 incomplete per scan). |
+| LQ-16 | **PASS** | `prefers-reduced-motion: reduce` on live dashboard: page-transition computed animation duration `1e-05s`, transition duration `1e-05s`, opacity 1 / identity transform; content visible and usable. |
+| LQ-17 | **PENDING** | LOCAL-only case (local stack, backend stopped) — intentionally not run against production in this live pass. |
+
+**Sentry dashboard check (`tally-rz`, 18:32–18:35 UTC; no fake errors)**
+
+- **`tally-api` (`4512618094723072`) — receiving live data.** Project dashboard
+  14D: 70 total transactions; Explore → Traces (24H) showed ~266 spans, latest
+  from this live session at 18:33 UTC. Releases list `ebffdc757a45` (hotfix
+  deploy 18:06 UTC) and `ba149df54523` (release deploy 17:25 UTC), 24h adoption
+  47% / 53%, crash-free 100%, 0 crashes, 0 new issues. Issues 0, All Errors
+  (24H) 0, Logs not configured. **No `sentry_sdk.init` boot/startup event is
+  visible in Issues/Errors** — boot-event claim remains unverified (data flow
+  and release adoption confirmed; NestJS `Sentry.init` has no explicit boot
+  message).
+- **`tally-spa` (`4512618097344512`) — no events visible.** Number of Errors 0,
+  All Issues 0, no releases/sessions/transactions, All Errors (24H) no
+  results. No deliberate frontend error was triggered, so SPA event delivery
+  is not confirmed by a received event (DSN setup only).
+
+**README screenshots (WP5 / Appendix C, captured live 2026-12-17)**
+
+Stored under [`docs/assets/screenshots/`](../../../assets/screenshots/); all
+≤ 261 KB, cropped to app viewport (no browser chrome), captured logged in as
+the demo user except shot 1. Shots 3, 4, 6 are 1425×900 because Edge reserved
+a 15 px classic scrollbar inside the 1440 px viewport; shot 1/2/5 are 1440×900;
+mobile shots are 390×844.
+
+- `01-login-light-1440.png` — login, light, 1440
+- `02-trips-dark-1440.png` — trips list, dark, 1440
+- `03-dashboard-light-1440.png` — archived demo dashboard (banner + summary + chart), light, 1440
+- `04-balances-dark-1440.png` — balances, dark, 1440
+- `05-settle-light-1440.png` — settle up with suggestions, light, 1440
+- `06-ledger-dark-1440.png` — member ledger with event rows, dark, 1440
+- `07-dashboard-mobile-light-390.png` — dashboard mobile, light, 390
+- `08-balances-mobile-dark-390.png` — balances mobile, dark, 390
+- Shot 9 (GIF, Should) not captured.
 
 ## Release checklist backlog (unchecked live items)
 
