@@ -9,7 +9,7 @@ be able to stand up the whole stack in under an hour using this document.
 
 | Component | Host | Notes |
 |---|---|---|
-| SPA (Vite/React) | Vercel | `frontend/vercel.json` rewrites `/api/*` to the API |
+| SPA (Vite/React) | Vercel | `frontend/vercel.json` rewrites `/api/*` to the API and falls back unknown paths to `index.html` |
 | API (NestJS) | Render | `render.yaml` blueprint, `node dist/main` |
 | Postgres | Neon | pooled URL for runtime, owner URL for migrations |
 
@@ -166,6 +166,9 @@ documented in [DEMO.md](DEMO.md).
    `frontend/vercel.json` and `frontend/nginx/default.conf.template`.
 5. Edit `frontend/vercel.json` → replace the `destination` with your real
    Render API URL. This deployment: `https://tally-api-f95d.onrender.com/:path*`.
+   Routing behavior: existing static files (assets, `theme-init.js`, favicon)
+   are served first; `/api/:path*` rewrites to the API; every other unknown
+   path falls back to `/index.html` for client-side routing.
 6. Link locally for the CI token:
    ```
    npx vercel link
