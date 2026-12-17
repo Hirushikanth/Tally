@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 interface ModalProps {
@@ -26,6 +26,38 @@ const FOCUSABLE_SELECTOR = [
 
 /** Must match the .modal transition-duration in index.css. */
 const EXIT_MS = 280;
+
+interface OpenModalEntry {
+  id: symbol;
+  getPanel: () => HTMLDivElement | null;
+}
+
+const openModalStack: OpenModalEntry[] = [];
+
+/** Return the visually topmost open modal (last in document order). */
+function getTopmostModal(): OpenModalEntry | null {
+  const connected = openModalStack.filter((entry) => {
+    const panel = entry.getPanel();
+    return panel !== null && panel.isConnected;
+  });
+  if (connected.length === 0) return null;
+  let top = connected[0]!;
+  for (let i = 1; i < connected.length; i += 1) {
+    const candidate = connected[i]!;
+    const topPanel = top.getPanel();
+    const candidatePanel = candidate.getPanel();
+    if (
+      topPanel &&
+      candidatePanel &&
+      (topPanel.compareDocumentPosition(candidatePanel) &
+        Node.DOCUMENT_POSITION_FOLLOWING) !==
+        0
+    ) {
+      top = candidate;
+    }
+  }
+  return top;
+}
 
 let bodyScrollLockCount = 0;
 let previousBodyOverflow: string | null = null;
@@ -62,7 +94,10 @@ export function Modal({
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const overlayMouseDownRef = useRef(false);
   const wasOpenRef = useRef(false);
+  const modalIdRef = useRef<symbol>(Symbol('modal'));
+  const onCloseRef = useRef(onClose);
   returnFocusRef.current = returnFocusTo ?? null;
+  onCloseRef.current = onClose;
 
   // Lock background scrolling while the dialog is open.
   useEffect(() => {
@@ -134,29 +169,66 @@ export function Modal({
     }
   }, [open]);
 
-  const trapFocus = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === 'Escape') {
-      e.stopPropagation();
-      onClose();
-      return;
-    }
-    if (e.key !== 'Tab') return;
-    const panel = panelRef.current;
-    if (!panel) return;
+  // Track open dialogs so only the topmost one handles Escape and Tab.
+  useEffect(() => {
+    if (!open) return;
+    const entry: OpenModalEntry = {
+      id: modalIdRef.current,
+      getPanel: () => panelRef.current,
+    };
+    openModalStack.push(entry);
+    return () => {
+      const index = openModalStack.indexOf(entry);
+      if (index !== -1) openModalStack.splice(index, 1);
+    };
+  }, [open]);
 
-    const focusables = panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
-    if (focusables.length === 0) return;
-    const first = focusables[0]!;
-    const last = focusables[focusables.length - 1]!;
+  // Handle keys at the document level so Escape and focus containment still
+  // work even if focus is outside the panel (e.g. after an async focus loss).
+  useEffect(() => {
+    if (!open) return;
+    const handleKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (getTopmostModal()?.id !== modalIdRef.current) return;
 
-    if (e.shiftKey && document.activeElement === first) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault();
-      first.focus();
-    }
-  };
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const panel = panelRef.current;
+      if (!panel) return;
+
+      const focusables = Array.from(
+        panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+      );
+      if (focusables.length === 0) {
+        event.preventDefault();
+        panel.focus();
+        return;
+      }
+      const first = focusables[0]!;
+      const last = focusables[focusables.length - 1]!;
+      const active = document.activeElement;
+      const activeIndex =
+        active instanceof HTMLElement ? focusables.indexOf(active) : -1;
+
+      if (!panel.contains(active) || activeIndex === -1) {
+        // Includes the non-tabbable dialog panel itself: Shift+Tab wraps to
+        // the last focusable and Tab moves to the first, never to background.
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      } else if (event.shiftKey && activeIndex === 0) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && activeIndex === focusables.length - 1) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [open]);
 
   if (!mounted) return null;
 
@@ -187,7 +259,6 @@ export function Modal({
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        onKeyDown={trapFocus}
       >
         <div className="modal-header">
           <h2 id={titleId} className="modal-title">

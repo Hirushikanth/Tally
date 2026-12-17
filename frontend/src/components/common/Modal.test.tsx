@@ -128,6 +128,74 @@ describe('Modal', () => {
     );
   });
 
+  it('wraps Shift+Tab from the dialog panel to the last control immediately after opening', async () => {
+    const user = userEvent.setup();
+    render(<ModalHarness />);
+    const trigger = screen.getByRole('button', { name: 'Open modal' });
+    trigger.focus();
+    await user.keyboard('{Enter}');
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveFocus();
+
+    // Shift+Tab from the non-tabbable panel must stay inside the dialog.
+    await user.tab({ shift: true });
+    expect(screen.getByRole('button', { name: 'Last action' })).toHaveFocus();
+    expect(trigger).not.toHaveFocus();
+
+    // Tab then wraps forward from the last control instead of escaping.
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
+
+    await user.keyboard('{Escape}');
+    expect(trigger).toHaveFocus();
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+  });
+
+  it('closes on Escape even when focus has moved outside the dialog', async () => {
+    const user = userEvent.setup();
+    render(<ModalHarness />);
+    const trigger = screen.getByRole('button', { name: 'Open modal' });
+    await user.click(trigger);
+    expect(screen.getByRole('dialog')).toHaveFocus();
+
+    const background = document.createElement('button');
+    background.type = 'button';
+    background.textContent = 'Background control';
+    document.body.appendChild(background);
+    background.focus();
+    expect(background).toHaveFocus();
+
+    await user.keyboard('{Escape}');
+    expect(trigger).toHaveFocus();
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    background.remove();
+  });
+
+  it('only closes the topmost dialog on Escape when chained dialogs are open', async () => {
+    const user = userEvent.setup();
+    const onFirstClose = vi.fn();
+    const onSecondClose = vi.fn();
+    render(
+      <>
+        <Modal open onClose={onFirstClose} title="First dialog">
+          <button type="button">First action</button>
+        </Modal>
+        <Modal open onClose={onSecondClose} title="Second dialog">
+          <button type="button">Second action</button>
+        </Modal>
+      </>,
+    );
+
+    await user.keyboard('{Escape}');
+    expect(onSecondClose).toHaveBeenCalledOnce();
+    expect(onFirstClose).not.toHaveBeenCalled();
+  });
+
   it('cycles focus within the dialog on Tab, wrapping at both ends', async () => {
     const user = userEvent.setup();
     render(<ModalHarness />);
