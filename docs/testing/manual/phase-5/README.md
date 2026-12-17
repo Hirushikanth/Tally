@@ -504,6 +504,27 @@ mobile shots are 390×844.
 - `08-balances-mobile-dark-390.png` — balances mobile, dark, 390
 - Shot 9 (GIF, Should) not captured.
 
+## Visual baseline refresh (2026-12-17)
+
+- **First GitHub visual run:** [50115468716](https://github.com/Hirushikanth/Tally/actions/runs/50115468716)
+  on `main` @ `ebffdc7` — **FAILURE**: 6 of 128 visual shots failed, all at
+  the 390px viewport (dashboard, ledger, more-sheet; light + dark), each
+  ~743 pixels (~1% of the image). Triage: runner-vs-local-container font
+  rasterization drift, not a product regression; the a11y suite was green and
+  no product code had changed since the baselines (D8).
+- **Refresh run:** [50124186318](https://github.com/Hirushikanth/Tally/actions/runs/50124186318)
+  on `main` @ `ebffdc7` with `update_snapshots=true` — **SUCCESS**. Downloaded
+  the `visual-snapshots-linux` artifact and verified only the 6 predicted
+  390px PNGs differed (small size deltas, same 390×844 dimensions); all other
+  58 baselines and all 64 file paths were unchanged.
+- **Human-signed commit:** `9a7165b` on `feat/phase5-visual-baselines`
+  (from `origin/Dev` @ `f77c881`), staging only those 6 PNGs under
+  `frontend/e2e/__screenshots__/linux/`.
+- **Confirming run:** [50125397398](https://github.com/Hirushikanth/Tally/actions/runs/50125397398)
+  on `feat/phase5-visual-baselines` @ `9a7165b` — **SUCCESS**: 128 passed,
+  16 skipped, 0 failed (all 6 previously failing 390px shots now pass; a11y
+  green).
+
 ## Release checklist backlog (unchecked live items)
 
 Tracking backlog from `docs/operations/RELEASE_CHECKLIST.md` at WP0
