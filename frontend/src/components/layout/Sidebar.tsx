@@ -8,6 +8,10 @@ import { useUIStore } from '@/store/ui.store';
 import { useThemeStore } from '@/store/theme.store';
 import { Avatar } from '@/components/common/Avatar';
 import { BrandMark } from '@/components/common/BrandMark';
+import {
+  inertBackground,
+  MORE_SHEET_BACKGROUND_SELECTORS,
+} from '@/lib/backgroundInert';
 import './Sidebar.css';
 
 const TRIP_NAV_ITEMS = [
@@ -130,6 +134,9 @@ export function Sidebar() {
 
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
+    // Hide the app content behind the sheet from focus and assistive tech,
+    // while leaving the sheet and the live-region toast container usable.
+    const releaseInert = inertBackground(MORE_SHEET_BACKGROUND_SELECTORS);
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -167,6 +174,7 @@ export function Sidebar() {
     document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
+      releaseInert();
       document.body.style.overflow = previousOverflow;
     };
   }, [moreOpen]);

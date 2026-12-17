@@ -1,8 +1,34 @@
 import { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Modal } from '@/components/common/Modal';
+
+function mountBackgroundChrome() {
+  const skip = document.createElement('a');
+  skip.className = 'skip-link';
+  skip.href = '#main-content';
+  skip.textContent = 'Skip to content';
+
+  const shell = document.createElement('div');
+  shell.className = 'app-shell';
+  const backgroundButton = document.createElement('button');
+  backgroundButton.type = 'button';
+  backgroundButton.textContent = 'Background action';
+  shell.appendChild(backgroundButton);
+
+  const toasts = document.createElement('div');
+  toasts.className = 'toast-container';
+
+  document.body.append(skip, shell, toasts);
+  return { skip, shell, toasts };
+}
+
+afterEach(() => {
+  document
+    .querySelectorAll('.skip-link, .app-shell, .toast-container')
+    .forEach((element) => element.remove());
+});
 
 function ModalHarness({ initialOpen = false }: { initialOpen?: boolean }) {
   const [open, setOpen] = useState(initialOpen);
@@ -348,5 +374,102 @@ describe('Modal', () => {
     const dialog = screen.getByRole('dialog');
     const desc = document.getElementById(dialog.getAttribute('aria-describedby')!);
     expect(desc?.textContent).toBe('This dialog does a thing');
+  });
+
+  it('makes background chrome inert while open and restores it on close, leaving toasts exposed', async () => {
+    const user = userEvent.setup();
+    const background = mountBackgroundChrome();
+    render(<ModalHarness />);
+
+    expect(background.skip).not.toHaveAttribute('inert');
+    expect(background.shell).not.toHaveAttribute('inert');
+
+    await user.click(screen.getByRole('button', { name: 'Open modal' }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(background.skip).toHaveAttribute('inert');
+    expect(background.shell).toHaveAttribute('inert');
+    expect(background.toasts).not.toHaveAttribute('inert');
+
+    await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+    );
+    expect(background.skip).not.toHaveAttribute('inert');
+    expect(background.shell).not.toHaveAttribute('inert');
+    expect(background.toasts).not.toHaveAttribute('inert');
+  });
+
+  it('keeps background inert across chained dialogs until the last one closes', async () => {
+    const user = userEvent.setup();
+    const background = mountBackgroundChrome();
+
+    function ChainedModalsHarness() {
+      const [firstOpen, setFirstOpen] = useState(true);
+      const [secondOpen, setSecondOpen] = useState(true);
+      return (
+        <>
+          <Modal
+            open={firstOpen}
+            onClose={() => setFirstOpen(false)}
+            title="First dialog"
+          >
+            <button type="button">First action</button>
+          </Modal>
+          <Modal
+            open={secondOpen}
+            onClose={() => setSecondOpen(false)}
+            title="Second dialog"
+          >
+            <button type="button">Second action</button>
+          </Modal>
+        </>
+      );
+    }
+
+    render(<ChainedModalsHarness />);
+    expect(background.skip).toHaveAttribute('inert');
+    expect(background.shell).toHaveAttribute('inert');
+
+    const secondDialog = screen.getByRole('dialog', { name: 'Second dialog' });
+    await user.click(within(secondDialog).getByRole('button', { name: 'Close' }));
+    // Closing the topmost dialog must leave the background inert while the
+    // first dialog is still open.
+    expect(background.skip).toHaveAttribute('inert');
+    expect(background.shell).toHaveAttribute('inert');
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: 'Second dialog' }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(background.skip).toHaveAttribute('inert');
+    expect(background.shell).toHaveAttribute('inert');
+
+    await user.keyboard('{Escape}');
+    expect(background.skip).not.toHaveAttribute('inert');
+    expect(background.shell).not.toHaveAttribute('inert');
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'First dialog' })).not.toBeInTheDocument(),
+    );
+  });
+
+  it('restores prior inert state on unmount and leaves unrelated chrome untouched', () => {
+    const background = mountBackgroundChrome();
+    background.shell.setAttribute('inert', '');
+
+    const { unmount } = render(
+      <Modal open onClose={vi.fn()} title="Unmount dialog">
+        content
+      </Modal>,
+    );
+    expect(background.skip).toHaveAttribute('inert');
+    expect(background.shell).toHaveAttribute('inert');
+    expect(background.toasts).not.toHaveAttribute('inert');
+
+    unmount();
+    expect(background.skip).not.toHaveAttribute('inert');
+    // Pre-existing inert state is preserved rather than cleared.
+    expect(background.shell).toHaveAttribute('inert');
+    expect(background.toasts).not.toHaveAttribute('inert');
   });
 });

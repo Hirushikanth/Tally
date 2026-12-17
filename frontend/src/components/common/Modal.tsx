@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { inertBackground, MODAL_BACKGROUND_SELECTORS } from '@/lib/backgroundInert';
 
 interface ModalProps {
   open: boolean;
@@ -99,11 +100,17 @@ export function Modal({
   returnFocusRef.current = returnFocusTo ?? null;
   onCloseRef.current = onClose;
 
-  // Lock background scrolling while the dialog is open.
+  // Lock background scrolling and make the app behind the dialog inert while it
+  // is open. Each open dialog holds its own registration so chained dialogs
+  // keep the background inert until the last one closes.
   useEffect(() => {
     if (!open) return;
     lockBodyScroll();
-    return unlockBodyScroll;
+    const releaseInert = inertBackground(MODAL_BACKGROUND_SELECTORS);
+    return () => {
+      releaseInert();
+      unlockBodyScroll();
+    };
   }, [open]);
   const exitTimerRef = useRef<number | null>(null);
   const [mounted, setMounted] = useState(open);

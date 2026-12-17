@@ -59,6 +59,9 @@ beforeEach(() => {
 
 afterEach(() => {
   document.body.style.overflow = '';
+  document
+    .querySelectorAll('.skip-link, .app-main, .toast-container')
+    .forEach((element) => element.remove());
 });
 
 function renderSidebar(path = '/trips/t1') {
@@ -213,6 +216,46 @@ describe('Sidebar navigation', () => {
     const backdrop = container.querySelector('.more-backdrop') as HTMLElement;
     await user.click(backdrop);
     expect(screen.queryByRole('dialog', { name: 'More' })).toBeNull();
+  });
+
+  it('makes background content inert while the More sheet is open and restores it on close', async () => {
+    const user = userEvent.setup();
+    const skip = document.createElement('a');
+    skip.className = 'skip-link';
+    skip.href = '#main-content';
+    skip.textContent = 'Skip to content';
+    const main = document.createElement('main');
+    main.className = 'app-main';
+    main.id = 'main-content';
+    const toasts = document.createElement('div');
+    toasts.className = 'toast-container';
+    document.body.append(skip, main, toasts);
+
+    renderSidebar('/trips/t1/expenses');
+    const rail = document.querySelector('.sidebar') as HTMLElement;
+    const bottomNav = document.querySelector('.bottom-nav') as HTMLElement;
+    expect(rail).not.toHaveAttribute('inert');
+    expect(bottomNav).not.toHaveAttribute('inert');
+
+    await user.click(screen.getByRole('button', { name: 'More' }));
+    const dialog = screen.getByRole('dialog', { name: 'More' });
+    expect(rail).toHaveAttribute('inert');
+    expect(bottomNav).toHaveAttribute('inert');
+    expect(skip).toHaveAttribute('inert');
+    expect(main).toHaveAttribute('inert');
+    expect(dialog).not.toHaveAttribute('inert');
+    expect(toasts).not.toHaveAttribute('inert');
+    expect(document.body.style.overflow).toBe('hidden');
+    expect(screen.getByRole('button', { name: 'Close menu' })).toHaveFocus();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'More' })).toBeNull();
+    expect(rail).not.toHaveAttribute('inert');
+    expect(bottomNav).not.toHaveAttribute('inert');
+    expect(skip).not.toHaveAttribute('inert');
+    expect(main).not.toHaveAttribute('inert');
+    expect(toasts).not.toHaveAttribute('inert');
+    expect(document.body.style.overflow).toBe('');
   });
 
   it('toggles the theme from the More sheet', async () => {
