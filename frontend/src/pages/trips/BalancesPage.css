@@ -9,6 +9,11 @@
   min-height: 50vh;
 }
 
+/* Give the skeleton heading a definite width so percentage bars resolve. */
+.balances-loading .balances-heading {
+  width: 100%;
+}
+
 .balances-skeleton-title {
   width: min(300px, 64%);
   height: 40px;

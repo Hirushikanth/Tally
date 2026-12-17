@@ -69,6 +69,30 @@ describe('design tokens', () => {
     );
   });
 
+  it('gives skeleton heading containers a definite width', () => {
+    const rules: Array<[string, RegExp]> = [
+      [
+        'pages/trips/TripDashboardPage.css',
+        /\.dashboard-loading\s+\.dashboard-heading\s*\{[^}]*width:\s*100%;/s,
+      ],
+      [
+        'pages/trips/BalancesPage.css',
+        /\.balances-loading\s+\.balances-heading\s*\{[^}]*width:\s*100%;/s,
+      ],
+      [
+        'pages/trips/LedgerPage.css',
+        /\.ledger-loading\s+\.ledger-heading\s*\{[^}]*width:\s*100%;/s,
+      ],
+      [
+        'pages/trips/SettleUpPage.css',
+        /\.settle-loading-page\s+\.settle-heading\s*\{[^}]*width:\s*100%;/s,
+      ],
+    ];
+    for (const [file, pattern] of rules) {
+      expect(readFileSync(join(srcDir, file), 'utf8'), file).toMatch(pattern);
+    }
+  });
+
   it('keeps literal colour values inside index.css tokens', () => {
     const literalColour = /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i;
     for (const file of cssFiles(srcDir)) {
