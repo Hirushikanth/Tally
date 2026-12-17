@@ -64,10 +64,11 @@ These choices are now the baseline for implementation. Copy them into
 | D7 | **Product scope** | **Portfolio/CV; public real users; no fixed deadline; <5 hrs/week; keep Paper & Copper / Night Teal** | Prioritise security/ledger correctness and essential operations before optional feature breadth. Keep the redesign and finish accessibility/polish incrementally. |
 
 **D1 operating note:** when implementing the conditional revoke migration, run
-the role/grant check against Neon (`\du`, `\dp "Posting"`,
-`\dp "BusinessEvent"`) and confirm the runtime `DATABASE_URL` does not use the
-role owner. If `app_runtime` is absent, the migration should no-op cleanly and
-triggers remain the official enforcement mechanism.
+the role/grant check against Neon via SQL catalog queries (`pg_roles`,
+`information_schema.role_table_grants`; `\du`/`\dp` meta-commands are
+unavailable in the Neon SQL editor) and confirm the runtime `DATABASE_URL`
+does not use the role owner. If `app_runtime` is absent, the migration should
+no-op cleanly and triggers remain the official enforcement mechanism.
 
 ---
 
@@ -384,6 +385,8 @@ These are rough planning buckets, not deadlines:
 ## Remaining execution inputs
 
 No product decisions remain open. When implementing D1's conditional revoke
-migration, capture Neon `\du`, `\dp "Posting"`, and `\dp "BusinessEvent"`
-output to confirm the runtime role name and grants; if `app_runtime` is absent,
-the migration should no-op and triggers remain the official guarantee.
+migration, capture Neon `pg_roles` and
+`information_schema.role_table_grants` output to confirm the runtime role name
+and grants (`\du`/`\dp` meta-commands are unavailable in the Neon SQL editor);
+if `app_runtime` is absent, the migration should no-op and triggers remain
+the official guarantee.

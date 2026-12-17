@@ -649,10 +649,11 @@ checklist's release-commit gate has not yet been re-run on the release commit.
   CSP header parity on both targets; `NODE_ENV=production` confirmed; Sentry
   decision recorded (if enabled, DSNs set before build).
 - **§2 Database:** owner `prisma migrate deploy` applies all 13 migrations;
-  D1 manual role/grant check on production Neon (`\du`, `\dp Posting`, `\dp
-  BusinessEvent`); append-only enforcement understood; migration behavior
-  spot-checks (`20261216120000`, `130000`, `140000`, `150000`, `160000`,
-  `170000`, `20261217090000`).
+  D1 manual role/grant check on production Neon via SQL catalog queries
+  (`pg_roles`, `information_schema.role_table_grants`; Neon SQL editor does
+  not accept `\du`/`\dp` meta-commands); append-only enforcement understood;
+  migration behavior spot-checks (`20261216120000`, `130000`, `140000`,
+  `150000`, `160000`, `170000`, `20261217090000`).
 - **§3 API health & security:** live `/health` and `/health/ready` 200; rate
   limits active in production; CORS allowlist + Helmet headers + no
   `X-Powered-By`; live error mapping (409/404/400/422, masked 5xx with
@@ -676,10 +677,11 @@ checklist's release-commit gate has not yet been re-run on the release commit.
   states (record as local); responsive + keyboard modal walkthrough; axe scan
   on login/trips/dashboard (0 critical/serious); reduced motion; live deploy
   smoke + CSP/header smoke.
-- **§7 Backups & restore drill:** Neon PITR enabled/retention understood;
-  weekly snapshot branch created; quarterly restore drill performed end to end
-  and throwaway branch deleted; honest v1.0.0 restore-drill item closed only by
-  actual performance.
+- **§7 Backups & restore drill:** Neon PITR enabled/6-hour Free-plan retention
+  understood; manual weekly snapshot `weekly-YYYY-MM-DD` created (one manual
+  snapshot, no schedules; replace old with new each week); quarterly restore
+  drill performed end to end and throwaway branch deleted; honest v1.0.0
+  restore-drill item closed only by actual performance.
 - **§8 Release:** `DEPLOYMENT.md` matches v1.1.0 topology; rollback plan known;
   tag `v1.1.0` after checks; deploy through CI/CD pipeline only; post-deploy
   health/smoke/CSP checks recorded with date and evidence.

@@ -16,8 +16,8 @@ accepted trade-offs).
     smoke test (register → trip → expense → balances).
 - **Known omissions at v1.0.0:** Sentry was **deliberately omitted** (no DSNs
   set anywhere); manual browser QA and the Neon backup restore drill remained
-  unchecked. A production D1 `\du`/`\dp` role/grant verification was not
-  recorded as a completed manual check.
+  unchecked. A production D1 role/grant verification was not recorded as a
+  completed manual check.
 
 ## Release checklist — v1.1.0
 
@@ -83,10 +83,13 @@ accepted trade-offs).
       - `20261216170000_drop_balance_snapshot`
       - `20261217090000_add_read_path_indexes`
 - [ ] **D1 manual role/grant check on production Neon (owner connection):**
-      run `\du`, `\dp "Posting"`, and `\dp "BusinessEvent"` and confirm the
-      runtime `DATABASE_URL` uses `app_runtime`, not the owner role. Migration
-      success alone does not verify production grants. **Remains unchecked
-      until performed on production Neon.**
+      in the Neon SQL editor (SQL only; `\du`/`\dp` meta-commands are
+      unavailable), query `pg_roles` for login roles and
+      `information_schema.role_table_grants` for table privileges; confirm
+      `app_runtime` has no `UPDATE`/`DELETE` on `Posting`/`BusinessEvent` and
+      that the runtime `DATABASE_URL` uses `app_runtime`, not the owner role.
+      Migration success alone does not verify production grants. **Remains
+      unchecked until performed on production Neon.**
 - [ ] Append-only enforcement understood as documented: triggers are
       guaranteed for all connections including owner/superuser; the
       conditional `app_runtime` revoke is defense in depth and no-ops when the
@@ -323,18 +326,23 @@ run):
       2026-12-18 (18:58 UTC 2026-12-17) on project Tally, branch
       `production`: Backup & Restore shows point-in-time restore enabled with
       a **6 hour history window** (earliest restorable Dec 17, 2026 6:28 pm
-      GMT+5:30 / 12:58 UTC); Free plan, not the 7-day free-tier window
-      documented in `DEPLOYMENT.md` (gap recorded in phase-5 README).
-- [x] Weekly snapshot branch exists for the release period (documented
-      schedule: create weekly, tag `weekly-YYYY-MM-DD`, keep ≥ 4). — Neon
-      snapshot `weekly-2026-12-18` created 2026-12-18 00:28 GMT+5:30
+      GMT+5:30 / 12:58 UTC); Free plan, not the longer free-tier window
+      previously documented in `DEPLOYMENT.md` (now corrected; gap recorded in
+      phase-5 README).
+- [x] Weekly snapshot exists for the release period (manual maintainer
+      rotation: delete the old snapshot and create a new snapshot from
+      `production`, named `weekly-YYYY-MM-DD`). — Neon snapshot
+      `weekly-2026-12-18` created 2026-12-18 00:28 GMT+5:30
       (2026-12-17 18:58 UTC) from `production` (32.75 MB, expires never,
-      stays as the backup); Free plan allows one manual snapshot and no
-      schedules, so the weekly convention is manual (gap recorded in phase-5
-      README).
+      stays as the backup); it is a snapshot object, not a branch with
+      compute. Free plan allows one manual snapshot and no schedules, so each
+      weekly rotation must delete the old snapshot and create its replacement
+      (gap recorded in phase-5 README).
 - [x] Quarterly restore drill completed within 3 months: restore latest
-      snapshot to a throwaway branch, run `prisma migrate deploy` + smoke
-      journey against it, then delete the branch. — 2026-12-18: PITR branch
+      snapshot or a past point in time to a throwaway branch via Branches →
+      Create branch → Branch data and schema from a past point in time, run
+      `prisma migrate deploy` no-op check + read smoke against it, then
+      delete the branch. — 2026-12-18: PITR branch
       `restore-drill-2026-12-18` restored to 2026-12-17 18:10 UTC
       (post-hotfix); `prisma migrate deploy` no-op (14 migrations found,
       none pending) and `migrate status` clean; read-only SQL smoke passed
@@ -352,8 +360,9 @@ run):
 - [ ] `docs/operations/DEPLOYMENT.md` matches the actual v1.1.0 topology
       (URLs, service names, deploy flow).
 - [ ] Rollback plan known: Render previous deploy; Vercel Promote previous;
-      DB via Neon PITR/snapshot restore branch (never roll the DB back before
-      the code; API/SPA first).
+      DB via Neon PITR (6-hour Free-plan history window) or snapshot restore
+      to a new branch via Branches → Create branch (never roll the DB back
+      before the code; API/SPA first).
 - [ ] Tag the release only after merge/checks: `git tag v1.1.0 && git push
       origin v1.1.0`.
 - [ ] Deploy via the CI/CD pipeline (push to `main` or `workflow_dispatch`) —

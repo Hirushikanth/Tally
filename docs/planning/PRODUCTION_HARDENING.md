@@ -827,8 +827,8 @@ curl -s localhost:8080/ | head   # SPA served
      and the global filter's 500s; env `SENTRY_DSN` optional — no DSN, no-op.
    - `pnpm --filter frontend add @sentry/react` — `Sentry.init` in
      `main.tsx` (DSN from `VITE_SENTRY_DSN`).
-2. **Backups:** document Neon PITR + snapshot schedule; add a weekly snapshot
-   to the runbook. Nothing to code.
+2. **Backups:** document Neon PITR + manual weekly snapshot rotation; add a
+   weekly snapshot step to the runbook. Nothing to code.
 3. **README updates:**
    - Roadmap status: move "deployment (Render + Vercel + Neon)" to *done*,
      link docs/operations/DEPLOYMENT.md.
@@ -892,10 +892,13 @@ pnpm --filter backend exec prisma migrate status
   real production payload, and docs/operations/DEPLOYMENT.md's Vercel provisioning tells the
   operator to set `VITE_SENTRY_DSN` in the Vercel project env *before* build.
 - **Backups (task 2):** new `Backups` section in `docs/operations/DEPLOYMENT.md` — Neon PITR
-  as the primary backup, weekly snapshot-branch schedule (keep ≥ 4, tag
-  `weekly-YYYY-MM-DD`), and a mandatory quarterly restore drill (restore →
-  `migrate deploy` → smoke → delete), plus the "restore is a new branch,
-  production is never overwritten" safety note.
+  as the primary backup (Free-plan 6-hour history window), manual weekly
+  snapshot rotation (tag `weekly-YYYY-MM-DD`; Free plan allows one manual
+  snapshot and no schedules, so replace old with new), and a mandatory
+  quarterly restore drill (Create branch from a past point in time → `migrate
+  deploy` no-op check → read smoke → delete), plus the "restore is a new
+  branch, production is never overwritten" safety note (Create branch; the
+  Restore dialog is in-place).
 - **README (task 3):** roadmap moved to "deployment + ops done", new "Auth
   model" section (access/refresh rotation, hashed refresh tokens, logout
   revocation, email normalization), `docs/planning/PRODUCTION_HARDENING.md` +
