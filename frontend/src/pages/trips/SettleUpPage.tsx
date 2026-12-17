@@ -181,6 +181,7 @@ export function SettleUpPage() {
                       variant="primary"
                       loading={isPending}
                       disabled={isPending}
+                      aria-label={`Record payment from ${s.fromMemberName} to ${s.toMemberName} (${formatAmount(s.amount, trip.currency)})`}
                       onClick={() => handleSettle(s, key)}
                     >
                       Record payment
