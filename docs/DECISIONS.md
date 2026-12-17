@@ -227,10 +227,16 @@ clean HTTP errors and database guards for bypass/concurrency safety. See
    Migration `20261216140000_enforce_refund_and_posting_integrity` installs
    triggers so direct writes cannot break these rules:
    - `trigger_enforce_refund_integrity` (`BEFORE INSERT OR UPDATE` on
-     `BusinessEvent`): for `REFUND` rows, locks the source event row
-     `FOR UPDATE`, verifies it exists, is in the same trip, has an allowed
-     type, and that cumulative refunds including the new amount do not exceed
-     the source amount. A null `refundOfId` remains rejected by the existing
+     `BusinessEvent`): for `REFUND` rows, acquires a transaction-scoped
+     advisory lock keyed on the source event id
+     (`pg_advisory_xact_lock(hashtext('refund_cap'), hashtext("refundOfId"))`,
+     installed by `20261218000000_refund_trigger_advisory_lock`), then
+     re-reads the source event and verifies it exists, is in the same trip,
+     has an allowed type, and that cumulative refunds including the new amount
+     do not exceed the source amount. The lock is held until transaction end
+     and the checks run after it is acquired, so concurrent refunds for the
+     same source serialize without requiring UPDATE privilege on
+     `BusinessEvent`. A null `refundOfId` remains rejected by the existing
      `check_refund_has_refundof` CHECK constraint.
    - `trigger_posting_member_same_trip` (`BEFORE INSERT OR UPDATE` on
      `Posting`) and `trigger_member_trip_matches_postings` (`BEFORE UPDATE OF
@@ -245,7 +251,11 @@ clean HTTP errors and database guards for bypass/concurrency safety. See
    verify rejection of cross-trip postings and member moves, cross-trip or
    disallowed refund source types (including a refund of a refund),
    cumulative over-refunds beyond the source amount, and concurrent refund
-   serialization so the cap cannot be raced.
+   serialization so the cap cannot be raced. Restricted-role raw-SQL coverage
+   in `backend/tests/restricted-role-refund.integration-spec.ts` proves REFUND
+   inserts and concurrent cap serialization succeed under an `app_runtime`-like
+   role with SELECT/INSERT only, while direct UPDATE/DELETE on `BusinessEvent`
+   and `Posting` fail with permission errors.
 
 ### Consequences
 
@@ -253,8 +263,21 @@ clean HTTP errors and database guards for bypass/concurrency safety. See
   cross-trip sources return `404`.
 - Single-refund over-cap requests fail with `422`; cumulative over-cap
   requests fail with `400`; exact full refunds succeed.
-- The database rejects raw-SQL bypasses and serializes concurrent refunds on
-  the locked source row, so the cumulative cap holds under concurrency.
+- The database rejects raw-SQL bypasses and serializes concurrent refunds with
+  a transaction-scoped advisory lock keyed on the source event id, so the
+  cumulative cap holds under concurrency without requiring UPDATE privilege on
+  `BusinessEvent`.
+- **v1.1.0 launch finding (fixed 2026-12-17):** the original trigger used a
+  row-level `SELECT ... FOR UPDATE` lock on the source `BusinessEvent` row,
+  which requires UPDATE privilege. After
+  `20261216160000_conditional_revoke_append_only_privileges` revoked UPDATE
+  from `app_runtime`, production REFUND inserts failed with
+  `42501 permission denied for table BusinessEvent` (observed during
+  production demo seeding and affecting live API refunds). Migration
+  `20261218000000_refund_trigger_advisory_lock` replaced the row lock with the
+  advisory lock, preserving D1 least privilege without restoring any UPDATE
+  grant; `backend/tests/restricted-role-refund.integration-spec.ts` is the
+  regression suite.
 - Migrations fail closed if historical rows violate the invariants; an
   operator must reconcile them rather than relying on silent data changes.
 
