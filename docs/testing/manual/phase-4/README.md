@@ -9,9 +9,10 @@ database — never a shared, staging, or production database.
 ## Status
 
 - **Plan:** created 2026-12-17 (WP1).
-- **Execution:** in progress — automated browser/axe/keyboard evidence being
-  collected; maintainer performs screen-reader, real-device and real-phone
-  cases (see report).
+- **Execution:** automated browser/axe/keyboard/responsive audit complete
+  2026-12-17 — 5 failing keyboard cases (KB-01, KB-05, KB-10, KB-11, KB-12),
+  one new serious contrast defect (F-16), F-15 PASS; fixes queued in WP2.
+  Maintainer screen-reader, real-device and real-phone cases remain pending.
 - **Build under test:** `feat/phase4-frontend-finish` (branched from `Dev` at
   `5db76a2`).
 - **Automated baseline (Node 24):** frontend 41 files / 271 tests, lint,

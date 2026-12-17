@@ -4,8 +4,13 @@
 **Build under test:** `feat/phase4-frontend-finish` (branched from `Dev` at
 `5db76a2`); initial baseline commit before code changes.
 **Date started:** 2026-12-17.
+**Date executed (automated audit):** 2026-12-17.
 **Tester:** agent (automated browser/axe/keyboard/responsive evidence) and
 maintainer (screen-reader, real iOS, real-phone cases — pending).
+**Verdict (automated portion):** FAIL — 5 failing keyboard cases (KB-01,
+KB-05, KB-10, KB-11, KB-12), 1 failing contrast check (VC-01) and 1 failing
+branding check (VC-11), plus known F-01/F-04/F-05/F-06/F-07 findings confirmed.
+Fixes tracked in [FIX_PLAN.md](FIX_PLAN.md).
 
 ## Environment
 
@@ -13,7 +18,7 @@ maintainer (screen-reader, real iOS, real-phone cases — pending).
 |---|---|
 | OS | macOS (darwin) |
 | Node | v24.22.1 (`.nvmrc` 24) |
-| Browser | Chrome-family via in-app browser extension (automated audit) |
+| Browser | Playwright Chromium (headless) for automated audit; real-browser checks in Chrome-family pending maintainer |
 | Local stack | production frontend dev server + backend on :3000; local `tally_dev` PostgreSQL |
 | Seed | `Phase 4 Audit` (4 members, all five event types) and `Phase 4 Archived` |
 
@@ -41,6 +46,11 @@ Seeded via the B3 procedure on 2026-12-17 into `tally_dev`:
   -850.00, Dana ADMIN -900.00 (sum 0).
 - Events: shared expense 4000.00, loan 1500.00, settlement 1000.00, refund
   400.00, adjustment 50.00.
+- Extra audit fixture `Phase 4 Long Names` id
+  `cmxqt5yz5002kcz6181c71jhf` (long user/trip names; used for VC-10) and
+  account `empty.tester@example.com` (no trips; used for the empty-trips state).
+- Empty Lab id `cmxqss0zs000fcz61hsrw3xyv` (from Phase 3 fixture; used for
+  empty-state axe scans).
 
 ## Results
 
@@ -48,18 +58,18 @@ Seeded via the B3 procedure on 2026-12-17 into `tally_dev`:
 
 | ID | Result | Evidence / notes |
 |---|---|---|
-| KB-01 | pending | |
-| KB-02 | pending | |
-| KB-03 | pending | |
-| KB-04 | pending | |
-| KB-05 | pending | |
-| KB-06 | pending | |
-| KB-07 | pending | |
-| KB-08 | pending | |
-| KB-09 | pending | |
-| KB-10 | pending | |
-| KB-11 | pending | |
-| KB-12 | pending | |
+| KB-01 | **FAIL** | First Tab focuses `.skip-link` (visible at top 12 px, outline solid 2px teal). Enter moves focus to `<body>`, not `#main-content` — `main` has no `tabindex` (F-07). |
+| KB-02 | PASS | Tab order logical (skip link → Trips → trip chips → controls). Focus ring computed `outline: solid 2px rgb(46, 111, 115)` (`--owed`) on every focused control; tokens switch in dark theme. |
+| KB-03 | PASS | Add expense: dialog panel receives focus; 30 forward Tabs stay inside; Escape closes and restores focus to the Add expense trigger. |
+| KB-04 | PASS | Loan, Record payment, Add member, Adjust balances, Archive trip, New trip and Leave trip (MEMBER Bob on seed): focus enters panel, Tab stays trapped, Escape closes and focus returns to the trigger. |
+| KB-05 | **FAIL** | Event details → Refund → Escape: `document.activeElement` becomes `<body>` after the details modal unmounts (F-06 confirmed). Focus after opening refund was on the dialog panel; closing it leaves focus nowhere meaningful. |
+| KB-06 | PASS | Mobile 390 More sheet: focus moves to Close menu; 30 Tabs trapped; body `overflow: hidden`; Escape closes and restores focus to More. |
+| KB-07 | PASS | Split-method tab toggles `aria-pressed` false→true with Space; participant chip toggles true→false with Space; both are native buttons. |
+| KB-08 | PASS | Empty login/register/add-expense submits show `role="alert"` errors and react-hook-form focuses the first invalid input (`login-email`, `reg-name`, `exp-amount`). |
+| KB-09 | PASS (minor note) | Password toggle is reachable, toggles type password→text, accessible name changes Show password → Hide password. It has no `aria-pressed`; name change is the state signal (minor improvement logged). |
+| KB-10 | **FAIL** | Error toast renders in a `role="status"` `aria-live="polite"` container as a `<button>`, no `role="alert"`; it vanishes at ~4 s despite hover (F-04). |
+| KB-11 | **FAIL** | Keyboard navigation from a sidebar trip chip updates title and `<h1>`, but focus stays on the sidebar button — no focus move or announcement (F-07). |
+| KB-12 | **FAIL** | Drag-select starting in the Description input and releasing on the overlay closes the dialog (`dialog_still_open: false`); `Modal` also leaves body scroll unlocked (`overflow: hidden auto`) (F-05). |
 
 ### C.2 Screen reader — maintainer pending
 
@@ -75,18 +85,46 @@ Seeded via the B3 procedure on 2026-12-17 into `tally_dev`:
 
 | ID | Result | Evidence / notes |
 |---|---|---|
-| VC-01 | pending | |
-| VC-02 | pending | |
-| VC-03 | pending | |
-| VC-04 | pending | |
-| VC-05 | pending | |
-| VC-06 | pending | |
+| VC-01 | **FAIL** | Real-browser axe (wcag2a/2aa/21a/21aa/22aa, light+dark) found `color-contrast` serious on the active Ledger member chip avatar (light 2.64:1, dark 3.96:1) and selected Add-expense participant chips (same ratios) — F-16. All other measured Appendix B pairs pass (lowest: light `--tx3` on blended `--acc-dim` 4.43:1, not observed as a failing rendered pair; `--owed`/`--owe` etc ≥ 4.5:1). |
+| VC-02 | PASS | 320/360 CSS px equivalents (400 %/200 % at 1440/720 px) across all pages/themes: no document or element overflow. |
+| VC-03 | PASS | WCAG 1.4.12 text-spacing override on trips/dashboard/balances/ledger/settings: no horizontal scroll or clipped controls. |
+| VC-04 | PASS | Widths 320/360/390/768/820/1024/1440 × both themes on trips, dashboard, expenses, balances, settle, ledger, settings, archived dashboard: 0 overflow issues. Modal bottom sheet at 390 (radius top-only, flush bottom) and centered at 820. |
+| VC-05 | PASS | `reduced-motion: reduce`: chart bars render at final widths (transition 1e-05s), amounts opacity 1, route animation 1e-05s; chart info is also in an sr-only list. (F-15 verified only.) |
+| VC-06 | PASS | Cleared storage with OS light → `data-theme=light`, background #fcf6ee; OS dark → `dark`, #0a0f14; explicit dark persists across reload. Prepaint script sets the attribute before first paint (source inspection). |
 | VC-07 | pending (maintainer) | real phone |
-| VC-08 | pending | |
+| VC-08 | pending (partial) | Desktop/responsive layout has no horizontal overflow; `viewport-fit=cover` is missing (F-09) so notched-landscape safe area needs the F-09 fix + device check. |
 | VC-09 | pending (maintainer) | real iOS Safari |
-| VC-10 | pending | |
-| VC-11 | pending | |
-| VC-12 | pending | optional |
+| VC-10 | PASS | Long-name fixture (Alexandria Montgomery-Wellington etc.) at 360/390/768/820/1024/1440 both themes on dashboard/balances/settle/ledger/expenses: 0 overflow/clipping issues. |
+| VC-11 | **FAIL** | Favicon is the purple Vite template SVG (`#863bff`); `theme-color` meta absent; title correct (F-01). |
+| VC-12 | PASS (quick look) | Forced-colors emulation: 13/14 visible controls remain rendered; optional check only. |
+
+## Real-browser axe coverage (WCAG 2.1/2.2 A/AA)
+
+Executed with Playwright Chromium + `axe-core` in both themes.
+
+- **Read pages:** trips, dashboard, expenses, balances, settle, ledger, settings,
+  archived dashboard, Empty Lab dashboard/expenses/ledger/settle, empty trips
+  page, trip error state — 0 critical/serious violations except ledger avatar
+  contrast (F-16).
+- **Auth pages:** login, register, forgot-password email/answers/new-password
+  — 0 violations both themes.
+- **Dialogs:** New trip, Add expense (contrast F-16), Loan, Record payment,
+  Add member, Adjust balances, Archive trip, Event details, Refund, mobile More
+  sheet — 0 violations except Add-expense selected-chip avatars (F-16).
+
+### Defect summary
+
+| ID | Severity | Case(s) | Summary |
+|---|---|---|---|
+| F-16 | major | VC-01 | Avatar initials fail text contrast when inside selected/active copper chips (Light 2.64:1, Dark 3.96:1) |
+| F-01 | major | VC-11 | Template favicon, no `theme-color` meta |
+| F-04 | major | KB-10 | Error toast is polite status, fixed 4 s, no pause on hover/focus |
+| F-05 | major | KB-12 | Overlay closes after drag-select; Modal lacks body scroll lock |
+| F-06 | major | KB-05 | Chained modal close sends focus to `<body>` |
+| F-07 | major | KB-01, KB-11 | Skip link target not focusable; route changes leave focus on old control |
+
+Remaining candidate findings (F-02, F-03, F-08, F-09, F-10, F-11, F-12, F-13,
+F-14) were source-confirmed as recorded above; F-15 verified PASS.
 
 ## Code-inspection notes (pre-audit, 2026-12-17)
 
@@ -118,7 +156,11 @@ progress.
   and error states.
 - **F-14** no "System" theme option; store/init script already track OS while
   no stored choice exists.
-- **F-15** reduced-motion CSS zeroes transitions; still to confirm in browser.
+- **F-15** reduced-motion CSS zeroes transitions; confirmed in browser (VC-05
+  PASS) — verification only.
+- **F-16 (new from audit)** `.avatar` uses translucent `--g1`; inside selected
+  `--acc` chips the blended background drops text contrast below AA in both
+  themes (Ledger member chips, Add-expense participant/payer chips).
 
 ## Re-test log
 
