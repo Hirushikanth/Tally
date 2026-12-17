@@ -11,9 +11,10 @@ Playwright regression + real-browser axe, and WP6 docs close-out complete
 Maintainer screen-reader and real-device cases remain pending. A later
 post-close-out self-directed real-user walkthrough on the live local stack
 (2026-12-17) found **N-09** (Add expense modal stale member/draft state,
-major) and **N-10** (`1 people` copy, minor), logged **open — not fixed**.
-Remaining deferred items are listed below (Tier 2 snapshots, optional
-trip-list summary, logged observations).
+major) and **N-10** (`1 people` copy, minor), since **fixed + re-tested** on
+this branch (`b9d04ee`, `a98cf09`; full frontend suite 397 tests pass, lint
+and `tsc -b` clean). Remaining deferred items are listed below (Tier 2
+snapshots, optional trip-list summary, logged observations).
 
 ## Decisions recorded
 
@@ -61,8 +62,8 @@ trip-list summary, logged observations).
 | P3 Note | WP5 real-browser axe findings: avatar/trip-row/balance-card `label-content-name-mismatch` + dark More-sheet active-trip meta contrast | WP5 axe | WP5 | **fixed + verified** (`77e3024`) — 64 Tier 1 states, 0 critical/serious |
 | P3 Note | Light `--tx3` on blended `--acc-dim` measures 4.43:1 (not observed on a failing rendered element in axe) | VC-01 | monitor | recorded |
 | P3 Note | `ExpensesPage` older `aria-label="View details for …"` pattern outside Tier 1 | future | monitor | noted in D8 / backlog for Tier 2 |
-| P1 Must | **N-09** Add expense modal keeps stale member/draft state across opens | real-user walkthrough | open (logged only) | After adding a member on the dashboard, the new member is unselected under **Split among** (saved event can silently become a 1-person split). Cancelled or successfully submitted form values/payers/split remain populated on reopen (accidental duplicate risk). Needs reset on open + participant sync with current members + regression tests. Not fixed. |
-| P3 Minor | **N-10** Event details says "1 people" for a single-participant equal split | real-user walkthrough | open (logged only) | Pluralize to "1 person" in `eventBreakdown.splitLabel()`. Not fixed. |
+| P1 Must | **N-09** Add expense modal keeps stale member/draft state across opens | real-user walkthrough | post-walkthrough | **fixed + re-tested** (`b9d04ee`) — reset on open, participant sync with current members, removed-member pruning; `AddExpenseModal.test.tsx` 3 → 6 tests |
+| P3 Minor | **N-10** Event details says "1 people" for a single-participant equal split | real-user walkthrough | post-walkthrough | **fixed + re-tested** (`a98cf09`) — singular `splitLabel()` copy; `eventBreakdown.test.ts` 3 tests added |
 
 ### Deferred / not done
 
@@ -80,9 +81,12 @@ trip-list summary, logged observations).
   forced-colors was quick-look only. Automated/emulated evidence is PASS.
 - **Deliberate visual-diff mutation check:** not separately recorded; suite
   determinism was verified by a second full run (128 passed / 16 skipped).
-- **Open walkthrough findings (N-09, N-10):** discovered by a post-close-out
-  self-directed real-user walkthrough on 2026-12-17 and logged only; no app
-  code changes made. See the walkthrough section in
-  [MANUAL_TEST_REPORT.md](MANUAL_TEST_REPORT.md) for reproduction steps and
-  evidence. N-09 is the higher priority (possible silent wrong split and
-  stale/duplicated expense drafts).
+- **Walkthrough findings (N-09, N-10):** discovered by a post-close-out
+  self-directed real-user walkthrough on 2026-12-17 and since **fixed +
+  re-tested** on this branch — N-09 in `b9d04ee` (reset on open, participant
+  sync with current members, removed-member pruning, regression tests) and
+  N-10 in `a98cf09` (singular `splitLabel()` copy, 3 tests added). Full
+  frontend suite 397 tests pass, lint and `tsc -b` clean; no live-stack
+  re-run. See the walkthrough section in
+  [MANUAL_TEST_REPORT.md](MANUAL_TEST_REPORT.md) for original reproduction
+  steps and evidence.

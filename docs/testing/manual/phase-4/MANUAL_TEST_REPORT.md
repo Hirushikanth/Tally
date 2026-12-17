@@ -257,7 +257,7 @@ followed; dev servers stopped):
   optional VC-12 Windows forced-colors; N-07 landscape desktop rail pending
   real-device review. No live/deployed verification was performed.
 
-### 2026-12-17 — self-directed real-user walkthrough (post-close-out, findings logged only)
+### 2026-12-17 — self-directed real-user walkthrough (post-close-out; N-09/N-10 since fixed)
 
 Exercised the live local stack (real backend + local `tally_dev`; Node 24;
 Chromium) as a realistic human user: a fresh throwaway account (`Nimal QA`)
@@ -267,7 +267,7 @@ Throwaway user/trips were deleted afterwards and the seeded fixtures were left
 intact; no repository code was changed. This was not a substitute for the
 maintainer's real screen-reader/iOS/notched-device cases.
 
-**New open defects (logged only, not fixed):**
+**Walkthrough findings (logged open at the time; both since fixed + re-tested on this branch):**
 
 - **N-09 (major) — Add expense modal keeps stale state across opens.**
   - *Repro A (wrong split):* On a fresh trip dashboard, add a member via
@@ -282,9 +282,19 @@ maintainer's real screen-reader/iOS/notched-device cases.
   - *Cause/location:* `frontend/src/pages/trips/modals/AddExpenseModal.tsx`
     initializes `participants` and `useForm`/payer state once at mount and never
     resets/syncs on open or after close/submit.
+  - *Fix (2026-12-17, `b9d04ee`):* resets form/draft and participants on each
+    open, syncs participants to current members, and prunes removed members in
+    split building; regression tests added in `AddExpenseModal.test.tsx`
+    (3 → 6 tests: new-member selection + submit payload, cancel and submit
+    clear the draft). Re-tested locally: full frontend suite 397 tests pass,
+    lint and `tsc -b` clean; no live-stack re-run.
 - **N-10 (minor) — Singular copy in event details:** a one-participant equal
   split displays “Split equally — Rs 4,000 each · 1 people”
   (`frontend/src/lib/eventBreakdown.ts` `splitLabel()`). Should read “1 person”.
+  - *Fix (2026-12-17, `a98cf09`):* `splitLabel()` now uses singular copy for
+    one person; `eventBreakdown.test.ts` added (3 cases). Re-tested locally:
+    full frontend suite 397 tests pass, lint and `tsc -b` clean; no live-stack
+    re-run.
 
 **Verified working during the walkthrough:**
 

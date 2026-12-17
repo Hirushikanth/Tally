@@ -1,7 +1,7 @@
 # Tally — Phase 4 Plan: Frontend Finish
 
 > **Repo path:** `docs/planning/PHASE4_FRONTEND_FINISH_PLAN.md`
-> **Status:** Complete — WP0–WP6 executed 2026-12-17 on `feat/phase4-frontend-finish` (branched from `Dev` `5db76a2`; **not merged** to `Dev` or `main`). Docs closed out 2026-12-17; a post-close-out real-user walkthrough logged open findings **N-09/N-10** in `FIX_PLAN.md` (not fixed). Maintainer real screen-reader/device checks remain pending. See the completion record at the bottom.
+> **Status:** Complete — WP0–WP6 executed 2026-12-17 on `feat/phase4-frontend-finish` (branched from `Dev` `5db76a2`; **not merged** to `Dev` or `main`). Docs closed out 2026-12-17; a post-close-out real-user walkthrough logged findings **N-09/N-10** in `FIX_PLAN.md`, both since **fixed + re-tested** on this branch (`b9d04ee`, `a98cf09`; full frontend suite 397 tests pass, lint and `tsc -b` clean). Maintainer real screen-reader/device checks remain pending. See the completion record at the bottom.
 > **Parent plan:** [`FEATURE_READINESS_PLAN.md`](FEATURE_READINESS_PLAN.md) → "Phase 4 — Frontend finish"
 > **Decisions in force:** D7 (keep Paper & Copper / Night Teal; correctness + security before UI breadth; <5 h/week, no fixed deadline); D8 (Playwright Chromium Tier 1, real-browser axe, per-platform baselines, manual-only non-committing workflow)
 > **Audience:** the maintainer and any AI agent picking up a work package. Each WP is written to be executable on its own.
@@ -557,11 +557,15 @@ verified code HEAD `eac917f` (plus this docs close-out commit). Not merged to
 - **Minor logged observations:** password toggle exposes state via changing
   name only (no `aria-pressed`); light `--tx3` on blended `--acc-dim` measured
   4.43:1 but was not observed on a failing rendered element in axe.
-- **Open post-close-out walkthrough findings (N-09/N-10):** discovered on
-  2026-12-17 and logged only in
+- **Post-close-out walkthrough findings (N-09/N-10):** discovered on
+  2026-12-17 and logged in
   [FIX_PLAN.md](../testing/manual/phase-4/FIX_PLAN.md) — N-09 Add expense modal
-  keeps stale member/draft state across opens (new member can be omitted from
-  the split; cancelled/submitted drafts persist on reopen); N-10 `1 people`
-  singular copy in event details. No app code changed.
+  kept stale member/draft state across opens (new member could be omitted from
+  the split; cancelled/submitted drafts persisted on reopen), fixed in
+  `b9d04ee` (reset on open, participant sync with current members,
+  removed-member pruning, regression tests); N-10 `1 people` singular copy in
+  event details, fixed in `a98cf09` (`splitLabel()` + 3 tests). Both fixed +
+  re-tested locally on this branch 2026-12-17: full frontend suite 397 tests
+  pass, lint and `tsc -b` clean; no live-stack re-run.
 - **Not separately recorded:** deliberate CSS-change diff mutation check;
   live/deployed verification (Neon/Render/Vercel).
