@@ -203,8 +203,10 @@ documented in [DEMO.md](DEMO.md).
 
 1. Create a project at [sentry.io](https://sentry.io) for the **API** and copy
    its DSN → Render service env var `SENTRY_DSN` (or the `render.yaml`
-   secret). Restart the service; a restart with the DSN set emits a
-   `sentry_sdk.init` startup event — verify it arrives in the project's Issues.
+   secret). Restart the service so it picks up the DSN; there is no
+   `sentry_sdk.init` boot/startup event (the API calls `Sentry.init` without an
+   explicit boot message) — verify live data flow by confirming
+   transactions/errors arrive in the project's Issues and Explore views.
 2. Create a second project for the **SPA** and copy its DSN → Vercel
    Production env `VITE_SENTRY_DSN` (see Vercel provisioning above), then
    redeploy.
