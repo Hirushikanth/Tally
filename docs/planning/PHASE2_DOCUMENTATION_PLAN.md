@@ -256,15 +256,17 @@ checklist, and documentation indexes. Exit when:
           `20261216140000_enforce_refund_and_posting_integrity`,
           `20261216150000_add_refresh_token_family_id`,
           `20261216160000_conditional_revoke_append_only_privileges`,
-          `20261216170000_drop_balance_snapshot`; D1 `\du`/`\dp` check as
-          manual step (unchecked until performed on production Neon).
+          `20261216170000_drop_balance_snapshot`; D1 role/grant catalog-query
+          check (`pg_roles`, `information_schema.role_table_grants`; `\du`/`\dp`
+          meta-commands unavailable in the Neon SQL editor) as manual step
+          (unchecked until performed on production Neon).
     - [x] Security tests: recovery complete-answer/atomic reset/inline error;
           refresh reuse detection/atomic rotation/replay grace; leave zero
           balance; archived read-only; refund caps/types; adjustment derived
           amount; CSP/header smoke; production vs dev throttling; D1 automated
           migration test; D2/D3 static/manual checks (no dedicated automated
           tests currently).
-    - [x] Backups/restore drill: Neon PITR + weekly snapshot branch + quarterly
+    - [x] Backups/restore drill: Neon PITR + manual weekly snapshot + quarterly
           restore drill — keep **unchecked** if not performed; note v1.0.0
           reality honestly.
     - [x] Manual QA: link Phase 1 local manual PASS report
