@@ -13,9 +13,10 @@ import {
   type AxiosResponse,
   type InternalAxiosRequestConfig,
 } from 'axios';
-import { apiClient } from '@/api/client';
+import { apiClient, SLOW_REQUEST_THRESHOLD_MS } from '@/api/client';
 import { authApi } from '@/api/auth';
 import { useAuthStore } from '@/store/auth.store';
+import { useUIStore } from '@/store/ui.store';
 import { mockAuthResponse } from '@/test/fixtures';
 
 const originalAdapter = apiClient.defaults.adapter;
@@ -70,11 +71,13 @@ beforeEach(() => {
     refreshToken: null,
     isAuthenticated: false,
   });
+  useUIStore.setState({ toasts: [] });
   localStorage.clear();
 });
 
 afterEach(() => {
   apiClient.defaults.adapter = originalAdapter;
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -168,5 +171,123 @@ describe('apiClient 401 interceptor', () => {
     expect(window.location.href).toBe(
       'http://localhost/forgot-password',
     );
+  });
+});
+
+describe('apiClient slow-request notice', () => {
+  function deferredAdapter() {
+    let config!: InternalAxiosRequestConfig;
+    let resolveAdapter!: (response: AxiosResponse) => void;
+    let rejectAdapter!: (reason?: unknown) => void;
+    apiClient.defaults.adapter = ((requestConfig: InternalAxiosRequestConfig) => {
+      config = requestConfig;
+      return new Promise<AxiosResponse>((resolve, reject) => {
+        resolveAdapter = resolve;
+        rejectAdapter = reject;
+      });
+    }) as AxiosAdapter;
+    return {
+      getConfig: () => config,
+      resolve: (data: unknown = []) =>
+        resolveAdapter(makeResponse(config, 200, data)),
+      reject: (status = 500) =>
+        rejectAdapter(
+          new AxiosError(
+            `Request failed with status code ${status}`,
+            AxiosError.ERR_BAD_RESPONSE,
+            config,
+            null,
+            makeResponse(config, status, {}),
+          ),
+        ),
+    };
+  }
+
+  it('shows the notice only after the threshold and clears on completion', async () => {
+    vi.useFakeTimers();
+    const adapter = deferredAdapter();
+
+    const pending = apiClient.get('/trips');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(adapter.getConfig()).toBeDefined();
+
+    await vi.advanceTimersByTimeAsync(SLOW_REQUEST_THRESHOLD_MS - 1);
+    expect(useUIStore.getState().toasts).toHaveLength(0);
+
+    await vi.advanceTimersByTimeAsync(1);
+    expect(useUIStore.getState().toasts).toHaveLength(1);
+    expect(useUIStore.getState().toasts[0]).toMatchObject({ type: 'slow' });
+    expect(useUIStore.getState().toasts[0]!.message).toMatch(
+      /free server may be waking up/i,
+    );
+
+    adapter.resolve([]);
+    await expect(pending).resolves.toMatchObject({ status: 200 });
+    expect(useUIStore.getState().toasts).toHaveLength(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('keeps the notice until the last slow request settles', async () => {
+    vi.useFakeTimers();
+    let tripConfig!: InternalAxiosRequestConfig;
+    let ledgerConfig!: InternalAxiosRequestConfig;
+    let resolveTrips!: (response: AxiosResponse) => void;
+    let resolveLedger!: (response: AxiosResponse) => void;
+    apiClient.defaults.adapter = ((config: InternalAxiosRequestConfig) => {
+      if (config.url === '/trips') {
+        tripConfig = config;
+        return new Promise<AxiosResponse>((resolve) => {
+          resolveTrips = resolve;
+        });
+      }
+      ledgerConfig = config;
+      return new Promise<AxiosResponse>((resolve) => {
+        resolveLedger = resolve;
+      });
+    }) as AxiosAdapter;
+
+    const trips = apiClient.get('/trips');
+    const ledger = apiClient.get('/ledger');
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(SLOW_REQUEST_THRESHOLD_MS);
+    expect(useUIStore.getState().toasts).toHaveLength(1);
+
+    resolveTrips(makeResponse(tripConfig, 200, []));
+    await expect(trips).resolves.toMatchObject({ status: 200 });
+    expect(useUIStore.getState().toasts).toHaveLength(1);
+
+    resolveLedger(makeResponse(ledgerConfig, 200, []));
+    await expect(ledger).resolves.toMatchObject({ status: 200 });
+    expect(useUIStore.getState().toasts).toHaveLength(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('clears the notice and timer when a slow request errors', async () => {
+    vi.useFakeTimers();
+    const adapter = deferredAdapter();
+
+    const pending = apiClient.get('/trips');
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(SLOW_REQUEST_THRESHOLD_MS);
+    expect(useUIStore.getState().toasts).toHaveLength(1);
+
+    adapter.reject(500);
+    await expect(pending).rejects.toBeDefined();
+    expect(useUIStore.getState().toasts).toHaveLength(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('never shows the notice or leaks timers for fast requests', async () => {
+    vi.useFakeTimers();
+    apiClient.defaults.adapter = ((config: InternalAxiosRequestConfig) =>
+      Promise.resolve(makeResponse(config, 200, []))) as AxiosAdapter;
+
+    await expect(apiClient.get('/trips')).resolves.toMatchObject({
+      status: 200,
+    });
+    await vi.advanceTimersByTimeAsync(SLOW_REQUEST_THRESHOLD_MS * 2);
+
+    expect(useUIStore.getState().toasts).toHaveLength(0);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

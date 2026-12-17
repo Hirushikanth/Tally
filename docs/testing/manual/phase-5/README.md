@@ -55,6 +55,47 @@ Notes:
 - No live (Vercel/Render/Neon) check was executed in WP0; the live stack still
   runs v1.0.0, and production verification is WP3–WP4.
 
+## WP1 — cold-start notice (2026-12-17)
+
+Implemented L-2 ("message + document, no warm-up automation"): a slow-request
+notice for Render free-tier cold starts, plus the
+[Cold starts (free tier)](../../../operations/DEPLOYMENT.md#cold-starts-free-tier)
+subsection in `DEPLOYMENT.md`.
+
+**Design notes**
+
+- `frontend/src/api/client.ts`: `SLOW_REQUEST_THRESHOLD_MS = 8000`; the request
+  interceptor starts a per-request timer on the Axios config, and the
+  response/error interceptors clear it and decrement the slow-request count.
+  The notice is added only on the 0 → 1 slow transition and removed when the
+  last slow request settles (or errors); no timers remain after completion.
+- The notice reuses the existing `ui.store` toast UI state with a new
+  dismiss-only `slow` toast type (no auto-dismiss timer), rendered by the
+  existing `ToastContainer` at the bottom centre of `AppShell`. Reusing the
+  toast container's `role="status"`, 44 px dismiss button, and styling kept the
+  bundle under the 550 KiB raw warn line; `AppShell.tsx`/`AppShell.css` and the
+  separate notice component were replaced by this integrated approach.
+- Copy: *"Tally's free server may be waking up — this can take up to a minute.
+  Hang tight or try again shortly."* (no accounting vocabulary). The notice is
+  not a modal, traps no focus, does not block interaction, and uses only
+  semantic tokens (`.toast.slow` in `index.css`: `--acc`, `--radius-lg`). No new
+  animation was added; the existing global `prefers-reduced-motion` rule covers
+  the shared toast entrance.
+- Tests: 4 interceptor tests in `client.test.ts` (fake timers: shows only after
+  threshold, stays until last slow request settles, clears on error, fast
+  requests never show/leak timers) and 1 notice render/accessible-name/dismiss
+  test in `ToastContainer.test.tsx`; `AppShell.test.tsx` remains unchanged and
+  green.
+
+| Gate (local, Node v24.22.1) | Result |
+|---|---|
+| `pnpm lint` | pass — backend ESLint and frontend oxlint |
+| `pnpm --filter frontend test` | **54 files / 402 tests passed** (+5 tests) |
+| `pnpm --filter frontend test:coverage` | **402 passed**; coverage 94.2% statements / 89.89% branches / 97.16% functions / 96.61% lines (thresholds 40/40/40/30) |
+| `pnpm --filter frontend build` | pass (`tsc -b && vite build`) |
+| `pnpm --filter frontend check:bundle` | **pass `[ok]`** — total JS raw **563,187 B = 549.99 KiB** (printed 550 kB; under the 550 KiB / 563,200 B warn line by 13 B; fail >700 kB) and initial-load gzip **104.1 kB** (warn >130 kB, fail >160 kB) |
+| `pnpm --filter frontend e2e` (Playwright) | **128 passed, 16 skipped** (26.5 s); no visual diffs, baselines unchanged (notice renders nothing when mocked API requests complete quickly) |
+
 ## Release checklist backlog (unchecked live items)
 
 Tracking backlog from `docs/operations/RELEASE_CHECKLIST.md` at WP0
