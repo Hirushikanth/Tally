@@ -525,6 +525,115 @@ mobile shots are 390×844.
   16 skipped, 0 failed (all 6 previously failing 390px shots now pass; a11y
   green).
 
+## Neon ops drills (2026-12-18)
+
+WP4 drills executed 2026-12-18 local time (Asia/Colombo, GMT+5:30; 18:58–19:02
+UTC on 2026-12-17) in Microsoft Edge via the browse extension against Neon
+project **Tally** (`super-heart-03708338`), default/primary branch
+`production` (`br-twilight-brook-azbwnjcj`), database `neondb`. Connection
+strings and passwords were obtained via the dashboard (Show password / Copy
+snippet, no password resets) and passed only as shell environment variables;
+none were written to any file, commit, or report. The `production` branch was
+never written or reconfigured.
+
+### Drill 1 — D1 role/grant check (production, owner SQL editor)
+
+- **Login roles:** `cloud_admin`, `neondb_owner`, `neon_service`,
+  `app_runtime` (all `rolcanlogin = t`). `app_runtime` is not superuser, has
+  no `BYPASSRLS`/`CREATEROLE`/`CREATEDB`/replication; `neondb_owner` is a
+  member of `{neon_superuser,app_runtime}`.
+- **Table grants** (`information_schema.role_table_grants`, grouped):
+  - `app_runtime`: `Posting` → `INSERT,SELECT`; `BusinessEvent` →
+    `INSERT,SELECT` (no `UPDATE`/`DELETE` on either append-only table).
+    `Attachment`, `Member`, `PasswordResetToken`, `RefreshToken`,
+    `SecurityQuestion`, `Trip`, `User`, `_prisma_migrations` →
+    `DELETE,INSERT,SELECT,UPDATE` (mutable-table CRUD retained by design).
+  - `neondb_owner`: `DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE`
+    on all 10 tables.
+- **Schema/sequences:** `has_schema_privilege('app_runtime','public','USAGE')`
+  = `t`; no sequences exist in `public` (only the schema row was returned).
+- **Note:** `app_runtime` has no UPDATE/DELETE on the append-only tables
+  `Posting` and `BusinessEvent`; it retains UPDATE/DELETE on the mutable app
+  tables as provisioned. This matches migration
+  `20261216160000_conditional_revoke_append_only_privileges`.
+
+### Drill 2 — PITR verification
+
+- Neon **Backup & Restore** for `production`: "Restore from history —
+  Instantly restore this branch to any point in the past **6 hour history
+  window**." Earliest-restorable at check time (2026-12-18 00:28 GMT+5:30 /
+  18:58 UTC): **Dec 17, 2026 6:28 pm GMT+5:30 = 12:58 UTC**.
+- PITR is enabled by default; the actual retention is **6 hours** on the
+  **Free plan**, not the "7-day retention on the free tier" stated in
+  `DEPLOYMENT.md` (gap noted below).
+
+### Drill 3 — First weekly snapshot
+
+- Created via **Backup & Restore → Create snapshot** at 2026-12-17 18:58:27
+  UTC (2026-12-18 00:28 GMT+5:30), then renamed to **`weekly-2026-12-18`**
+  (documented `weekly-YYYY-MM-DD` convention; first weekly snapshot).
+- Source `production`, size **32.75 MB**, "Expires on: never". Dashboard
+  reports "1 snapshot created. No schedule set." and Free plan limits: one
+  manual snapshot, schedules require upgrade. The snapshot is a Neon snapshot
+  object, not a fork/branch with compute (the Branches page lists only
+  `production`). **It stays as the backup.**
+
+### Drill 4 — Restore drill
+
+- Created throwaway branch **`restore-drill-2026-12-18`** (ID
+  `br-old-butterfly-azkz83ma`) via **Branches → Create branch → Branch data
+  and schema from a past point in time** at **2026-12-17 23:40 GMT+5:30 =
+  18:10 UTC** (four minutes after the 18:06 UTC hotfix deploy), parent
+  `production`; auto-delete default set expiry to 2026-12-19 00:30 GMT+5:30.
+- Connection details: **owner** role `neondb_owner`, **pooled** endpoint
+  (`-pooler`, pooling enabled), password revealed with Show password and
+  copied with Copy snippet (no reset).
+- **Migrations** (Node v24.22.1, `DATABASE_URL` env var only):
+  - `pnpm --filter backend exec prisma migrate deploy` → **14 migrations
+    found in `prisma/migrations`; No pending migrations to apply.**
+  - `pnpm --filter backend exec prisma migrate status` → **Database schema
+    is up to date!**
+- **Read smoke via `psql`** (owner connection): counts — `User` 25, `Trip`
+  20, `Member` 27, `BusinessEvent` 41, `Posting` 94, `Attachment` 0,
+  `RefreshToken` 56. Demo account `demo@tally.app` (Demo User) and archived
+  demo trip `Kandy Weekend — demo` (`cmxrunn0k0008czg8jkyxzxii`, LKR) exist.
+  Refund trigger **`trigger_enforce_refund_integrity`** present on
+  `BusinessEvent` (`tgenabled = O`); 14 applied migrations including
+  `20261218000000_refund_trigger_advisory_lock` (finished 2026-12-17
+  18:04:14 UTC). `app_runtime` grant posture on the restored copy matched
+  drill 1 exactly (same 20 grouped table-grant rows, `public` schema USAGE
+  `t`, no sequences, same 4 login roles).
+- The full API smoke journey (register → trip → expense → balances) was not
+  replayed; the read-only SQL smoke above was used.
+
+### Drill 5 — Cleanup
+
+- Deleted **only** `restore-drill-2026-12-18` via Branches → row actions →
+  Delete at ~2026-12-17 19:01–19:02 UTC (2026-12-18 00:31–00:32 GMT+5:30).
+  Branches page confirms **1 Branch** (only `production`); Backup & Restore
+  still lists snapshot `weekly-2026-12-18` (source `production`, 32.75 MB,
+  expires never). No other branches or roles were touched.
+
+### DEPLOYMENT.md procedure check — gaps found
+
+- **Retention mismatch:** `DEPLOYMENT.md` says PITR has "7-day retention on
+  the free tier"; dashboard shows a **6-hour** history window on this Free
+  plan project.
+- **Snapshot/schedule mismatch:** `DEPLOYMENT.md` describes a weekly
+  snapshot branch with dashboard scheduled-branch creation and "keep ≥ 4";
+  Free plan has **no schedules** and a **1 manual snapshot** limit, and the
+  snapshot is a snapshot object rather than a branch in the Branches list.
+- **Restore-to-new-branch path:** `DEPLOYMENT.md` says "Restore → point in
+  time ... restore to a new branch"; the branch **Backup & Restore →
+  Restore from history** dialog restores `production` **in place** (renaming
+  the current branch to `production_old_<timestamp>` as backup). Creating a
+  separate restored branch requires **Branches → Create branch → Branch data
+  and schema from a past point in time** (what this drill used).
+- **Meta-commands:** `DEPLOYMENT.md`/checklist say to run `\du` and `\dp` in
+  the Neon SQL editor; the web SQL editor accepts SQL only, so catalog queries
+  against `pg_roles` / `information_schema.role_table_grants` were used for
+  the equivalent evidence.
+
 ## Release checklist backlog (unchecked live items)
 
 Tracking backlog from `docs/operations/RELEASE_CHECKLIST.md` at WP0

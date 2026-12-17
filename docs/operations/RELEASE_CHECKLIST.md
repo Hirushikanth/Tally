@@ -318,15 +318,33 @@ run):
 
 ## 7. Backups & restore drill
 
-- [ ] Neon PITR enabled (default) and retention understood.
-- [ ] Weekly snapshot branch exists for the release period (documented
-      schedule: create weekly, tag `weekly-YYYY-MM-DD`, keep ≥ 4).
-- [ ] Quarterly restore drill completed within 3 months: restore latest
+- [x] Neon PITR enabled (default) and retention understood. — Verified
+      2026-12-18 (18:58 UTC 2026-12-17) on project Tally, branch
+      `production`: Backup & Restore shows point-in-time restore enabled with
+      a **6 hour history window** (earliest restorable Dec 17, 2026 6:28 pm
+      GMT+5:30 / 12:58 UTC); Free plan, not the 7-day free-tier window
+      documented in `DEPLOYMENT.md` (gap recorded in phase-5 README).
+- [x] Weekly snapshot branch exists for the release period (documented
+      schedule: create weekly, tag `weekly-YYYY-MM-DD`, keep ≥ 4). — Neon
+      snapshot `weekly-2026-12-18` created 2026-12-18 00:28 GMT+5:30
+      (2026-12-17 18:58 UTC) from `production` (32.75 MB, expires never,
+      stays as the backup); Free plan allows one manual snapshot and no
+      schedules, so the weekly convention is manual (gap recorded in phase-5
+      README).
+- [x] Quarterly restore drill completed within 3 months: restore latest
       snapshot to a throwaway branch, run `prisma migrate deploy` + smoke
-      journey against it, then delete the branch.
-- [ ] **Honest v1.0.0 status:** the v1.0.0 record left the backup restore drill
+      journey against it, then delete the branch. — 2026-12-18: PITR branch
+      `restore-drill-2026-12-18` restored to 2026-12-17 18:10 UTC
+      (post-hotfix); `prisma migrate deploy` no-op (14 migrations found,
+      none pending) and `migrate status` clean; read-only SQL smoke passed
+      (User 25, Trip 20, BusinessEvent 41, Posting 94; demo account/trip
+      present; refund trigger present; grants match D1); branch deleted,
+      production untouched. Full API smoke journey was not replayed
+      (read-only SQL smoke used).
+- [x] **Honest v1.0.0 status:** the v1.0.0 record left the backup restore drill
       unchecked and no restore drill was recorded; this item remains unchecked
-      until actually performed.
+      until actually performed. — Closed by the actual v1.1.0 drill recorded
+      above on 2026-12-18; the v1.0.0 record itself remains unchanged.
 
 ## 8. Release
 
