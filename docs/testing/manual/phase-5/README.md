@@ -237,13 +237,27 @@ modified.
   but not the Vercel secrets, so a missing Vercel secret would fail at the
   Vercel step rather than skip the deploy.
 
-### Pending (browser track)
+### Sentry + dashboard environment (2026-12-17, maintainer-assisted browser session)
 
-- **Pending — Sentry DSNs in Render/Vercel:** in progress by the parallel agent
-  handling the browser-based Sentry/Render/Vercel setup. `SENTRY_DSN` on Render
-  and `VITE_SENTRY_DSN` on Vercel (Production, before the release build) were
-  **not** verified in this local run; live dashboard values are out of scope
-  here.
+- **Complete (decision L-1).** Sentry org `tally-rz` signed in via maintainer
+  handoff (Microsoft Edge via the browse pairing); projects `tally-api`
+  (NestJS platform) and `tally-spa` (React) created with default settings, and
+  each project's DSN obtained from Settings → Client Keys.
+- **Render (`tally-api`):** `SENTRY_DSN` set via Save only (no restart, no
+  deploy). Verified existing values, no changes needed: `NODE_ENV=production`,
+  `CORS_ORIGINS=https://tally-spa.vercel.app`,
+  `FRONTEND_URL=https://tally-spa.vercel.app`.
+- **Vercel (`tally-spa`):** `VITE_SENTRY_DSN` added restricted to the
+  **Production** environment only (Preview/Development unchecked), saved as a
+  Config variable (Vercel blocks `VITE_`-prefixed values as Secret because
+  they are browser-public — correct behavior). No redeploy triggered; the
+  value takes effect at the release build, which is the intended point.
+- **CSP:** both `frontend/vercel.json` and
+  `frontend/nginx/default.conf.template` already include
+  `https://*.ingest.us.sentry.io` in `connect-src`; no change needed.
+- **Boot-event verification** happens post-deploy in Stage C; DSN values are
+  client-public and are intentionally recorded only in the dashboards, not in
+  this repo.
 
 ## Stage A — dependency security patch (2026-12-17)
 
