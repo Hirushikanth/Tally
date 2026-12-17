@@ -42,11 +42,10 @@ export default defineConfig({
     ],
   ],
 
-  // Baselines are shared across OS (no platform/snapshotSuffix token) so the
-  // Linux CI artifact can be committed and consumed locally. See the WP5 notes
-  // in docs/planning/PHASE4_FRONTEND_FINISH_PLAN.md for cross-OS caveats.
+  // Keep per-platform baselines: Linux matches the Ubuntu CI runner; macOS
+  // matches local development (font/anti-aliasing rasterization differs by OS).
   snapshotPathTemplate:
-    '{testDir}/__screenshots__/{projectName}/{arg}{ext}',
+    '{testDir}/__screenshots__/{platform}/{projectName}/{arg}{ext}',
 
   expect: {
     timeout: 10_000,

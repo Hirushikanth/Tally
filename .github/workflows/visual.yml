@@ -58,12 +58,12 @@ jobs:
         if: ${{ !inputs.update_snapshots }}
         run: pnpm --filter frontend e2e
 
-      - name: Upload generated baselines
+      - name: Upload generated Linux baselines
         if: ${{ inputs.update_snapshots && !cancelled() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: visual-snapshots
-          path: frontend/e2e/__screenshots__
+          name: visual-snapshots-linux
+          path: frontend/e2e/__screenshots__/linux
           if-no-files-found: error
           retention-days: 7
 
