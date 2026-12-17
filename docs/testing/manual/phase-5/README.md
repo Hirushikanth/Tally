@@ -17,8 +17,9 @@ explicitly states it was run against the deployed stack.
 - **Live verification (WP3–WP4):** v1.1.0 deployed 2026-12-17 (deploy run
   [50113489192](https://github.com/Hirushikanth/Tally/actions/runs/50113489192)).
   Automated live API/security cases LQ-01–LQ-06 and the API halves of
-  LQ-08/LQ-09 PASS; browser UI cases, LQ-07, LQ-10–LQ-17 and maintainer cases
-  remain PENDING. See the Stage B/C section below and
+  LQ-08/LQ-09/LQ-10 PASS; browser UI cases (including the LQ-10 browser
+  half), LQ-07, LQ-11–LQ-17 and maintainer cases remain PENDING. See the
+  Stage B/C section and the production demo seeding section below, and
   [MANUAL_TEST_REPORT.md](MANUAL_TEST_REPORT.md).
 - **Maintainer human checks (WP3 Stage C / L-5):** SR-01–SR-05, VC-07/VC-09,
   VC-08 and N-07 confirmation are pending on the deployed app.
@@ -376,10 +377,55 @@ no dashboard logins, no production mutations beyond the QA account described).
 `POST /auth/register` with two security questions; password not recorded in
 the repo).
 
-**Deferred / not run:** production demo seed (needs production DB
-credentials — maintainer), browser UI journey cases (LQ-08/09 browser halves,
-LQ-10–LQ-16), local backend-stopped error states (LQ-17), Sentry boot/event
-verification, `visual.yml` dispatch, tagging, and maintainer SR/VC/N-07 checks.
+**Deferred / not run:** browser UI journey cases (LQ-08/09 browser halves,
+LQ-10 browser half, LQ-11–LQ-16), local backend-stopped error states (LQ-17),
+Sentry boot/event verification, `visual.yml` dispatch, tagging, and maintainer
+SR/VC/N-07 checks. (Production demo seeding and the LQ-10 API half were
+completed separately on 2026-12-17 — see below.)
+
+## Demo seeding — production (2026-12-17)
+
+Production demo account seeded for L-3 against the live Neon database
+(`neondb`, project Tally, branch `production`; the project has one database).
+
+- **Connection obtained via Neon dashboard:** Connect → `production` branch,
+  pooled endpoint (`-pooler`, `channel_binding=require`), existing
+  `app_runtime` role password revealed with the dashboard's Show password
+  toggle and copied with Copy snippet (no password reset). **Path A.**
+- **First attempt (`app_runtime`) failed and rolled back:** `pnpm --filter
+  backend seed:demo` stopped at a `BusinessEvent` insert with `42501
+  permission denied for table BusinessEvent`. Root cause: the
+  `enforce_refund_integrity` trigger runs `SELECT ... FOR UPDATE` on
+  `BusinessEvent` for the REFUND event, which needs UPDATE privilege; migration
+  `20261216160000_conditional_revoke_append_only_privileges` revoked UPDATE
+  from `app_runtime`. The seed transaction rolled back (confirmed no
+  `demo@tally.app` user or demo trip afterwards). Observation for follow-up:
+  the same trigger privilege requirement applies to live API refund writes
+  under `app_runtime`.
+- **Successful seed (owner connection from the same dashboard dialog):** with
+  the dashboard-revealed existing `neondb_owner` pooled connection string
+  (again no reset), the same command succeeded:
+  - trip `Kandy Weekend — demo` (`cmxrunn0k0008czg8jkyxzxii`) — ARCHIVED, LKR;
+  - 5 members, 9 events; per-trip posting sum 0;
+  - balances (minor units): Demo User (OWNER) −1,720,000; Nimal (ADMIN)
+    +480,000; Amaya (MEMBER) +1,240,000; Kasun (MEMBER) 0; Tharindu (VIEWER) 0.
+- **Live API verification (2026-12-17, curl; single auth call):**
+  - `POST /auth/login` (`demo@tally.app`) → **200** with access and refresh
+    tokens;
+  - `GET /trips` (authenticated) → **200**, `Kandy Weekend — demo`
+    (`cmxrunn0k0008czg8jkyxzxii`) present with status **ARCHIVED**, 5 members,
+    9 events;
+  - `POST /trips/:id/events/shared-expense` → **409** `Trip is archived and
+    read-only` (body includes `requestId`);
+  - `GET /trips/:id/summary` → **200**, `totalSpent: 8100000` (Stay 5,000,000;
+    Food 1,350,000; Transport 1,000,000; Activities 750,000).
+  - LQ-10 API half PASS; browser half (archived banner, hidden write controls,
+    rendered content) remains PENDING.
+- **Temp role:** none created (Path B not needed); no role or password was
+  reset or altered, so no cleanup was required.
+- **Secrets:** the connection strings and passwords were passed only as
+  one-command shell environment variables; none were written to any file,
+  commit, or documentation.
 
 ## Release checklist backlog (unchecked live items)
 

@@ -14,8 +14,9 @@ maintainer human checks remain pending.
 **Tester:** agent (baseline local gates; live API/security automation) and
 maintainer (screen-reader/device cases pending).
 **Verdict:** **PARTIAL** — deploy pipeline green and automated live API/security
-cases PASS; browser UI halves of LQ-08/LQ-09, LQ-07, LQ-10–LQ-17 and all
-maintainer cases remain PENDING.
+cases (including the LQ-10 API half after production demo seeding) PASS;
+browser UI halves of LQ-08/LQ-09/LQ-10, LQ-07, LQ-11–LQ-17 and all maintainer
+cases remain PENDING.
 
 ## Environment (WP0 baseline + live verification)
 
@@ -96,7 +97,7 @@ not live verification.**
 |---|---|---|---|
 | LQ-08 | LIVE | **PASS** (API half) | Register 201 (`qa-phase5+1797528597@example.com`), login 200, uppercase-email login 200 (case-insensitive). Browser half — logout, reload session persistence, silent refresh rotation — not yet run. |
 | LQ-09 | LIVE | **PASS** (API half) | `POST /trips` 201 (`Phase 5 QA journey`, LKR, ACTIVE, OWNER member); `POST /trips/:id/events/shared-expense` 201 (amount 10000, EQUAL split, payer = sole member); `GET /trips/:id/ledger/balances` 200 `{"tripId":...,"totalSum":0,"balances":[{"memberId":...,"userId":...,"userName":"Phase 5 QA","userEmail":...,"role":"OWNER","balance":0}]}`; `GET /trips/:id/summary` 200 (`totalSpent:10000`, one shared-expense recent event). Scope note: single-member journey only — second member, all six event types, settle suggestion and ledger UI not yet run. |
-| LQ-10 | LIVE | **PENDING** | Depends on WP3 demo seed against production |
+| LQ-10 | LIVE | **PASS** (API half) | 2026-12-17 live API after production demo seed: `POST /auth/login` as `demo@tally.app` → 200 with access + refresh tokens; `GET /trips` → 200, `Kandy Weekend — demo` (`cmxrunn0k0008czg8jkyxzxii`), status `ARCHIVED`, LKR, 5 members, 9 events; `POST /trips/:id/events/shared-expense` → 409 `Trip is archived and read-only`; `GET /trips/:id/summary` → 200 `totalSpent: 8100000` (Stay 5,000,000; Food 1,350,000; Transport 1,000,000; Activities 750,000). Browser half — archived read-only banner, hidden write controls, rendered seeded content — pending. |
 | LQ-11 | LIVE | **PENDING** | Live execution in WP3 |
 | LQ-12 | LIVE | **PENDING** | Live execution in WP3 |
 | LQ-13 | LIVE | **PENDING** | Depends on WP1 cold-start notice being deployed |
@@ -123,9 +124,10 @@ not live verification.**
 
 No Phase 5 findings logged yet. WP0 local gates, WP3 Stage B deploy pipeline
 (run 50113489192), parallel CI (run 50113489223) and the automated live
-API/security spot checks were green. Remaining live cases (browser UI journey,
-demo seed + archived read-only, throttling 429 edge, masked 5xx genuine case,
-maintainer human checks) stay PENDING. Log any defect in [FIX_PLAN.md](FIX_PLAN.md).
+API/security spot checks were green. The production demo seed is complete and
+the LQ-10 API half passes; its browser half plus the remaining live cases
+(browser UI journey, throttling 429 edge, masked 5xx genuine case, maintainer
+human checks) stay PENDING. Log any defect in [FIX_PLAN.md](FIX_PLAN.md).
 
 ## Re-test log
 
