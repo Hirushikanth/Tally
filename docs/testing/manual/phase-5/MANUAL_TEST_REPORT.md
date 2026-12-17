@@ -1,28 +1,30 @@
 # Manual Test Report — Tally Phase 5 (Launch Readiness)
 
 **Plan:** [MANUAL_TEST_PLAN.md](MANUAL_TEST_PLAN.md)
-**Build under test (live):** deployed v1.1.0 stack from `main` @ `ba149df`
-(Release PR #37), deployed 2026-12-17 by `deploy.yml` run
-[50113489192](https://github.com/Hirushikanth/Tally/actions/runs/50113489192)
-(success).
+**Build under test (live):** deployed v1.1.0 stack; release from `main` @
+`ba149df` (PR #37, run 50113489192), refund hotfix @ `ebffdc7` (PR #39), final
+SPA fallback / deep-link fix from `main` @ `749e58a` (PR #47, deploy run
+[50134631637](https://github.com/Hirushikanth/Tally/actions/runs/50134631637)).
 **WP0 baseline build:** local `feat/phase5-launch-readiness` from `Dev` at
 `1507279` (local only; not live verification).
 **Date started:** 2026-12-17.
 **Date executed:** baseline local gates 2026-12-17; live pipeline + automated
 API/security spot checks 2026-12-17 (17:25–17:32 UTC); live UI browser
-journey + Sentry dashboard check 2026-12-17 (18:21–18:50 UTC). Maintainer
-human checks remain pending.
+journey + Sentry dashboard check 2026-12-17 (18:21–18:50 UTC); final deploy +
+deep-link re-verification 2026-12-17 (19:09–19:16 UTC). Maintainer human
+checks remain pending.
 **Tester:** agent (baseline local gates; live API/security automation; live
-browser journey in Edge on macOS via the browse extension; Sentry dashboard)
-and maintainer (screen-reader/device cases pending).
-**Verdict:** **PARTIAL** — deploy pipeline green and automated live API/security
-cases (including the LQ-10 API half after production demo seeding) PASS; live
-browser run: LQ-09, LQ-10 (browser half), LQ-11, LQ-12, LQ-14, LQ-15, LQ-16
-PASS; **LQ-08 FAIL** (deep-link reload on `/trips` returns Vercel
-`404 NOT_FOUND` — new launch-blocking finding); LQ-13 not observed after a
+browser journey in Edge on macOS via the browse extension; Sentry dashboard;
+final deploy + deep-link re-verification) and maintainer (screen-reader/device
+cases pending).
+**Verdict:** **PARTIAL** — deploy pipeline green (final deploy run 50134631637
+on `main` @ `749e58a`) and automated live API/security cases (including the
+LQ-10 API half after production demo seeding) PASS; live browser run: LQ-08
+(after final deploy — deep links and reloads now PASS), LQ-09, LQ-10 (browser
+half), LQ-11, LQ-12, LQ-14, LQ-15, LQ-16 PASS; LQ-13 not observed after a
 ~16-minute idle attempt (request chain completed in ~6.4 s, below the 8 s
-notice threshold); LQ-07, LOCAL-only LQ-17 and all maintainer cases remain
-PENDING.
+notice threshold) or during the final deep-link pass; LQ-07, LOCAL-only LQ-17
+and all maintainer cases remain PENDING.
 
 ## Environment (WP0 baseline + live verification)
 
@@ -124,6 +126,58 @@ not live verification.**
 - **Result:** Finding 1 fixed and verified live; refunds work end to end
   through the live API under `app_runtime`.
 
+## Final deploy + deep-link re-verification (2026-12-17)
+
+- **Merge:** PR #47 (`Dev` → `main`), `main` @
+  `749e58a214adb4b52d4e039e39a248e0d244aa48` (SPA fallback rewrite).
+- **Deploy workflow run:**
+  [50134631637](https://github.com/Hirushikanth/Tally/actions/runs/50134631637)
+  — **SUCCESS** (19:09:25–19:11:54 UTC; deploy job 2m26s).
+  - **Migrations (owner connection):** `prisma migrate deploy` — `14
+    migrations found in prisma/migrations`, **"No pending migrations to
+    apply."** (clean no-op; no new migration).
+  - **Render:** deploy `dep-dci36uugekts73bu0q0g` triggered 19:09:47 UTC;
+    reached `live` on attempt 8 (19:10:59 UTC); `/health` healthy after 10 s.
+  - **Vercel:** production deploy
+    `https://tally-ifgoymd7a-hirushi123m-gmailcoms-projects.vercel.app` ready
+    in 26 s, aliased to `https://tally-spa.vercel.app`; serves `main` @
+    `749e58a`.
+  - **Live smoke:** "Smoke journey passed: register -> trip -> expense ->
+    balances" (19:11:51 UTC).
+- **CI workflow run on the same commit:**
+  [50134631660](https://github.com/Hirushikanth/Tally/actions/runs/50134631660)
+  — **SUCCESS** (completed 19:15:40 UTC).
+- **Curl checks (2026-12-17 ~19:12 UTC):**
+  - SPA client routes `/`, `/trips`, `/login`, `/trips/some-id`, `/settings`,
+    `/auth/reset-password` → **200 `text/html`** serving the SPA `index.html`
+    (same ETag `02fb5c3f...` as `/`); non-root routes previously returned 404.
+  - Static files `/theme-init.js` and `/assets/index-C91AALLx.js` → **200**
+    `application/javascript` (unaffected).
+  - `/api/health` via the SPA origin → **200** (proxy preserved).
+  - CSP on `/` and `/trips` identical to the strict policy in
+    `frontend/vercel.json`.
+- **Edge browser re-verification (2026-12-17 19:13–19:16 UTC):**
+  - Direct `https://tally-spa.vercel.app/trips` → HTTP 200, SPA loaded
+    ("Your Trips — Tally"); hard reload on `/trips` stayed in the app. With
+    `tally-auth` cleared (unauthenticated), `/trips` landed on `/login` (200,
+    "Sign in — Tally") — client redirect, not 404.
+  - One auth call: demo login (`demo@tally.app`) → **200**, landed `/trips`
+    in ~2.7 s.
+  - Opened archived demo trip `Kandy Weekend — demo` →
+    `/trips/cmxrunn0k0008czg8jkyxzxii`; hard reload → **200**, reloaded in
+    place at the same URL, title "Kandy Weekend — demo — Tally", archived
+    banner "This trip is archived and read-only" visible, demo dashboard
+    intact. Evidence screenshot:
+    [`deeplink-reload-archived-demo-2026-12-17.png`](deeplink-reload-archived-demo-2026-12-17.png).
+  - Nested routes `/trips/cmxrunn0k0008czg8jkyxzxii/expenses` and
+    `/trips/cmxrunn0k0008czg8jkyxzxii/balances` reloaded in place (200,
+    archived banner, zero write controls); no production writes made.
+  - **LQ-13:** no slow-request notice appeared during login/reloads (login
+    ~2.7 s, reload ~3.8 s; a post-login reload issued 28 requests with 0
+    failures and none >1.5 s) → remains **PENDING** (not triggered naturally).
+- **Post-deploy health:** `GET /health` → **200** `{"status":"ok"}`;
+  `GET /health/ready` → **200** `database: up`.
+
 ## Results — Live API & security spot checks (A.1)
 
 | ID | Scope | Result | Evidence / notes |
@@ -140,12 +194,12 @@ not live verification.**
 
 | ID | Scope | Result | Evidence / notes |
 |---|---|---|---|
-| LQ-08 | LIVE | **FAIL** (browser half; API half PASS) | API half: register 201 (`qa-phase5+1797528597@example.com`), login 200, uppercase-email login 200. Browser run 2026-12-17 (Edge on macOS, live origin): registered `qa-phase5-ui+1797531691@example.com` via UI (confirmation shown); signed in with uppercase `QA-PHASE5-UI+1797531691@EXAMPLE.COM` → 200, stored user normalized lowercase; Sign out called `POST /api/auth/logout` 200, cleared `tally-auth` and redirected `/login`; opening `/` remained `/login`. **Reload at `/trips` returned Vercel `404 NOT_FOUND`** (`curl` `/trips` and `/login` both 404; `frontend/vercel.json` has only the `/api/:path*` rewrite, no SPA fallback). Session tokens did persist in localStorage across the 404 page: opening `/` loaded the SPA and landed on `/trips` as QA UI One. **Finding:** deep-link/reload 404 on production SPA — launch-blocking; root cause confirmed: `BrowserRouter` history routing with no Vercel SPA fallback rewrite (only `/api/:path*` in `frontend/vercel.json`). **Fix pending deploy re-verification:** catch-all `/(.*)` → `/index.html` rewrite added on `feat/phase5-spa-fallback` after the `/api` rewrite (see [FIX_PLAN.md](FIX_PLAN.md) Finding 2); not yet PASS. |
+| LQ-08 | LIVE | **PASS** (API + browser; re-verified live after final deploy) | API half: register 201 (`qa-phase5+1797528597@example.com`), login 200, uppercase-email login 200. Original browser run 2026-12-17: registered `qa-phase5-ui+1797531691@example.com` via UI; uppercase-email login → 200 (stored user normalized lowercase); sign out called `POST /api/auth/logout` 200, cleared `tally-auth` and redirected `/login`. **Finding 2 (deep-link/reload 404 on non-root SPA routes)** was fixed by the catch-all `/(.*)` → `/index.html` rewrite in `frontend/vercel.json` (after the `/api/:path*` rewrite) and **verified live after deploy run [50134631637](https://github.com/Hirushikanth/Tally/actions/runs/50134631637) on `main` @ `749e58a` (2026-12-17 19:12–19:16 UTC):** curl `/trips`, `/login`, `/trips/some-id`, `/settings`, `/auth/reset-password` all **200 `text/html`** serving the SPA `index.html` (same ETag as `/`); `/theme-init.js` and `/assets/index-C91AALLx.js` still **200** static JS; `/api/health` through the SPA origin **200**; CSP on `/` and `/trips` identical to `frontend/vercel.json`. Edge (real browser): direct `/trips` loaded the app (HTTP 200); unauthenticated `/trips` (after clearing `tally-auth`) landed on `/login` (200, SPA); hard reload on `/trips` stayed in the app; demo login (`demo@tally.app`) landed `/trips` (~2.7 s); opened `Kandy Weekend — demo` → `/trips/cmxrunn0k0008czg8jkyxzxii` and hard-reloaded there → **200**, app reloaded in place at the same URL with the archived banner; nested `/trips/cmxrunn0k0008czg8jkyxzxii/expenses` and `/trips/cmxrunn0k0008czg8jkyxzxii/balances` also reloaded in place (200, archived banner, zero write controls). Evidence screenshot: [`deeplink-reload-archived-demo-2026-12-17.png`](deeplink-reload-archived-demo-2026-12-17.png). |
 | LQ-09 | LIVE | **PASS** (API + browser) | API half recorded above. Browser run: created trip `Phase 5 Live UI Journey` (`cmxrw2bob0017g120ludhbf5e`, LKR), added second account QA UI Two, then added all six event types via UI: shared expense Rs 1,000 EQUAL Food (`Live journey dinner`), loan Rs 300, repayment Rs 100, settlement Rs 200, refund Rs 100 of the dinner, adjustment +Rs 50/−Rs 50. Balances page +Rs 500 / −Rs 500 (`The group nets to Rs 0`); ledger showed 6 money movements (one of each type) ending +Rs 500; settle-up showed `QA UI Two pays QA UI One Rs 500`; dashboard summary/recent loaded (`Spent together Rs 900`, Food Rs 900, latest events). Every entry reflected; debit = credit. |
 | LQ-10 | LIVE | **PASS** (API + browser) | API half recorded above. Browser run (logged in as `demo@tally.app`): trips list shows archived demo card; dashboard renders banner `This trip is archived and read-only`, 5 travelers, 9 expenses, Spent together Rs 81,000, You owe Rs 17,200, categories Stay 50,000 / Food 13,500 / Transport 10,000 / Activities 7,500, balances Amaya +12,400, Nimal +4,800, Kasun 0, Tharindu 0, Demo User −17,200 (nets to 0). Zero write controls on dashboard/expenses/settle (no Add expense, More actions, or Record payment; shared-expense details modal shows no Refund button despite refundable balance). Reads work on expenses, balances, settle up and ledger; direct browser-session `POST /api/trips/cmxrunn0k0008czg8jkyxzxii/events/shared-expense` → **409** `Trip is archived and read-only` with `requestId` (not 500). |
 | LQ-11 | LIVE | **PASS** (browser + live server) | As QA UI Two (non-owner, owes Rs 500): direct browser-session `POST .../members/leave` → **400** `Cannot leave this trip with a non-zero balance. Settle your balance first.` (`requestId` present); Leave trip dialog showed guidance `Your balance must be settled first... (currently − Rs 500)` and Leave button disabled. Settled via Settle up `Record payment` (QA UI Two pays QA UI One Rs 500) → `Everyone is square`; Leave dialog had no warning and Leave enabled; Leave succeeded → `/trips` showed `No trips yet`. DB trigger itself not re-proven live (already deployed/tested locally); UI + live server rejection verified. |
 | LQ-12 | LIVE | **PASS** | After >16 min idle (access token expired), navigating to Settings fired `GET /api/auth/security-questions` **401** (1.04 s) → `POST /api/auth/refresh` **200** (4.68 s) → retried GET **200** (0.68 s), silently with no redirect/prompt. Sign out cleared `tally-auth` (logout 200 captured); replaying the stashed refresh token against `POST /api/auth/refresh` → **401** `Invalid refresh token` with `requestId`. Concurrent replay-grace edge not exercised. |
-| LQ-13 | LIVE | **PENDING** (attempted, notice not observed) | Attempted after ~16 min idle (last API call 18:31 UTC, trigger 18:47 UTC): Settings navigation completed the 401 → refresh → retry chain in ~6.4 s total (see LQ-12), never exceeding the 8 s threshold; no slow-request notice appeared. Copy/notice and cold-start >8 s recovery remain unverified live. |
+| LQ-13 | LIVE | **PENDING** (attempted, notice not observed) | Attempted after ~16 min idle (last API call 18:31 UTC, trigger 18:47 UTC): Settings navigation completed the 401 → refresh → retry chain in ~6.4 s total (see LQ-12), never exceeding the 8 s threshold; no slow-request notice appeared. Re-checked during the final deep-link pass 2026-12-17: no request visibly exceeded 8 s and no notice appeared (login ~2.7 s, reload ~3.8 s; post-login reload 28 requests, none >1.5 s). Copy/notice and cold-start >8 s recovery remain unverified live. |
 | LQ-14 | LIVE | **PASS** | Edge 1440×900 / 820×1180 / 390×844, light + dark, across trips, dashboard, expenses, balances, settle, ledger, settings: **48 layout checks, zero horizontal overflow**. Add-expense modal: 30 Tab + 8 Shift+Tab all stayed inside dialog, background `inert`, Escape closed it and focus restored to the trigger. Mobile More sheet at 390×844: `role=dialog`, `aria-modal=true`, bottom-anchored 390×616, focus trap, Escape restores focus to More. Keyboard Tab shows solid 2 px visible focus outline. Emulated 390 coarse-pointer touch audit: all visible interactive controls ≥44 px (only the visually-hidden 43 px skip-link excluded). Maintainer real-device checks remain PENDING below. |
 | LQ-15 | LIVE | **PASS** | Real Edge + axe-core 4.14.1 (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`) on live origin: login light/dark 0 violations (22 passes, 1 incomplete each), trips list dark 0 (18/1), archived demo dashboard light and dark 0 (25/1 each), active QA dashboard light 0 (23/1). **0 critical/serious, 0 violations total.** |
 | LQ-16 | LIVE | **PASS** | Edge `prefers-reduced-motion: reduce` on live dashboard: only page-transition element kept an animation name with computed duration `1e-05s`, opacity 1, transform identity, transition duration `1e-05s`; content visible and usable (no entrance/exit animation). |
@@ -192,21 +246,15 @@ fake errors triggered).
 ## Findings summary
 
 Existing Finding 1 (refund trigger advisory lock) was fixed and verified live
-2026-12-17 (deploy run 50121334056). **New finding from this live UI pass
-(open, launch-blocking):** production SPA deep-link reload returns Vercel
-`404 NOT_FOUND` on client routes (`/login`, `/trips`, etc.) because
-`frontend/vercel.json` has only the `/api/:path*` rewrite and no SPA fallback
-rewrite to `/index.html`; `/` loads the SPA and client navigation works.
-Repro: `curl -s -o /dev/null -w '%{http_code}' https://tally-spa.vercel.app/trips`
-→ `404`; in Edge, reload at `/trips` shows "This page doesn't exist". This
-fails LQ-08's reload expectation and blocks bookmarks/reloads on any route;
-needs a FIX_PLAN entry, fallback rewrite fix, re-deploy and re-test
-  (logged as Finding 2 in [FIX_PLAN.md](FIX_PLAN.md); fix committed on
-  `feat/phase5-spa-fallback`, **pending live re-verification** after the next
-  production deploy — not yet PASS). LQ-13
-(cold-start notice) was attempted but not observed; LQ-07, LOCAL-only LQ-17
-and all maintainer human checks remain PENDING. Log any defect in
-[FIX_PLAN.md](FIX_PLAN.md).
+2026-12-17 (deploy run 50121334056). Finding 2 (SPA deep-link/reload 404 on
+Vercel client routes — `/login`, `/trips`, etc.) was fixed via the SPA
+fallback rewrite in `frontend/vercel.json` and **verified live 2026-12-17** in
+final deploy run [50134631637](https://github.com/Hirushikanth/Tally/actions/runs/50134631637)
+(`main` @ `749e58a`): non-root routes serve 200 SPA HTML, Edge deep-link
+reloads complete in place, static assets and the `/api` proxy are unchanged;
+**LQ-08 is now PASS**. LQ-13 (cold-start notice) was attempted but not
+observed and remains PENDING; LQ-07, LOCAL-only LQ-17 and all maintainer human
+checks remain PENDING. Log any defect in [FIX_PLAN.md](FIX_PLAN.md).
 
 ## Re-test log
 
@@ -215,3 +263,9 @@ and all maintainer human checks remain PENDING. Log any defect in
   applied migration `20261218000000_refund_trigger_advisory_lock` (14
   migrations) and deployed the hotfix; live refund sequence 201/201/400 with
   zero-sum ledger. See "Refund hotfix — live verification (2026-12-17)".
+- **2026-12-17 — Finding 2 (SPA deep-link 404): VERIFIED LIVE.** Deploy run
+  [50134631637](https://github.com/Hirushikanth/Tally/actions/runs/50134631637)
+  (`main` @ `749e58a`) deployed the SPA fallback rewrite; `/trips`, `/login`,
+  `/trips/some-id` return 200 SPA HTML and Edge deep-link reloads on
+  `/trips/cmxrunn0k0008czg8jkyxzxii` and nested routes reload in place.
+  LQ-08 → PASS. See "Final deploy + deep-link re-verification (2026-12-17)".

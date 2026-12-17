@@ -24,6 +24,16 @@ explicitly states it was run against the deployed stack.
   idle attempt (request chain ~6.4 s < 8 s); LQ-07, LOCAL-only LQ-17 and
   maintainer cases remain PENDING. See the "Live UI journey + Sentry check"
   section below and [MANUAL_TEST_REPORT.md](MANUAL_TEST_REPORT.md).
+- **Final deploy + deep-link re-verification (2026-12-17/18):** final deploy
+  run [50134631637](https://github.com/Hirushikanth/Tally/actions/runs/50134631637)
+  on `main` @ `749e58a` (PR #47, SPA fallback rewrite) — **SUCCESS**
+  (migration no-op, Render live, Vercel aliased, smoke passed, CI run
+  [50134631660](https://github.com/Hirushikanth/Tally/actions/runs/50134631660)
+  SUCCESS). Non-root SPA routes return 200 `index.html` and Edge deep-link
+  reloads on `/trips`, `/trips/cmxrunn0k0008czg8jkyxzxii` and nested routes
+  reload in place; **LQ-08 is now PASS**. LQ-13 did not trigger naturally
+  (no notice observed) and remains PENDING. See "Final deploy + deep-link
+  re-verification (2026-12-17/18)" below.
 - **Maintainer human checks (WP3 Stage C / L-5):** SR-01–SR-05, VC-07/VC-09,
   VC-08 and N-07 confirmation are pending on the deployed app.
 
@@ -633,6 +643,51 @@ never written or reconfigured.
   the Neon SQL editor; the web SQL editor accepts SQL only, so catalog queries
   against `pg_roles` / `information_schema.role_table_grants` were used for
   the equivalent evidence.
+
+## Final deploy + deep-link re-verification (2026-12-17/18)
+
+- **Deploy workflow (`deploy.yml`):** run
+  [50134631637](https://github.com/Hirushikanth/Tally/actions/runs/50134631637)
+  — **SUCCESS** on `main` @ `749e58a` (PR #47, SPA fallback rewrite),
+  19:09:25–19:11:54 UTC (deploy job 2m26s).
+  - **Migrations (owner connection):** `prisma migrate deploy` reported `14
+    migrations found in prisma/migrations` and `No pending migrations to
+    apply.` — clean no-op, no new migration.
+  - **Render:** deploy `dep-dci36uugekts73bu0q0g` triggered 19:09:47 UTC;
+    reached `live` on attempt 8 (19:10:59 UTC); `/health` healthy after 10 s.
+  - **Vercel:** production deploy
+    `https://tally-ifgoymd7a-hirushi123m-gmailcoms-projects.vercel.app` ready
+    in 26 s, aliased to `https://tally-spa.vercel.app`; serves `main` @
+    `749e58a`.
+  - **Live smoke:** `Smoke journey passed: register -> trip -> expense ->
+    balances` (19:11:51 UTC).
+- **CI workflow run:** [50134631660](https://github.com/Hirushikanth/Tally/actions/runs/50134631660)
+  on the same commit — **SUCCESS** (completed 19:15:40 UTC).
+- **Deep-link curl proof (2026-12-17 ~19:12 UTC):** `/`, `/trips`, `/login`,
+  `/trips/some-id`, `/settings`, `/auth/reset-password` → **200 `text/html`**
+  SPA `index.html` (same ETag as `/`; non-root routes previously returned
+  404); `/theme-init.js` and `/assets/index-C91AALLx.js` → **200**
+  `application/javascript`; `/api/health` via `https://tally-spa.vercel.app`
+  → **200**; CSP on `/` and `/trips` unchanged and identical to
+  `frontend/vercel.json`.
+- **Edge browser re-verification (19:13–19:16 UTC):** direct `/trips` loaded
+  the SPA (HTTP 200); unauthenticated `/trips` (after clearing `tally-auth`)
+  landed on `/login` (200, SPA); hard reload on `/trips` stayed in the app;
+  one auth call (demo `demo@tally.app` login) landed `/trips` in ~2.7 s;
+  clicking the archived demo trip and **hard-reloading
+  `/trips/cmxrunn0k0008czg8jkyxzxii`** reloaded in place (200, title "Kandy
+  Weekend — demo — Tally", archived banner "This trip is archived and
+  read-only" visible, demo dashboard intact); nested
+  `/trips/cmxrunn0k0008czg8jkyxzxii/expenses` and `.../balances` reloads also
+  succeeded in place (200, archived banner, zero write controls; no
+  production writes made). Evidence screenshot:
+  [`deeplink-reload-archived-demo-2026-12-17.png`](deeplink-reload-archived-demo-2026-12-17.png).
+- **LQ-13:** no slow-request notice appeared during login/reloads (login
+  ~2.7 s, reload ~3.8 s; a post-login reload issued 28 requests with 0
+  failures and none >1.5 s) — not triggered naturally, remains **PENDING**.
+- **Post-deploy health:** `GET /health` → **200** `{"status":"ok"}`;
+  `GET /health/ready` → **200** `database: up`.
+- **Result:** Finding 2 FIXED + VERIFIED LIVE; LQ-08 → **PASS**.
 
 ## Release checklist backlog (unchecked live items)
 
