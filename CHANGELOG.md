@@ -1,0 +1,121 @@
+# Changelog
+
+All notable changes to Tally are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
+[Semantic Versioning](https://semver.org/). Dates are release/deploy dates.
+
+## [v1.1.0] — 2026-12-17
+
+Production launch release — deployed live (SPA on Vercel, API on Render,
+PostgreSQL on Neon) through the CI/CD pipeline on 2026-12-17. Evidence and
+pending follow-ups are recorded in
+[`docs/testing/manual/phase-5/`](docs/testing/manual/phase-5/README.md).
+
+### Added
+
+- **Public read-only demo account (L-3):** idempotent seed script
+  (`backend/scripts/seed-demo.ts`, `pnpm --filter backend seed:demo`) and
+  [`docs/operations/DEMO.md`](docs/operations/DEMO.md). Seeds the archived LKR
+  trip `Kandy Weekend — demo` (5 members, 9 events across all six event types,
+  4 categories) with additive `--recreate` reset; never deletes journal rows.
+- **Cold-start notice (L-2):** after an in-flight API request exceeds 8 seconds
+  the SPA shows a dismissible, non-blocking notice explaining Render free-tier
+  wake-up time; clears automatically when requests settle.
+- **Sentry error reporting (L-1):** API (`SENTRY_DSN`) and SPA
+  (`VITE_SENTRY_DSN`, build-time) reporting configured for production; stays a
+  no-op without a DSN, and CSP `connect-src` already allows Sentry ingest hosts.
+- **Visual regression and real-browser accessibility suites (D8):** Playwright
+  Tier 1 matrix (390/820/1440 × light/dark; 9 core pages, 2 modals, mobile More
+  sheet — 64 view states) with `@axe-core/playwright` WCAG scans, per-platform
+  baselines (`darwin/`, `linux/`), and manual-only
+  `.github/workflows/visual.yml` that uploads reports/diffs or regenerated Linux
+  baselines as artifacts.
+- **Shared share-resolution test vectors** (`docs/testing/vectors/share-resolution.json`)
+  consumed by both backend Jest and frontend Vitest suites.
+
+### Changed
+
+- **No materialized balances (D2):** removed the `BalanceSnapshot` model/table
+  and `POST /trips/:tripId/ledger/rebuild-snapshots`; balances remain live
+  projections of `Posting` rows.
+- **Archived trips are read-only and `SETTLED` removed (D4):** archived trips
+  reject event and member writes with `409 Trip is archived and read-only`
+  (archive stays owner-only and idempotent; reads stay available); removed the
+  unused `SETTLED` trip status from schema, API, and UI.
+- **Node 24 runtime (D3):** `.nvmrc` `24`, root `engines.node` `>=24`,
+  `node:24-alpine` Docker stages, and Node 24 in CI/deploy workflows.
+- **Strict CSP and external theme bootstrap:** identical strict policy on Vercel
+  (`frontend/vercel.json`) and nginx
+  (`frontend/nginx/default.conf.template`), `script-src 'self'` with no inline
+  scripts, and `/theme-init.js` as the only theme bootstrap.
+- **Auth/session hardening:** security-question recovery requires the complete
+  stored answer set; reset tokens are hashed, single-use, and consumed
+  atomically; public recovery endpoints show inline errors without the
+  session-expiry redirect (D6). Refresh-token families with atomic rotation,
+  reuse detection, and `REFRESH_REPLAY_GRACE_MS` replay grace; silent refresh
+  remains single-flight in the SPA.
+- **Read-path and product surface:** deterministic event/member-ledger ordering
+  with read-path indexes, read-only trip summary endpoint adopted by the
+  dashboard, archive/leave UI, refund/adjustment modals, and Paper & Copper /
+  Night Teal theme and accessibility polish.
+- **Production rate limiting:** global 100 req/min plus production-only auth
+  limits (5/min register/login/recovery/change-password, 20/min
+  refresh/logout), in-memory per API instance.
+- **Dependency security patches before launch:** updated `axios`,
+  `react-router`, `@nestjs/platform-express`, `multer`, and `follow-redirects`
+  plus root `pnpm.overrides` for `proxy-addr`, `body-parser`, `qs`,
+  `semver@>=7.0.0 <7.8.6`, and `fast-uri`; remaining CLI/config-time advisories
+  are documented deferrals in the Phase 5 plan/FIX_PLAN.
+
+### Fixed
+
+- **Refund integrity (D5):** only `SHARED_EXPENSE` and `LOAN` events are
+  refundable; per-refund and cumulative caps enforced in the posting engine,
+  service, and database triggers; cross-trip posting/member guards added;
+  adjustment amount is derived from postings rather than caller input.
+- **Leave-at-non-zero guard:** leaving a trip with a non-zero balance is
+  rejected by the service and a database trigger.
+- **Launch hotfix — refund advisory-lock trigger (D5 amendment):** migration
+  `20261218000000_refund_trigger_advisory_lock` replaces the UPDATE-privileged
+  row lock in the refund trigger with a transaction-scoped advisory lock keyed
+  on the source event id, so REFUND inserts work under the restricted
+  `app_runtime` role after D1 revoked `UPDATE`; regression coverage in
+  `backend/tests/restricted-role-refund.integration-spec.ts`.
+- **Launch hotfix — Vercel SPA fallback:** catch-all rewrite to `/index.html`
+  after the `/api/:path*` rewrite in `frontend/vercel.json`, so deep links and
+  page reloads on client routes resolve instead of returning `404`.
+
+### Security
+
+- **Append-only ledger privileges (D1):** `BEFORE UPDATE OR DELETE` triggers on
+  `Posting` and `BusinessEvent` enforce immutability for every connection
+  (including owner/superuser); conditional migration
+  `20261216160000_conditional_revoke_append_only_privileges` revokes
+  `UPDATE`/`DELETE` from `app_runtime` when present as defense in depth (no-op
+  otherwise, idempotent).
+- **Recovery enumeration posture (D6):** `forgot-password` returning account
+  existence and question text is documented as an accepted trade-off; recovery
+  still requires every stored answer, and member add failures are uniform.
+- **Token storage and CSP:** `localStorage` bearer-token trade-off and strict
+  CSP rationale documented in [`SECURITY.md`](SECURITY.md).
+- **Masked production errors and throttling:** 5xx responses return the masked
+  body with `requestId` and no internals; auth throttling is active only in
+  production.
+
+## [v1.0.0] — 2026-08-03
+
+Initial production release, deployed live (Vercel SPA, Render API, Neon
+PostgreSQL) with the CI/CD pipeline: immutable ledger core built on the pure
+Posting Engine and `BusinessEvent`/`Posting` tables with zero-sum and ≥1-posting
+database triggers; all six event types; derived balances, member ledger, and
+settlement suggestions; JWT access and rotating refresh tokens with
+security-question recovery; custom CSS themes and responsive layout;
+production hardening H1–H11 (config validation, security headers, throttling,
+error handling, logging, health checks, auth hardening, pagination, strict
+TypeScript, error boundaries, accessibility, performance, Docker Compose
+self-hosting, and optional Sentry wiring); and project documentation/runbooks.
+
+Known omissions recorded at v1.0.0: Sentry was deliberately left unconfigured
+(no DSNs), and live manual browser QA, the Neon backup restore drill, and the
+production D1 role/grant verification were not recorded as completed until the
+v1.1.0 launch phase.
