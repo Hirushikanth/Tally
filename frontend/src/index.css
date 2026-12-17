@@ -38,6 +38,26 @@
   --scroll-thumb: rgba(19, 35, 42, 0.22);
   --scroll-thumb-hover: rgba(19, 35, 42, 0.34);
 
+  /* Loading skeleton shimmer */
+  --skeleton-base: rgba(19, 35, 42, 0.07);
+  --skeleton-highlight: rgba(19, 35, 42, 0.14);
+
+  /* Theme picker previews always depict their target palette literally. */
+  --swatch-light-bg: #fcf6ee;
+  --swatch-light-line: rgba(19, 35, 42, 0.13);
+  --swatch-light-ink: #13232a;
+  --swatch-light-owe: #a14e22;
+  --swatch-light-owed: #2e6f73;
+  --swatch-light-g1: rgba(46, 111, 115, 0.16);
+  --swatch-light-g2: rgba(210, 105, 60, 0.15);
+  --swatch-dark-bg: #0a0f14;
+  --swatch-dark-line: rgba(252, 233, 216, 0.12);
+  --swatch-dark-ink: #fce9d8;
+  --swatch-dark-owe: #d2693c;
+  --swatch-dark-owed: #7fb3b8;
+  --swatch-dark-g1: rgba(46, 111, 115, 0.38);
+  --swatch-dark-g2: rgba(161, 78, 34, 0.3);
+
   /* Chart & category colors (from the template palette) */
   --chart-owe: var(--owe);
   --chart-owed: var(--owed);
@@ -63,6 +83,7 @@
   --space-10: 40px;
 
   /* Border radius */
+  --radius-xs: 4px;
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 22px;
@@ -76,6 +97,7 @@
   --font-mono: 'Spline Sans Mono', ui-monospace, monospace;
   --text-xs: 12px;
   --text-sm: 13px;
+  --text-ui: 14px;
   --text-base: 15px;
   --text-md: 16px;
   --text-lg: 20px;
@@ -84,6 +106,7 @@
 
   /* Layout */
   --sidebar-width: 208px;
+  --touch-target: 44px;
 
   /* Transitions */
   --transition-fast: 0.15s ease;
@@ -122,6 +145,8 @@
   --focus-ring: rgba(127, 179, 184, 0.22);
   --scroll-thumb: rgba(252, 233, 216, 0.2);
   --scroll-thumb-hover: rgba(252, 233, 216, 0.32);
+  --skeleton-base: rgba(252, 233, 216, 0.07);
+  --skeleton-highlight: rgba(252, 233, 216, 0.15);
 
   color-scheme: dark;
 }
@@ -156,6 +181,8 @@
     --focus-ring: rgba(127, 179, 184, 0.22);
     --scroll-thumb: rgba(252, 233, 216, 0.2);
     --scroll-thumb-hover: rgba(252, 233, 216, 0.32);
+    --skeleton-base: rgba(252, 233, 216, 0.07);
+    --skeleton-highlight: rgba(252, 233, 216, 0.15);
 
     color-scheme: dark;
   }
@@ -248,7 +275,7 @@ h2 {
 }
 
 h3 {
-  font-size: 14px;
+  font-size: var(--text-ui);
   font-weight: 600;
   color: var(--tx2);
 }
@@ -260,7 +287,7 @@ fieldset {
 }
 
 legend {
-  font-size: 14px;
+  font-size: var(--text-ui);
   font-weight: 500;
   color: var(--tx2);
 }
@@ -304,7 +331,7 @@ legend {
   background: var(--panel);
   border: 1px solid var(--line);
   color: var(--tx);
-  font-size: 14px;
+  font-size: var(--text-ui);
   transition: top var(--transition-fast);
 }
 
@@ -350,7 +377,7 @@ legend {
   background: var(--glass);
   color: var(--tx);
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: var(--text-ui);
   font-weight: 600;
   cursor: pointer;
   transition:
@@ -416,14 +443,14 @@ legend {
 }
 
 .btn-sm {
-  min-height: 44px;
+  min-height: var(--touch-target);
   padding: 7px 14px;
   font-size: 12.5px;
 }
 
 .btn-lg {
   padding: 13px 22px;
-  font-size: 15px;
+  font-size: var(--text-base);
 }
 
 .btn-full {
@@ -441,7 +468,7 @@ legend {
 }
 
 .form-label {
-  font-size: 14px;
+  font-size: var(--text-ui);
   font-weight: 500;
   color: var(--tx2);
 }
@@ -457,8 +484,8 @@ textarea.form-input {
   border-radius: var(--radius-md);
   color: var(--tx);
   font-family: var(--font-sans);
-  font-size: 14px;
-  padding: 12px;
+  font-size: var(--text-ui);
+  padding: var(--space-3);
   transition:
     border-color var(--transition-fast),
     box-shadow var(--transition-fast);
@@ -511,8 +538,8 @@ textarea {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: var(--touch-target);
+  height: var(--touch-target);
   border: none;
   border-radius: var(--radius-md);
   background: transparent;
@@ -540,7 +567,7 @@ textarea {
 }
 
 .form-error {
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--owe);
   margin-top: 2px;
 }
@@ -551,7 +578,7 @@ textarea {
 }
 
 .form-hint {
-  font-size: 12px;
+  font-size: var(--text-xs);
   line-height: 1.45;
   color: var(--tx3);
   margin-top: 2px;
@@ -561,7 +588,7 @@ textarea {
 .auth-server-error {
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  font-size: 13px;
+  font-size: var(--text-sm);
   line-height: 1.45;
   padding: 10px 14px;
 }
@@ -604,7 +631,7 @@ textarea {
 
 .chips {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   flex-wrap: wrap;
 }
 
@@ -619,7 +646,7 @@ textarea {
   background: transparent;
   color: var(--tx);
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: var(--text-ui);
   font-weight: 500;
   cursor: pointer;
   transition:
@@ -651,7 +678,7 @@ textarea {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   background: var(--avatar-bg);
   border: 1px solid var(--line);
   font-family: var(--font-sans);
@@ -670,13 +697,13 @@ textarea {
 .avatar-md {
   width: 32px;
   height: 32px;
-  font-size: 12px;
+  font-size: var(--text-xs);
 }
 
 .avatar-lg {
   width: 42px;
   height: 42px;
-  font-size: 16px;
+  font-size: var(--text-md);
 }
 
 /* ============================================================
@@ -702,7 +729,7 @@ textarea {
   display: inline-block;
   width: 10px;
   height: 10px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   background: var(--c, var(--cat-misc));
   flex-shrink: 0;
 }
@@ -739,7 +766,7 @@ textarea {
   height: 20px;
   border: 2px solid var(--line);
   border-top-color: var(--acc);
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   animation: spin 0.75s linear infinite;
 }
 
@@ -763,6 +790,49 @@ textarea {
 @keyframes spin {
   to {
     transform: rotate(360deg);
+  }
+}
+
+/* ============================================================
+   LOADING SKELETONS
+   ============================================================ */
+
+.skeleton {
+  display: block;
+  border-radius: var(--radius-sm);
+  background: linear-gradient(
+    90deg,
+    var(--skeleton-base) 25%,
+    var(--skeleton-highlight) 37%,
+    var(--skeleton-base) 63%
+  );
+  background-size: 400% 100%;
+  animation: tally-skeleton-shimmer 1.4s ease infinite;
+}
+
+.skeleton-line {
+  width: 100%;
+  height: 12px;
+  border-radius: var(--radius-full);
+}
+
+.skeleton-pill {
+  width: 64px;
+  height: 24px;
+  border-radius: var(--radius-full);
+}
+
+.skeleton-circle {
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+}
+
+@keyframes tally-skeleton-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
   }
 }
 
@@ -894,15 +964,15 @@ textarea {
 
 .modal-title {
   margin: 0;
-  font-size: 20px;
+  font-size: var(--text-lg);
   font-weight: 600;
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
 }
 
 .modal-close {
-  width: 44px;
-  height: 44px;
+  width: var(--touch-target);
+  height: var(--touch-target);
   flex-shrink: 0;
   border-radius: var(--radius-md);
   display: flex;
@@ -945,7 +1015,7 @@ textarea {
   width: 48px;
   height: 48px;
   flex-shrink: 0;
-  border-radius: 14px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--line);
   background: var(--acc-dim);
   color: var(--acc-text);
@@ -962,7 +1032,7 @@ textarea {
 }
 
 .state-message-title {
-  font-size: 16px;
+  font-size: var(--text-md);
   font-weight: 600;
   line-height: 1.3;
   color: var(--tx);
@@ -1004,14 +1074,14 @@ textarea {
 }
 
 .app-error-state .state-message-title {
-  font-size: 20px;
+  font-size: var(--text-lg);
   line-height: 1.2;
   letter-spacing: -0.02em;
 }
 
 .app-error-state .state-message-desc {
   max-width: 420px;
-  font-size: 14px;
+  font-size: var(--text-ui);
 }
 
 /* ============================================================
@@ -1029,7 +1099,7 @@ textarea {
 
 ::-webkit-scrollbar-thumb {
   background: var(--scroll-thumb);
-  border-radius: 3px;
+  border-radius: var(--radius-full);
 }
 
 ::-webkit-scrollbar-thumb:hover {
@@ -1061,7 +1131,7 @@ textarea {
   padding: 6px 6px 6px 18px;
   min-height: 48px;
   font-family: var(--font-sans);
-  font-size: 14px;
+  font-size: var(--text-ui);
   font-weight: 500;
   display: flex;
   align-items: center;
@@ -1085,15 +1155,15 @@ textarea {
 }
 
 .toast-dismiss {
-  width: 44px;
-  height: 44px;
+  width: var(--touch-target);
+  height: var(--touch-target);
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border-radius: var(--radius-full);
   color: inherit;
-  font-size: 12px;
+  font-size: var(--text-xs);
   line-height: 1;
   opacity: 0.75;
   transition: opacity var(--transition-fast);
@@ -1175,5 +1245,11 @@ textarea {
   .spinner {
     animation-duration: 1.4s !important;
     animation-iteration-count: infinite !important;
+  }
+
+  /* Skeletons stay visible as static placeholders instead of shimmering. */
+  .skeleton {
+    animation: none;
+    background: var(--skeleton-base);
   }
 }

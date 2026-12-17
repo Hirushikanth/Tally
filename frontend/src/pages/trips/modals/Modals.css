@@ -10,7 +10,7 @@
 }
 
 .modal-form .form-group {
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 0;
 }
 
@@ -21,13 +21,13 @@
 .modal-form .form-input,
 .modal-form .form-select,
 .modal-form .form-textarea {
-  min-height: 44px;
+  min-height: var(--touch-target);
 }
 
 .form-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .form-row .form-group {
@@ -37,11 +37,11 @@
 .modal-actions {
   display: flex;
   gap: 10px;
-  margin-top: 4px;
+  margin-top: var(--space-1);
 }
 
 .modal-actions .btn {
-  min-height: 44px;
+  min-height: var(--touch-target);
 }
 
 /* Amount input prefix */
@@ -56,7 +56,7 @@
   position: absolute;
   left: 14px;
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--text-sm);
   color: var(--tx2);
   pointer-events: none;
   z-index: 1;
@@ -70,20 +70,20 @@
 .participant-grid {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .participant-chip {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  min-height: 44px;
+  min-height: var(--touch-target);
   padding: 10px 14px;
   border-radius: var(--radius-full);
   border: 1px solid var(--line);
   background: var(--glass);
   color: var(--tx2);
-  font-size: 14px;
+  font-size: var(--text-ui);
   font-weight: 500;
   font-family: var(--font-sans);
   cursor: pointer;
@@ -121,7 +121,7 @@
 
 /* Split preview */
 .split-preview {
-  margin-top: 8px;
+  margin-top: var(--space-2);
   padding: 10px 12px;
   font-size: 12.5px;
   line-height: 1.45;
@@ -152,7 +152,7 @@
 .payer-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .payer-row {
@@ -178,12 +178,12 @@
 .payer-toggle {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 44px;
+  gap: var(--space-2);
+  min-height: var(--touch-target);
   background: none;
   border: none;
   color: var(--tx2);
-  font-size: 14px;
+  font-size: var(--text-ui);
   font-family: var(--font-sans);
   padding: 0;
   text-align: left;
@@ -208,7 +208,7 @@
   justify-content: center;
   width: 14px;
   margin-left: auto;
-  margin-right: 4px;
+  margin-right: var(--space-1);
   flex-shrink: 0;
   color: var(--acc-text);
 }
@@ -221,7 +221,7 @@
 .payer-amount-input {
   padding-top: 10px;
   padding-bottom: 10px;
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 /* ============================================================
@@ -230,12 +230,12 @@
 
 .split-tabs {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   flex-wrap: wrap;
 }
 
 .split-tab {
-  min-height: 44px;
+  min-height: var(--touch-target);
   padding: 10px 16px;
   border-radius: var(--radius-full);
   border: 1px solid var(--line);
@@ -278,7 +278,7 @@
 .split-input-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
   margin-top: 10px;
 }
 
@@ -316,7 +316,7 @@
   padding-top: 10px;
   padding-bottom: 10px;
   padding-right: 30px;
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .amount-input-wrap.split-input-field .split-number-input {
@@ -327,7 +327,7 @@
   position: absolute;
   right: 12px;
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--text-xs);
   color: var(--tx3);
   pointer-events: none;
 }
@@ -339,7 +339,7 @@
 .modal-summary {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
   min-width: 0;
   padding: 14px 16px;
   border: 1px solid var(--line);
@@ -351,7 +351,7 @@
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--space-3);
   min-width: 0;
   font-size: 13.5px;
   line-height: 1.45;
@@ -373,11 +373,11 @@
 .modal-summary-row .mono-amount {
   flex-shrink: 0;
   color: var(--tx);
-  font-size: 14px;
+  font-size: var(--text-ui);
 }
 
 .modal-summary-row--strong {
-  padding-top: 8px;
+  padding-top: var(--space-2);
   border-top: 1px solid var(--line);
   color: var(--tx);
   font-weight: 600;
@@ -386,7 +386,7 @@
 .modal-summary-note {
   margin: 0;
   color: var(--tx3);
-  font-size: 12px;
+  font-size: var(--text-xs);
   line-height: 1.45;
 }
 
@@ -404,7 +404,7 @@
 .confirm-copy {
   margin: 0;
   color: var(--tx2);
-  font-size: 14px;
+  font-size: var(--text-ui);
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -427,7 +427,7 @@
 }
 
 .confirm-dialog .modal-actions {
-  margin-top: 4px;
+  margin-top: var(--space-1);
 }
 
 /* ============================================================

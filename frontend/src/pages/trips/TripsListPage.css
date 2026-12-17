@@ -7,7 +7,7 @@
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--space-4);
   flex-wrap: wrap;
   margin-bottom: 34px;
 }
@@ -25,15 +25,52 @@
 .trips-list-sub {
   margin: 10px 0 0;
   color: var(--tx2);
-  font-size: 16px;
+  font-size: var(--text-md);
   line-height: 1.45;
 }
 
 .trips-list-loading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 80px 0;
+  display: block;
+}
+
+.trip-card--skeleton {
+  pointer-events: none;
+}
+
+.trip-card.trip-card--skeleton:hover {
+  background: var(--glass);
+  border-color: var(--line);
+  transform: none;
+}
+
+.trip-skeleton-status {
+  width: 60px;
+  height: 24px;
+}
+
+.trip-skeleton-currency {
+  width: 34px;
+  height: 12px;
+}
+
+.trip-skeleton-title {
+  width: 62%;
+  height: 26px;
+  margin: 2px 0 12px;
+}
+
+.trip-skeleton-desc {
+  width: 88%;
+  height: 14px;
+}
+
+.trip-card-meta--skeleton {
+  gap: 0;
+}
+
+.trip-skeleton-meta {
+  width: 55%;
+  height: 12px;
 }
 
 .trips-empty {
@@ -43,7 +80,7 @@
 }
 
 .trips-section {
-  margin-bottom: 32px;
+  margin-bottom: var(--space-8);
 }
 
 .trips-section:last-child {
@@ -51,7 +88,7 @@
 }
 
 .trips-section-label {
-  font-size: 12px;
+  font-size: var(--text-xs);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -61,7 +98,7 @@
 
 .trips-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
   gap: 18px;
 }
 
@@ -137,7 +174,7 @@
 
 .trip-card-currency {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--text-xs);
   letter-spacing: 0.02em;
   color: var(--tx3);
 }
@@ -145,7 +182,7 @@
 .trip-card-name {
   margin: 0 0 6px;
   font-family: var(--font-sans);
-  font-size: 26px;
+  font-size: var(--text-xl);
   font-weight: 600;
   line-height: 1.12;
   letter-spacing: -0.025em;
@@ -155,7 +192,7 @@
 
 .trip-card-desc {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--text-base);
   line-height: 1.45;
   color: var(--tx2);
   display: -webkit-box;
@@ -168,7 +205,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 8px;
+  gap: var(--space-1) var(--space-2);
   margin-top: auto;
   padding-top: 18px;
   font-size: 13.5px;
@@ -189,7 +226,7 @@
 
   .trips-grid {
     grid-template-columns: 1fr;
-    gap: 16px;
+    gap: var(--space-4);
   }
 
   .trip-card {

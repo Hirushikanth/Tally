@@ -10,6 +10,7 @@ import { Button } from '@/components/common/Button';
 import { MonoAmount } from '@/components/common/MonoAmount';
 import { QueryErrorState } from '@/components/common/QueryErrorState';
 import { StateMessage } from '@/components/common/StateMessage';
+import { LoadingState, Skeleton } from '@/components/common/Skeleton';
 import { CheckCircleIcon } from '@/components/common/icons';
 import { ArchivedTripBanner } from '@/components/trips/ArchivedTripBanner';
 import { getApiErrorMessage } from '@/api/errors';
@@ -44,10 +45,41 @@ export function SettleUpPage() {
 
   if (tripLoading) {
     return (
-      <div className="settle-state" role="status">
-        <div className="spinner spinner-lg" aria-hidden="true" />
-        <span className="sr-only">Loading trip…</span>
-      </div>
+      <LoadingState
+        className="settle-page settle-loading-page"
+        label="Loading trip…"
+      >
+        <div className="settle-header" aria-hidden="true">
+          <div className="settle-heading">
+            <Skeleton className="skeleton-line settle-skeleton-page-title" />
+            <Skeleton className="skeleton-line settle-skeleton-page-sub" />
+          </div>
+        </div>
+        <div className="settle-list" aria-hidden="true">
+          {[0, 1].map((index) => (
+            <div
+              key={index}
+              className="glass settle-card settle-card--skeleton"
+            >
+              <div className="settle-transfer">
+                <div className="settle-person">
+                  <Skeleton className="skeleton-circle settle-skeleton-avatar" />
+                  <Skeleton className="skeleton-line settle-skeleton-name" />
+                </div>
+                <Skeleton className="skeleton-line settle-skeleton-link" />
+                <div className="settle-person">
+                  <Skeleton className="skeleton-circle settle-skeleton-avatar" />
+                  <Skeleton className="skeleton-line settle-skeleton-name" />
+                </div>
+              </div>
+              <div className="settle-action">
+                <Skeleton className="skeleton-line settle-skeleton-amount" />
+                <Skeleton className="skeleton-pill settle-skeleton-button" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </LoadingState>
     );
   }
 
@@ -111,10 +143,34 @@ export function SettleUpPage() {
       <ArchivedTripBanner status={trip.status} />
 
       {suggestionsLoading ? (
-        <div className="glass settle-loading" role="status">
-          <div className="spinner spinner-lg" aria-hidden="true" />
-          <span className="sr-only">Loading settlement suggestions…</span>
-        </div>
+        <LoadingState
+          className="settle-loading"
+          label="Loading settlement suggestions…"
+        >
+          {[0, 1].map((index) => (
+            <div
+              key={index}
+              className="glass settle-card settle-card--skeleton"
+              aria-hidden="true"
+            >
+              <div className="settle-transfer">
+                <div className="settle-person">
+                  <Skeleton className="skeleton-circle settle-skeleton-avatar" />
+                  <Skeleton className="skeleton-line settle-skeleton-name" />
+                </div>
+                <Skeleton className="skeleton-line settle-skeleton-link" />
+                <div className="settle-person">
+                  <Skeleton className="skeleton-circle settle-skeleton-avatar" />
+                  <Skeleton className="skeleton-line settle-skeleton-name" />
+                </div>
+              </div>
+              <div className="settle-action">
+                <Skeleton className="skeleton-line settle-skeleton-amount" />
+                <Skeleton className="skeleton-pill settle-skeleton-button" />
+              </div>
+            </div>
+          ))}
+        </LoadingState>
       ) : suggestionsError ? (
         <QueryErrorState
           message="We could not load settlement suggestions."

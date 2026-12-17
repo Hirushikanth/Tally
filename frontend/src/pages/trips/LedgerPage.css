@@ -5,20 +5,70 @@
   min-width: 0;
 }
 
-.ledger-state {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.ledger-loading {
   min-height: 50vh;
+}
+
+.ledger-skeleton-page-title {
+  width: min(320px, 64%);
+  height: 40px;
+  margin-bottom: var(--space-3);
+}
+
+.ledger-skeleton-page-sub {
+  width: min(360px, 76%);
+  height: 14px;
+}
+
+.ledger-skeleton-chip {
+  width: 120px;
+  height: var(--touch-target);
+}
+
+.ledger-skeleton-summary {
+  height: 120px;
+  border-radius: var(--radius-card);
+}
+
+.ledger-skeleton-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-xs);
+}
+
+.ledger-skeleton-title {
+  width: 56%;
+  height: 14px;
+}
+
+.ledger-skeleton-meta {
+  width: 80%;
+  height: 11px;
+  margin-top: 6px;
+}
+
+.ledger-skeleton-amount {
+  width: 76px;
+  height: 14px;
+}
+
+.ledger-skeleton-running {
+  width: 96px;
+  height: 10px;
+}
+
+.ledger-row--skeleton .ledger-main {
+  display: flex;
+  flex-direction: column;
 }
 
 .ledger-header {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--space-4);
   flex-wrap: wrap;
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
 }
 
 .ledger-heading {
@@ -38,7 +88,7 @@
 .ledger-sub {
   margin: 10px 0 0;
   color: var(--tx2);
-  font-size: 16px;
+  font-size: var(--text-md);
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
@@ -47,14 +97,14 @@
 .ledger-members {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .ledger-member-chip {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 44px;
+  gap: var(--space-2);
+  min-height: var(--touch-target);
   padding: 8px 14px;
   border-radius: var(--radius-full);
   border: 1px solid var(--line);
@@ -106,7 +156,7 @@
 .ledger-summary {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: var(--space-4);
 }
 
 .ledger-summary-card {
@@ -176,9 +226,7 @@
 
 .ledger-list-state {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 60px 0;
+  flex-direction: column;
 }
 
 .ledger-empty {
@@ -209,7 +257,7 @@
 }
 
 .ledger-row-title {
-  font-size: 15px;
+  font-size: var(--text-base);
   font-weight: 500;
   line-height: 1.35;
   color: var(--tx);
@@ -221,8 +269,8 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 2px 6px;
-  margin-top: 4px;
-  font-size: 13px;
+  margin-top: var(--space-1);
+  font-size: var(--text-sm);
   line-height: 1.4;
   color: var(--tx3);
   overflow-wrap: anywhere;
@@ -249,7 +297,7 @@
 
 .ledger-row-amount {
   font-family: var(--font-mono);
-  font-size: 14px;
+  font-size: var(--text-ui);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -308,7 +356,7 @@
   }
 
   .ledger-summary-card {
-    padding: 16px;
+    padding: var(--space-4);
   }
 
   .ledger-list {
@@ -321,7 +369,7 @@
   }
 
   .ledger-row-amount {
-    font-size: 13px;
+    font-size: var(--text-sm);
   }
 
   .ledger-running {
@@ -332,7 +380,7 @@
 @media (max-width: 380px) {
   .ledger-row {
     grid-template-columns: 10px minmax(0, 1fr);
-    row-gap: 8px;
+    row-gap: var(--space-2);
   }
 
   .ledger-amounts {

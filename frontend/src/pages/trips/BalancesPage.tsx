@@ -4,6 +4,7 @@ import { useTrip } from '@/hooks/useTrips';
 import { useAuthStore } from '@/store/auth.store';
 import { Avatar } from '@/components/common/Avatar';
 import { QueryErrorState } from '@/components/common/QueryErrorState';
+import { LoadingState, Skeleton } from '@/components/common/Skeleton';
 import { ArchivedTripBanner } from '@/components/trips/ArchivedTripBanner';
 import { BalanceChart } from '@/components/ledger/BalanceChart';
 import { formatSignedAmount } from '@/lib/utils';
@@ -49,10 +50,29 @@ export function BalancesPage() {
 
   if (tripLoading) {
     return (
-      <div className="balances-state" role="status">
-        <div className="spinner spinner-lg" aria-hidden="true" />
-        <span className="sr-only">Loading trip…</span>
-      </div>
+      <LoadingState
+        className="balances-page balances-loading"
+        label="Loading trip…"
+      >
+        <div className="balances-header" aria-hidden="true">
+          <div className="balances-heading">
+            <Skeleton className="skeleton-line balances-skeleton-title" />
+            <Skeleton className="skeleton-line balances-skeleton-sub" />
+          </div>
+        </div>
+        <Skeleton className="balances-skeleton-chart" />
+        <div className="balances-positions" aria-hidden="true">
+          <Skeleton className="skeleton-line balances-skeleton-heading" />
+          <div className="positions-list">
+            {[0, 1, 2, 3].map((index) => (
+              <Skeleton
+                key={index}
+                className="balances-skeleton-card"
+              />
+            ))}
+          </div>
+        </div>
+      </LoadingState>
     );
   }
 

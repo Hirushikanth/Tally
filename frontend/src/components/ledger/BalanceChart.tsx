@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Button } from '@/components/common/Button';
+import { LoadingState, Skeleton } from '@/components/common/Skeleton';
 import { formatAmount } from '@/lib/utils';
 import { balanceBarPercent, classifyBalance } from '@/lib/balanceChart';
 import type { MemberBalanceDto } from '@/api/types';
@@ -78,10 +79,30 @@ export function BalanceChart({
       <p className="balance-chart-sub">{subtitle}</p>
 
       {isLoading ? (
-        <div className="balance-chart-state" role="status">
-          <div className="spinner" aria-hidden="true" />
-          <span className="sr-only">Loading balances…</span>
-        </div>
+        <LoadingState
+          className="balance-chart-skeleton"
+          label="Loading balances…"
+        >
+          {[0, 1, 2].map((index) => (
+            <div
+              key={index}
+              className="zc-row balance-chart-skeleton-row"
+              aria-hidden="true"
+            >
+              <Skeleton className="skeleton-line balance-skeleton-name" />
+              <Skeleton className="skeleton-line balance-skeleton-track" />
+              <Skeleton className="skeleton-line balance-skeleton-amount" />
+            </div>
+          ))}
+          <div className="zc-axis" aria-hidden="true">
+            <span />
+            <div className="zc-axis-labels">
+              <Skeleton className="skeleton-line balance-skeleton-axis" />
+              <Skeleton className="skeleton-line balance-skeleton-axis" />
+            </div>
+            <span />
+          </div>
+        </LoadingState>
       ) : isError ? (
         <div className="balance-chart-state" role="alert">
           <p>We could not load member balances.</p>

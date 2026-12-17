@@ -10,6 +10,7 @@ import { ActionMenu } from '@/components/common/ActionMenu';
 import type { ActionMenuItem } from '@/components/common/ActionMenu';
 import { QueryErrorState } from '@/components/common/QueryErrorState';
 import { StateMessage } from '@/components/common/StateMessage';
+import { LoadingState, Skeleton } from '@/components/common/Skeleton';
 import { ReceiptIcon } from '@/components/common/icons';
 import { EventDetailsModal } from '@/components/events/EventDetailsModal';
 import { useUIStore } from '@/store/ui.store';
@@ -122,10 +123,22 @@ export function ExpensesPage() {
 
       <GlassCard className="expenses-list">
         {isLoading ? (
-          <div className="expenses-loading" role="status">
-            <div className="spinner" aria-hidden="true" />
-            <span className="sr-only">Loading expenses…</span>
-          </div>
+          <LoadingState className="expenses-loading" label="Loading expenses…">
+            {[0, 1, 2, 3, 4].map((index) => (
+              <div
+                key={index}
+                className="expenses-row expenses-row--skeleton"
+                aria-hidden="true"
+              >
+                <Skeleton className="expenses-skeleton-dot" />
+                <span className="expenses-main">
+                  <Skeleton className="skeleton-line expenses-skeleton-title" />
+                  <Skeleton className="skeleton-line expenses-skeleton-meta" />
+                </span>
+                <Skeleton className="skeleton-line expenses-skeleton-amount" />
+              </div>
+            ))}
+          </LoadingState>
         ) : isError ? (
           <QueryErrorState
             message="We could not load expenses for this trip."

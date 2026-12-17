@@ -10,6 +10,7 @@ import { ActionMenu } from '@/components/common/ActionMenu';
 import type { ActionMenuItem } from '@/components/common/ActionMenu';
 import { MonoAmount } from '@/components/common/MonoAmount';
 import { QueryErrorState } from '@/components/common/QueryErrorState';
+import { LoadingState, Skeleton } from '@/components/common/Skeleton';
 import { BalanceChart } from '@/components/ledger/BalanceChart';
 import { EventDetailsModal } from '@/components/events/EventDetailsModal';
 import { AddExpenseModal } from './modals/AddExpenseModal';
@@ -75,10 +76,34 @@ export function TripDashboardPage() {
 
   if (tripLoading) {
     return (
-      <div className="dashboard-loading">
-        <div className="spinner spinner-lg" aria-hidden="true" />
-        <span className="sr-only">Loading trip…</span>
-      </div>
+      <LoadingState
+        className="dashboard dashboard-loading"
+        label="Loading trip…"
+      >
+        <div className="dashboard-topbar" aria-hidden="true">
+          <div className="dashboard-heading">
+            <Skeleton className="skeleton-line dashboard-skeleton-title" />
+            <Skeleton className="skeleton-line dashboard-skeleton-sub" />
+          </div>
+        </div>
+        <div className="dashboard-figures" aria-hidden="true">
+          {[0, 1].map((index) => (
+            <div key={index} className="dashboard-figure">
+              <Skeleton className="skeleton-line dashboard-skeleton-label" />
+              <Skeleton className="skeleton-line dashboard-skeleton-figure" />
+            </div>
+          ))}
+        </div>
+        <Skeleton className="dashboard-skeleton-chart" />
+        <div className="dashboard-two" aria-hidden="true">
+          {[0, 1].map((index) => (
+            <Skeleton
+              key={index}
+              className="dashboard-skeleton-overview"
+            />
+          ))}
+        </div>
+      </LoadingState>
     );
   }
 
@@ -251,7 +276,7 @@ export function TripDashboardPage() {
         <section className="glass overview-card" aria-labelledby="spending-heading">
           <h2 id="spending-heading">Where the money went</h2>
           {summaryLoading ? (
-            <CardLoading label="Loading spending breakdown…" />
+            <CardLoading label="Loading spending breakdown…" variant="spending" />
           ) : summaryError ? (
             <CardError
               message="We could not load spending."
@@ -302,7 +327,7 @@ export function TripDashboardPage() {
         <section className="glass overview-card" aria-labelledby="latest-heading">
           <h2 id="latest-heading">Latest</h2>
           {summaryLoading ? (
-            <CardLoading label="Loading recent activity…" />
+            <CardLoading label="Loading recent activity…" variant="activity" />
           ) : summaryError ? (
             <CardError
               message="We could not load recent activity."
@@ -417,12 +442,45 @@ export function TripDashboardPage() {
 
 // ── Sub-components ──
 
-function CardLoading({ label }: { label: string }) {
+function CardLoading({
+  label,
+  variant,
+}: {
+  label: string;
+  variant: 'spending' | 'activity';
+}) {
+  if (variant === 'spending') {
+    return (
+      <LoadingState className="overview-state" label={label}>
+        <Skeleton className="skeleton-line overview-skeleton-seg" />
+        <div className="overview-skeleton-rows" aria-hidden="true">
+          {[0, 1, 2, 3].map((index) => (
+            <div key={index} className="overview-skeleton-row">
+              <Skeleton className="overview-skeleton-dot" />
+              <Skeleton className="skeleton-line overview-skeleton-name" />
+              <Skeleton className="skeleton-line overview-skeleton-amount" />
+            </div>
+          ))}
+        </div>
+      </LoadingState>
+    );
+  }
+
   return (
-    <div className="overview-state" role="status">
-      <div className="spinner" aria-hidden="true" />
-      <span className="sr-only">{label}</span>
-    </div>
+    <LoadingState className="overview-state" label={label}>
+      <div className="overview-skeleton-rows" aria-hidden="true">
+        {[0, 1, 2, 3].map((index) => (
+          <div key={index} className="overview-skeleton-row">
+            <Skeleton className="overview-skeleton-dot" />
+            <div className="overview-skeleton-lines">
+              <Skeleton className="skeleton-line overview-skeleton-title" />
+              <Skeleton className="skeleton-line overview-skeleton-meta" />
+            </div>
+            <Skeleton className="skeleton-line overview-skeleton-amount" />
+          </div>
+        ))}
+      </div>
+    </LoadingState>
   );
 }
 

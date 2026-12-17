@@ -1,12 +1,21 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const css = readFileSync(resolve(import.meta.dirname, '../index.css'), 'utf8');
+const srcDir = resolve(import.meta.dirname, '..');
+const css = readFileSync(join(srcDir, 'index.css'), 'utf8');
 const eventDetailsCss = readFileSync(
-  resolve(import.meta.dirname, '../components/events/EventDetailsModal.css'),
+  join(srcDir, 'components/events/EventDetailsModal.css'),
   'utf8',
 );
+
+function cssFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return cssFiles(path);
+    return entry.name.endsWith('.css') ? [path] : [];
+  });
+}
 
 function luminance(hex: string) {
   const channel = (offset: number) => {
@@ -43,5 +52,28 @@ describe('design tokens', () => {
     expect(darkToken).toBeTruthy();
     // Dark glass over the modal panel composites to #17252b.
     expect(contrast(darkToken!, '#17252b')).toBeGreaterThanOrEqual(4.8);
+  });
+
+  it('defines theme-aware skeleton tokens and disables shimmer for reduced motion', () => {
+    expect(css.match(/--skeleton-base:/g)).toHaveLength(3);
+    expect(css.match(/--skeleton-highlight:/g)).toHaveLength(3);
+    expect(css).toMatch(
+      /\.skeleton\s*\{[^}]*background:\s*linear-gradient\([^}]*var\(--skeleton-base\)[^}]*var\(--skeleton-highlight\)/s,
+    );
+    expect(css).toMatch(/@keyframes tally-skeleton-shimmer\s*\{/);
+    const reducedMotion = css.slice(
+      css.indexOf('@media (prefers-reduced-motion: reduce)'),
+    );
+    expect(reducedMotion).toMatch(
+      /\.skeleton\s*\{[^}]*animation:\s*none;[^}]*\}/s,
+    );
+  });
+
+  it('keeps literal colour values inside index.css tokens', () => {
+    const literalColour = /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i;
+    for (const file of cssFiles(srcDir)) {
+      if (file === join(srcDir, 'index.css')) continue;
+      expect(readFileSync(file, 'utf8'), file).not.toMatch(literalColour);
+    }
   });
 });

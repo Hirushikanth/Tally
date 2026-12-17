@@ -8,6 +8,7 @@ import { Button } from '@/components/common/Button';
 import { Modal } from '@/components/common/Modal';
 import { QueryErrorState } from '@/components/common/QueryErrorState';
 import { StateMessage } from '@/components/common/StateMessage';
+import { LoadingState, Skeleton } from '@/components/common/Skeleton';
 import { MapIcon } from '@/components/common/icons';
 import { getApiErrorMessage } from '@/api/errors';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
@@ -79,10 +80,27 @@ export function TripsListPage() {
       </div>
 
       {isLoading ? (
-        <div className="trips-list-loading">
-          <div className="spinner spinner-lg" aria-hidden="true" />
-          <span className="sr-only">Loading trips…</span>
-        </div>
+        <LoadingState className="trips-list-loading" label="Loading trips…">
+          <div className="trips-grid">
+            {[0, 1, 2].map((index) => (
+              <div
+                key={index}
+                className="glass trip-card trip-card--skeleton"
+                aria-hidden="true"
+              >
+                <div className="trip-card-top">
+                  <Skeleton className="skeleton-pill trip-skeleton-status" />
+                  <Skeleton className="skeleton-line trip-skeleton-currency" />
+                </div>
+                <Skeleton className="skeleton-line trip-skeleton-title" />
+                <Skeleton className="skeleton-line trip-skeleton-desc" />
+                <div className="trip-card-meta trip-card-meta--skeleton">
+                  <Skeleton className="skeleton-line trip-skeleton-meta" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </LoadingState>
       ) : isError ? (
         <QueryErrorState
           message="We could not load your trips. Check your connection and try again."
