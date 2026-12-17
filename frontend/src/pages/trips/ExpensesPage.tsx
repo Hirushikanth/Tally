@@ -9,7 +9,7 @@ import { Button } from '@/components/common/Button';
 import { QueryErrorState } from '@/components/common/QueryErrorState';
 import { EventDetailsModal } from '@/components/events/EventDetailsModal';
 import { useUIStore } from '@/store/ui.store';
-import { eventTypeLabel, formatDate } from '@/lib/utils';
+import { eventTypeLabel, formatAmount, formatDate } from '@/lib/utils';
 import { categoryColor, normalizeCategoryLabel } from '@/lib/categories';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import type { BusinessEvent } from '@/api/types';
@@ -224,20 +224,34 @@ function EventRow({
     : null;
   const typeLabel = eventTypeLabel(event.type);
   const creator = event.createdBy?.name ?? 'Unknown';
+  const descriptionId = `expense-row-summary-${event.id}`;
+  const summary = [
+    typeLabel,
+    category,
+    event.createdBy?.name ? `recorded by ${event.createdBy.name}` : null,
+    formatDate(event.createdAt),
+    formatAmount(event.amount, currency),
+  ]
+    .filter((part): part is string => Boolean(part))
+    .join(', ');
 
   return (
     <button
       type="button"
       className="expenses-row"
       aria-label={`View details for ${title}`}
+      aria-describedby={descriptionId}
       onClick={(event) => onSelect(event.currentTarget)}
     >
+      <span id={descriptionId} className="sr-only">
+        {summary}
+      </span>
       <span
         className="category-dot expenses-dot"
         style={{ '--c': categoryColor(event.category) } as CSSProperties}
         aria-hidden="true"
       />
-      <span className="expenses-main">
+      <span className="expenses-main" aria-hidden="true">
         <span className="expenses-row-title">{title}</span>
         <span className="expenses-row-meta">
           {category && (
@@ -253,7 +267,7 @@ function EventRow({
           <span>{formatDate(event.createdAt)}</span>
         </span>
       </span>
-      <span className="expenses-row-amount">
+      <span className="expenses-row-amount" aria-hidden="true">
         <MonoAmount value={event.amount} currency={currency} />
       </span>
     </button>

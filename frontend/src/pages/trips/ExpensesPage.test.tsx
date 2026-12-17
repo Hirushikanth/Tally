@@ -9,6 +9,7 @@ import { useAuthStore } from '@/store/auth.store';
 import { useUIStore } from '@/store/ui.store';
 import { mockAuthResponse, mockMember, mockTrip } from '@/test/fixtures';
 import { createTestQueryClient } from '@/test/testUtils';
+import { formatAmount, formatDate } from '@/lib/utils';
 import type { BusinessEvent } from '@/api/types';
 
 vi.mock('@/hooks/useEvents', () => ({
@@ -137,6 +138,106 @@ describe('ExpensesPage', () => {
     expect(screen.getByText('Dinner at the lodge')).toBeInTheDocument();
     expect(screen.getByText('Shared expense')).toBeInTheDocument();
     expect(screen.queryByText('No expenses yet')).not.toBeInTheDocument();
+  });
+
+  it('exposes row metadata as an accessible description for each row', () => {
+    mockedUseTrip.mockReturnValue({
+      data: mockTrip({ id: 't1' }),
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    mockedUseInfiniteEvents.mockReturnValue({
+      data: {
+        pages: [
+          {
+            items: [
+              makeEvent({
+                id: 'e1',
+                createdBy: { id: 'u1', name: 'Alice', email: 'alice@example.com' },
+              }),
+              makeEvent({
+                id: 'e2',
+                type: 'LOAN',
+                notes: 'Cash for fuel',
+                category: null,
+                amount: 2500,
+                createdAt: '2026-07-03T00:00:00.000Z',
+                createdBy: { id: 'u2', name: 'Bob', email: 'bob@example.com' },
+              }),
+            ],
+            page: 1,
+            pageSize: 50,
+            total: 2,
+            totalPages: 1,
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+      isFetchingNextPage: false,
+      hasNextPage: false,
+      fetchNextPage: vi.fn(),
+      refetch: vi.fn(),
+    } as never);
+
+    renderExpensesPage();
+
+    const dinner = screen.getByRole('button', {
+      name: 'View details for Dinner at the lodge',
+    });
+    const fuel = screen.getByRole('button', {
+      name: 'View details for Cash for fuel',
+    });
+
+    const dinnerId = dinner.getAttribute('aria-describedby');
+    const fuelId = fuel.getAttribute('aria-describedby');
+    expect(dinnerId).toBeTruthy();
+    expect(fuelId).toBeTruthy();
+    expect(dinnerId).not.toBe(fuelId);
+
+    const dinnerSummary = document.getElementById(dinnerId!);
+    const fuelSummary = document.getElementById(fuelId!);
+    expect(dinnerSummary).toHaveClass('sr-only');
+    expect(fuelSummary).toHaveClass('sr-only');
+
+    expect(dinnerSummary).toHaveTextContent(
+      [
+        'Shared expense',
+        'Food',
+        'recorded by Alice',
+        formatDate('2026-07-02T00:00:00.000Z'),
+        formatAmount(5000, 'LKR'),
+      ].join(', '),
+    );
+    expect(fuelSummary).toHaveTextContent(
+      [
+        'Loan',
+        'recorded by Bob',
+        formatDate('2026-07-03T00:00:00.000Z'),
+        formatAmount(2500, 'LKR'),
+      ].join(', '),
+    );
+
+    expect(dinner).toHaveAccessibleName('View details for Dinner at the lodge');
+    expect(dinner).toHaveAccessibleDescription(
+      [
+        'Shared expense',
+        'Food',
+        'recorded by Alice',
+        formatDate('2026-07-02T00:00:00.000Z'),
+        formatAmount(5000, 'LKR'),
+      ].join(', '),
+    );
+    expect(fuel).toHaveAccessibleName('View details for Cash for fuel');
+    expect(fuel).toHaveAccessibleDescription(
+      [
+        'Loan',
+        'recorded by Bob',
+        formatDate('2026-07-03T00:00:00.000Z'),
+        formatAmount(2500, 'LKR'),
+      ].join(', '),
+    );
   });
 
   it('shows the empty state when there are no events', () => {
