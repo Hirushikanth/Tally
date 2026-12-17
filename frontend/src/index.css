@@ -28,6 +28,8 @@
   --owed-dim: rgba(46, 111, 115, 0.11);
   --g1: rgba(46, 111, 115, 0.16);
   --g2: rgba(210, 105, 60, 0.15);
+  /* Opaque avatar fill so initials keep AA contrast over coloured chips. */
+  --avatar-bg: #dee8e9;
   --sh: 0 10px 30px rgba(19, 35, 42, 0.08);
   --field-bg: var(--bg);
   --overlay: rgba(5, 8, 10, 0.62);
@@ -111,6 +113,7 @@
   --owed-dim: rgba(127, 179, 184, 0.14);
   --g1: rgba(46, 111, 115, 0.38);
   --g2: rgba(161, 78, 34, 0.3);
+  --avatar-bg: #1b3a40;
   --sh: 0 20px 50px rgba(0, 0, 0, 0.4);
   --overlay: rgba(5, 8, 10, 0.72);
   --focus-ring: rgba(127, 179, 184, 0.22);
@@ -143,6 +146,7 @@
     --owed-dim: rgba(127, 179, 184, 0.14);
     --g1: rgba(46, 111, 115, 0.38);
     --g2: rgba(161, 78, 34, 0.3);
+    --avatar-bg: #1b3a40;
     --sh: 0 20px 50px rgba(0, 0, 0, 0.4);
     --overlay: rgba(5, 8, 10, 0.72);
     --focus-ring: rgba(127, 179, 184, 0.22);
@@ -644,7 +648,7 @@ textarea {
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  background: var(--g1);
+  background: var(--avatar-bg);
   border: 1px solid var(--line);
   font-family: var(--font-sans);
   font-weight: 600;
