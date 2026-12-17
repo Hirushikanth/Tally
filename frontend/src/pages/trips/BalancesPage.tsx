@@ -152,8 +152,8 @@ export function BalancesPage() {
                     to={`/trips/${tripId}/ledger?member=${b.memberId}`}
                     className="glass position-card enter-fade-up"
                     style={{ animationDelay: `${idx * 40}ms` }}
-                    aria-label={`View ledger for ${b.userName}`}
                   >
+                    <span className="sr-only">View ledger for </span>
                     <div className="position-user">
                       <Avatar name={b.userName} size="md" />
                       <div className="position-identity">

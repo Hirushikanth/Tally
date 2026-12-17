@@ -688,6 +688,11 @@ textarea {
   line-height: 1;
 }
 
+/* Decorative initials rendered via CSS so they never pollute control names. */
+.avatar::before {
+  content: attr(data-initials);
+}
+
 .avatar-sm {
   width: 26px;
   height: 26px;

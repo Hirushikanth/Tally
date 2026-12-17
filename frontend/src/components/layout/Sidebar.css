@@ -172,7 +172,8 @@
 
 .sidebar-trip-chip.active .sidebar-trip-meta,
 .more-trip-row.active .sidebar-trip-meta {
-  color: var(--acc);
+  /* --acc-text stays AA on the lightened active row in dark theme. */
+  color: var(--acc-text);
 }
 
 /* Rail footer */

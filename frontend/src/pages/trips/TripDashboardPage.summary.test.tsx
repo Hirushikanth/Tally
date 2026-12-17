@@ -133,7 +133,7 @@ describe('TripDashboardPage summary query', () => {
     const { queryClient } = renderDashboard();
 
     const row = await screen.findByRole('button', {
-      name: 'View details for Dinner at the lodge',
+      name: /View details for.*Dinner at the lodge/,
     });
     expect(mockedGetSummary).toHaveBeenCalledWith('t1');
     expect(mockedGetEvents).not.toHaveBeenCalled();

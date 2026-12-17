@@ -519,9 +519,9 @@ function LatestRow({
     <button
       type="button"
       className="latest-row"
-      aria-label={`View details for ${title}`}
       onClick={(event) => onSelect(event.currentTarget)}
     >
+      <span className="sr-only">View details for </span>
       <span
         className="category-dot latest-dot"
         style={{ '--c': categoryColor(event.category) } as CSSProperties}

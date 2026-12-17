@@ -8,8 +8,11 @@ interface AvatarProps {
 
 export function Avatar({ name, size = 'md', style }: AvatarProps) {
   return (
-    <div className={`avatar avatar-${size}`} title={name} style={style}>
-      {getInitials(name)}
-    </div>
+    <div
+      className={`avatar avatar-${size}`}
+      data-initials={getInitials(name)}
+      title={name}
+      style={style}
+    />
   );
 }

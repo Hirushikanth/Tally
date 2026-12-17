@@ -294,12 +294,12 @@ describe('TripDashboardPage', () => {
       .getByRole('heading', { name: 'Latest' })
       .closest('section') as HTMLElement;
     const expenseRow = within(latestCard).getByRole('button', {
-      name: 'View details for Lunch loan',
+      name: /View details for.*Lunch loan/,
     });
     expect(expenseRow).toHaveTextContent('Loan');
     expect(expenseRow).toHaveTextContent('recorded by Alice');
     const otherRow = within(latestCard).getByRole('button', {
-      name: 'View details for Lunch in Ella',
+      name: /View details for.*Lunch in Ella/,
     });
     expect(otherRow).toHaveTextContent('Food');
     expect(otherRow).toHaveTextContent('paid by Alice');
@@ -342,7 +342,7 @@ describe('TripDashboardPage', () => {
     expect(spentFigure).toHaveTextContent('Rs 2,500');
 
     await user.click(
-      screen.getByRole('button', { name: 'View details for Lunch in Ella' }),
+      screen.getByRole('button', { name: /View details for.*Lunch in Ella/ }),
     );
     expect(
       screen.getByRole('heading', { name: 'Shared expense details' }),
@@ -701,7 +701,7 @@ describe('TripDashboardPage', () => {
     renderDashboard();
 
     await user.click(
-      screen.getByRole('button', { name: 'View details for Lunch in Ella' }),
+      screen.getByRole('button', { name: /View details for.*Lunch in Ella/ }),
     );
     expect(
       screen.getByRole('heading', { name: 'Shared expense details' }),
@@ -732,7 +732,7 @@ describe('TripDashboardPage', () => {
 
     renderDashboard();
     const row = screen.getByRole('button', {
-      name: 'View details for Lunch in Ella',
+      name: /View details for.*Lunch in Ella/,
     });
     await user.click(row);
     await user.click(screen.getByRole('button', { name: 'Refund' }));

@@ -451,7 +451,7 @@ describe('axe accessibility scans', () => {
     const user = userEvent.setup();
     renderRoute('/trips/t1', '/trips/:tripId', <TripDashboardPage />);
     await user.click(
-      screen.getByRole('button', { name: 'View details for Dinner at the lodge' }),
+      screen.getByRole('button', { name: /View details for.*Dinner at the lodge/ }),
     );
     await user.click(screen.getByRole('button', { name: 'Refund' }));
     expect(
@@ -595,7 +595,7 @@ describe('axe accessibility scans', () => {
     const user = userEvent.setup();
     renderRoute('/trips/t1', '/trips/:tripId', <TripDashboardPage />);
     await user.click(
-      screen.getByRole('button', { name: 'View details for Dinner at the lodge' }),
+      screen.getByRole('button', { name: /View details for.*Dinner at the lodge/ }),
     );
     expect(
       screen.getByRole('dialog', { name: 'Shared expense details' }),
