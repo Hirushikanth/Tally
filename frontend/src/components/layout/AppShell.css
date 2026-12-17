@@ -18,6 +18,13 @@
   min-height: 1px;
 }
 
+/* Programmatic focus targets are announced by screen readers without showing
+   a regular keyboard focus ring on the page heading/main landmark. */
+.app-main:focus,
+.app-main h1:focus {
+  outline: none;
+}
+
 @media (max-width: 820px) {
   .app-shell {
     display: block;
