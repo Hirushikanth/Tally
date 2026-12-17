@@ -15,6 +15,10 @@
     {
       "source": "/api/:path*",
       "destination": "https://tally-api-f95d.onrender.com/:path*"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
     }
   ]
 }
