@@ -130,12 +130,6 @@
   color: var(--owed);
 }
 
-.trip-status--settled {
-  background: var(--acc-dim);
-  border-color: var(--acc);
-  color: var(--tx);
-}
-
 .trip-status--archived {
   border-color: var(--line);
   color: var(--tx3);

@@ -317,13 +317,6 @@ legend {
   box-shadow: var(--sh);
 }
 
-.glass-panel {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-card);
-  box-shadow: var(--sh);
-}
-
 /* ============================================================
    BRAND
    ============================================================ */
@@ -729,19 +722,6 @@ textarea {
   color: var(--tx2);
 }
 
-.mono-amount.gold {
-  color: var(--acc);
-}
-
-/* ============================================================
-   DIVIDER
-   ============================================================ */
-
-.divider {
-  height: 1px;
-  background: var(--line);
-}
-
 /* ============================================================
    LOADING SPINNER
    ============================================================ */
@@ -977,33 +957,6 @@ textarea {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--scroll-thumb-hover);
 }
-
-/* ============================================================
-   UTILITY CLASSES
-   ============================================================ */
-
-.text-gold { color: var(--acc); }
-.text-green { color: var(--owed); }
-.text-red { color: var(--owe); }
-.text-mid { color: var(--tx2); }
-.text-low { color: var(--tx3); }
-.text-mono {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-}
-.owe { color: var(--owe); }
-.owed { color: var(--owed); }
-
-.flex { display: flex; }
-.flex-col { flex-direction: column; }
-.items-center { align-items: center; }
-.justify-between { justify-content: space-between; }
-.gap-2 { gap: var(--space-2); }
-.gap-3 { gap: var(--space-3); }
-.gap-4 { gap: var(--space-4); }
-
-.w-full { width: 100%; }
-.mt-auto { margin-top: auto; }
 
 /* ============================================================
    NOTIFICATION TOAST — bottom-centre pill
