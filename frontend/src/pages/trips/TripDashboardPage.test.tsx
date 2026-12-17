@@ -607,6 +607,34 @@ describe('TripDashboardPage', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('returns focus to the originating event row after closing a refund opened from details', async () => {
+    const user = userEvent.setup();
+    mockTripData({ role: 'MEMBER' });
+    mockSummary({
+      recentEvents: [
+        {
+          ...EXPENSE,
+          amount: 100000,
+          refundedTotal: 20000,
+        },
+      ],
+    });
+    mockBalances(0);
+
+    renderDashboard();
+    const row = screen.getByRole('button', {
+      name: 'View details for Lunch in Ella',
+    });
+    await user.click(row);
+    await user.click(screen.getByRole('button', { name: 'Refund' }));
+    expect(
+      screen.getByRole('dialog', { name: 'Record a refund' }),
+    ).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(row).toHaveFocus());
+  });
+
   it('blocks leaving behind a non-zero balance with clear guidance', async () => {
     const user = userEvent.setup();
     mockTripData({ role: 'MEMBER' });

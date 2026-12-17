@@ -54,9 +54,13 @@ beforeEach(() => {
 describe('AppShell keyboard and route focus', () => {
   it('makes the skip-link target focusable and does not focus it on initial load', () => {
     renderShell();
+    const skipLink = screen.getByRole('link', { name: 'Skip to content' });
     const main = document.getElementById('main-content');
+    expect(skipLink).toHaveAttribute('href', '#main-content');
     expect(main).toHaveAttribute('tabindex', '-1');
     expect(document.activeElement).not.toBe(main);
+    main?.focus();
+    expect(main).toHaveFocus();
   });
 
   it('moves focus to the new page heading after a route change', async () => {
