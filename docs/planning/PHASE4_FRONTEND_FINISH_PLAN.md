@@ -1,9 +1,9 @@
 # Tally — Phase 4 Plan: Frontend Finish
 
 > **Repo path:** `docs/planning/PHASE4_FRONTEND_FINISH_PLAN.md`
-> **Status:** Started 2026-12-17 on `feat/phase4-frontend-finish` (branched from `Dev`; do not merge to `main` yet)
+> **Status:** Complete — WP0–WP6 executed 2026-12-17 on `feat/phase4-frontend-finish` (branched from `Dev` `5db76a2`; **not merged** to `Dev` or `main`). Docs closed out 2026-12-17; maintainer real screen-reader/device checks remain pending. See the completion record at the bottom.
 > **Parent plan:** [`FEATURE_READINESS_PLAN.md`](FEATURE_READINESS_PLAN.md) → "Phase 4 — Frontend finish"
-> **Decisions in force:** D7 (keep Paper & Copper / Night Teal; correctness + security before UI breadth; <5 h/week, no fixed deadline)
+> **Decisions in force:** D7 (keep Paper & Copper / Night Teal; correctness + security before UI breadth; <5 h/week, no fixed deadline); D8 (Playwright Chromium Tier 1, real-browser axe, per-platform baselines, manual-only non-committing workflow)
 > **Audience:** the maintainer and any AI agent picking up a work package. Each WP is written to be executable on its own.
 
 ---
@@ -55,7 +55,7 @@ Finish the Paper & Copper / Night Teal design system so every page, modal, and s
 | **Strict CSP** | `script-src 'self'` (no inline scripts), `style-src 'self'` (no `<style>` tags/inline style *elements*), `style-src-attr 'unsafe-inline'` (React `style={{}}` props are allowed), `img-src 'self' data:`, `font-src 'self'`. No CDN fonts/scripts. Any change to the policy must be made identically in `frontend/vercel.json` **and** `frontend/nginx/default.conf.template` (asserted by `frontend/src/lib/csp.test.ts`). | D-series / P1.3A |
 | **State split** | Zustand = client/UI state. TanStack Query = server data. Never store fetched data in Zustand. | ARCHITECTURE §9 |
 | **Write gating** | Role/archived gating lives in `frontend/src/lib/permissions.ts`; backend stays authoritative. Don't re-implement gating ad hoc. | ARCHITECTURE §7 |
-| **Bundle budget** | `check:bundle`: total raw JS warn >550 kB / fail >700 kB; initial gzip warn >130 kB / fail >160 kB. Last recorded: ~534 kB raw, 103.4 kB gzip. Icons = inline SVG components, no icon library. | `frontend/scripts/check-bundle-size.mjs` |
+| **Bundle budget** | `check:bundle`: total raw JS warn >550 kB / fail >700 kB; initial gzip warn >130 kB / fail >160 kB. Last recorded after WP5: 549 kB raw, 103.4 kB gzip. Icons = inline SVG components, no icon library. | `frontend/scripts/check-bundle-size.mjs` |
 | **No design-token drift** | Use semantic tokens from `index.css` (`--tx`, `--tx2`, `--tx3`, `--acc`, `--owe`, `--owed`, `--glass`, `--line`, …). No hard-coded hex in components except the documented theme swatches in `SettingsPage.css`. | FRONTEND_REDESIGN |
 | **Reduced motion** | Global `prefers-reduced-motion` rule in `index.css` must keep working; spinners are the only essential motion. | index.css |
 | **Touch targets** | Interactive controls ≥ 44×44 px on mobile (existing convention). | Sidebar/Modal CSS |
@@ -207,7 +207,7 @@ Add focused behaviour tests where the audit found issues: skip link target focus
 
 - **Deterministic, API-mocked.** Run against the production build served by `vite preview`; intercept `**/api/**` with `page.route` and fixed JSON fixtures. No backend or DB needed; no flakiness from data.
 - **Chromium first.** Add WebKit later if iOS rendering bugs appear (it is the best proxy for Safari).
-- **Baselines generated in CI only** (single OS/fonts) so local machines don't produce diffs. Fonts are self-hosted (Fontsource), which keeps text stable; removing emoji (F-08) removes the other main cross-OS variance.
+- **Baselines are per-platform** (D8): committed under `frontend/e2e/__screenshots__/{linux,darwin}` because font/anti-aliasing rasterization differs by OS. Linux matches the Ubuntu CI runner; macOS matches local development. Fonts are self-hosted (Fontsource); removing emoji (F-08) removed the other main cross-OS variance.
 - **Non-blocking at first.** Visual checks must not gate deploys until they have been stable for several runs.
 
 #### 5.2 Determinism checklist
@@ -268,7 +268,7 @@ CI today runs on pushes to `main` and manual dispatch (not PRs). Add `.github/wo
 
 - Triggers: keep CI merge-gated/on-demand per the maintainer's git preferences — `workflow_dispatch` (input `update_snapshots`) and `push` to `main` with `paths: ['frontend/**']` only if the maintainer approves; no `pull_request` trigger. (Confirm before editing workflows; feature work merges through `Dev`.)
 - Steps: checkout → pnpm/Node 24 setup (match `ci.yml`) → `pnpm install --frozen-lockfile` → `pnpm --filter frontend exec playwright install --with-deps chromium` → `pnpm --filter frontend build` → `pnpm --filter frontend e2e` → upload `playwright-report` and diffs as artifacts.
-- `update_snapshots: true` runs `e2e:update` and commits baselines via a PR/branch (never silently on `main`).
+- `update_snapshots: true` runs `e2e:update` and uploads the generated Linux baselines as an artifact for a human-signed commit; the workflow never commits or pushes snapshots (D8).
 - Mark non-blocking (`continue-on-error: true` or not required by `deploy.yml`) until stable.
 - Keep screenshot count/size in mind (Tier 1 ≈ 50 PNGs). If the repo grows too much, store baselines in Git LFS or reduce widths.
 
@@ -290,17 +290,17 @@ CI today runs on pushes to `main` and manual dispatch (not PRs). Add `.github/wo
 
 ## 6. Definition of done
 
-- [ ] WP1 audit report complete; every Appendix A case has a recorded result; all blocker/major defects fixed and re-tested.
-- [ ] Favicon/branding, copy, and dead-CSS fixes landed (F-01..F-03).
-- [ ] Skip link, route-change focus, toast behaviour, chained-modal focus verified/fixed (F-04, F-06, F-07).
-- [ ] Both themes pass real-browser axe with 0 critical/serious on Tier 1 views.
-- [ ] Contrast pairs in Appendix B measured and recorded; failing tokens adjusted in **both** themes without breaking the owes/owed semantics.
-- [ ] Reduced-motion verified (no animation; chart bars and amounts visible).
-- [ ] Mobile widths 360/390 reviewed: no horizontal scroll, no clipped controls, modals usable with the on-screen keyboard.
-- [ ] Axe unit coverage extended per WP4; coverage thresholds not lowered.
-- [ ] Playwright Tier 1 in repo + CI workflow (non-blocking), baselines generated in CI.
-- [ ] `pnpm lint`, `pnpm --filter frontend test`, `test:coverage`, `build`, `check:bundle` green; bundle within budget.
-- [ ] Docs updated (WP6); no claims of live verification.
+- [x] WP1 audit report complete; every Appendix A case has a recorded result; all blocker/major defects fixed and re-tested (automated/emulated 28/29 PASS, 0 FAIL/PARTIAL; maintainer SR/device cases pending).
+- [x] Favicon/branding, copy, and dead-CSS fixes landed (F-01..F-03).
+- [x] Skip link, route-change focus, toast behaviour, chained-modal focus verified/fixed (F-04, F-06, F-07).
+- [x] Both themes pass real-browser axe with 0 critical/serious on Tier 1 views (64 view states).
+- [x] Contrast pairs in Appendix B measured and recorded; failing tokens adjusted in **both** themes without breaking the owes/owed semantics.
+- [x] Reduced-motion verified (no animation; chart bars and amounts visible).
+- [x] Mobile widths 360/390 reviewed: no horizontal scroll, no clipped controls, modals usable with the on-screen keyboard (emulated; real-device checks pending maintainer).
+- [x] Axe unit coverage extended per WP4; coverage thresholds not lowered.
+- [ ] Playwright Tier 1 in repo + CI workflow (non-blocking), baselines generated in CI — repo/suite/64×2 per-platform baselines and manual-only workflow landed; Linux baselines generated and verified in the matching Playwright Ubuntu container locally, but the GitHub workflow has not been dispatched because it must exist on `main` (left untouched). See completion record.
+- [x] `pnpm lint`, `pnpm --filter frontend test`, `test:coverage`, `build`, `check:bundle` green; bundle within budget (549 kB raw / 103.4 kB gzip).
+- [x] Docs updated (WP6); no claims of live verification.
 
 ---
 
@@ -453,4 +453,109 @@ Fix policy: change the minimum number of tokens; keep hue families; re-run the f
 | WP6 Docs | 3 | Must |
 | **Total** | **≈ 49 h** | |
 
-*Completion record: (to be filled in when the phase ends — shipped items, deferred items, local evidence, links to the manual report.)*
+## Completion record (2026-12-17)
+
+Executed on `feat/phase4-frontend-finish` from `Dev` at `5db76a2`; latest
+verified code HEAD `eac917f` (plus this docs close-out commit). Not merged to
+`Dev` or `main`; no live/deployed verification was performed.
+
+### What shipped
+
+- **WP0 — Baseline and hygiene:** baseline recorded under Node 24 (41 files /
+  271 tests; 94.82/91.45/95.38/96.38 coverage; 534 kB raw / 103.4 kB gzip);
+  manual-test artifacts created in `docs/testing/manual/phase-4/`; seed trips
+  and accounts documented in the manual plan/report.
+- **WP1 — Manual accessibility and visual audit:** automated Playwright
+  Chromium/axe audit plus manual plan covering 29 Appendix A cases. Initial
+  audit found KB-01/05/10/11/12 failures, VC-01 contrast defect F-16, VC-11
+  branding failure, and confirmed F-01/F-04/F-05/F-06/F-07; F-15 reduced motion
+  PASS. Logged in
+  [MANUAL_TEST_REPORT.md](../testing/manual/phase-4/MANUAL_TEST_REPORT.md) and
+  [FIX_PLAN.md](../testing/manual/phase-4/FIX_PLAN.md).
+- **WP2 — Quick wins and audit fixes:** F-01 branded favicon + synced
+  `theme-color` + removed `icons.svg`; F-02 currency-neutral chart copy; F-03
+  dead CSS removal; F-04 alert toast role/8 s error duration/pause on
+  hover/focus + explicit dismiss; F-05 minimal drag-safe overlay close + body
+  scroll lock; F-06 chained-modal focus restore; F-07 focusable skip target +
+  route-change focus/heading; F-09 `viewport-fit=cover` + safe-area insets;
+  F-16 opaque avatar background token.
+- **Post-audit fixes:** fresh full execution found and fixed N-01 (initial
+  Shift+Tab modal escape), N-02 (focus loss after failed async submit), N-03
+  (dark event-details amount contrast → 7.25:1), N-04 (expense row accessible
+  description), N-05 (unique settle action names), N-06 (auth inline link
+  44 px targets), N-08 (`theme-color` follows app theme), SR-02 (background
+  `inert`/hidden from AX while dialogs open). N-07 (844×390 landscape desktop
+  rail) accepted as observation pending real-device review. Final automated
+  plan run: **28/29 PASS, 0 FAIL, 0 PARTIAL**, 86 axe scans 0 violations.
+- **WP3 — Design-system consistency:** shared `useDialog` hook used by `Modal`
+  and the Sidebar More sheet (`d6115b4`); inline SVG icon set + `StateMessage`
+  replacing functional emoji and dead `categoryIcon`, category option labels
+  plain text (`5f1805e`); accessible **More actions** `ActionMenu` with Add
+  expense as sole primary, separated Archive/Leave danger items on the
+  dashboard, and the available secondary actions on expenses (`4b9a228`);
+  token sweep + `Skeleton`/`LoadingState` skeletons
+  (`14eb95b`, heading width `3f1dde8`); `System` theme option (`cca7ba7`).
+- **WP4 — Automated a11y coverage expansion:** expanded jsdom axe suite to 37
+  axe cases/scans (+ focused behaviour tests) covering register,
+  forgot-password steps, settings (incl. System), new-trip/loan/record-payment/
+  add-member/event-details dialogs, action menus, More sheet, empty/error
+  states, and archived banners (`7206701`).
+- **WP5 — Playwright Tier 1 visual regression + real-browser axe:** added
+  `@playwright/test@1.66.0` and `@axe-core/playwright@4.14.1`, scripts `e2e`,
+  `e2e:update`, `e2e:a11y`; deterministic API-mocked fixtures, fixed clock,
+  auth/theme seeding, 390/820/1440 × light/dark projects; 64 captured view
+  states (9 pages, 2 modals, mobile More sheet); real-browser axe on the same
+  64 states with WCAG 2.0/2.1/2.2 A/AA tags, 0 critical/serious, no disabled
+  rules. Fixed real-axe findings in `77e3024` (`label-content-name-mismatch` on
+  avatars/trip rows/balance cards accessible names; dark More-sheet active-trip
+  meta contrast). Committed 64 Linux + 64 macOS baselines (~18 MB) under
+  `frontend/e2e/__screenshots__/{linux,darwin}` and added manual-only
+  `.github/workflows/visual.yml` (`workflow_dispatch`, `update_snapshots`,
+  `contents: read`, uploads artifacts, never commits). Recorded as
+  [D8](../DECISIONS.md).
+- **WP6 — Documentation close-out:** updated
+  [FRONTEND_REDESIGN.md](FRONTEND_REDESIGN.md),
+  [docs/README.md](../README.md), [PROJECT_CONTEXT.md](../architecture/PROJECT_CONTEXT.md),
+  [ARCHITECTURE.md](../architecture/ARCHITECTURE.md),
+  [DECISIONS.md](../DECISIONS.md) (D8 + Phase 4 notes),
+  [RELEASE_CHECKLIST.md](../operations/RELEASE_CHECKLIST.md), [CONTRIBUTING.md](../../CONTRIBUTING.md),
+  and the Phase 4 manual-test README/FIX_PLAN/report.
+
+### Local evidence (2026-12-17, Node 24)
+
+- `pnpm lint` — pass.
+- `pnpm --filter frontend test` — **53 files / 391 tests** pass.
+- `pnpm --filter frontend test:coverage` — **94.19% statements / 89.82%
+  branches / 97.16% functions / 96.6% lines** (thresholds 40/40/40/30).
+- `pnpm --filter frontend build` — pass.
+- `pnpm --filter frontend check:bundle` — pass, **549 kB raw / 103.4 kB gzip**
+  (warn 550 kB/130 kB gzip; fail 700 kB/160 kB gzip).
+- `pnpm install --frozen-lockfile` — pass.
+- `pnpm --filter frontend e2e` — **128 passed, 16 skipped** on macOS against
+  `darwin/` baselines, and **128 passed, 16 skipped** inside
+  `mcr.microsoft.com/playwright:v1.66.0-noble` against `linux/` baselines.
+- Real-browser axe — 64 Tier 1 view states, 0 critical/serious in both themes.
+- Automated manual-plan execution — 28/29 PASS (0 FAIL, 0 PARTIAL); 86
+  real-browser axe scans 0 violations. Maintainer human/device cases pending.
+
+### Deferred / not performed
+
+- **Maintainer manual cases:** SR-01–SR-05 real screen reader, VC-07 real
+  phone, VC-08/F-09 real notched landscape device, VC-09 real iOS Safari,
+  optional VC-12 Windows forced-colors; N-07 real-device confirmation.
+- **GitHub workflow dispatch:** `.github/workflows/visual.yml` was committed
+  but could not be dispatched because GitHub requires the workflow to exist on
+  the default branch (`main`) and `main` was intentionally untouched. Linux
+  baselines were generated and verified locally in the matching Playwright
+  Ubuntu container; confirm workflow run/artifact upload after merge.
+- **WP5 Tier 2 (Could):** extra widths 360/768/1024, empty/error/loading states,
+  remaining modals, forgot-password steps, expenses page, long-name fixture.
+  `ExpensesPage` keeps the older `aria-label="View details for …"` pattern and
+  should be checked if added to `wcag21a` real-browser scans.
+- **Optional trip-list spend/count summary endpoint:** dashboard summary
+  endpoint landed in Phase 3; trip-card spend/count summaries remain deferred.
+- **Minor logged observations:** password toggle exposes state via changing
+  name only (no `aria-pressed`); light `--tx3` on blended `--acc-dim` measured
+  4.43:1 but was not observed on a failing rendered element in axe.
+- **Not separately recorded:** deliberate CSS-change diff mutation check;
+  live/deployed verification (Neon/Render/Vercel).

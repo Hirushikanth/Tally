@@ -26,16 +26,18 @@ terminology; the core references above describe current behavior.
 | [Production Hardening](planning/PRODUCTION_HARDENING.md) | Historical record — hardening phases H1–H11, audits, and verification records |
 | [Frontend Redesign](planning/FRONTEND_REDESIGN.md) | Design system record — Paper & Copper / Night Teal decisions, accessibility coverage, and follow-up backlog |
 | [v1.1 Readiness Remediation Plan](planning/FEATURE_READINESS_PLAN.md) | Phase 0 decisions and Phase 1–5 correctness, security, documentation, product-surface, and launch-readiness plan |
-| [Phase 2 Documentation Reconciliation Plan](planning/PHASE2_DOCUMENTATION_PLAN.md) | Executed 2026-12-16 — baseline drift audit, work packages, verification, and acceptance mapping |
-| [Phase 3 Product Surface Plan](planning/PHASE3_PRODUCT_SURFACE_PLAN.md) | Executed 2026-12-16 — archive/leave UI, refund/adjustment UI, read-path indexes, trip summary, shared share-resolution vectors; implemented and locally verified on `feat/phase3-product-surface` (uncommitted), manual smoke/live checks pending |
+| [Phase 2 Documentation Reconciliation Plan](planning/PHASE2_DOCUMENTATION_PLAN.md) | Executed 2026-12-16 — baseline drift audit, work packages, verification, and acceptance mapping; merged into `Dev` (`554dad4`) |
+| [Phase 3 Product Surface Plan](planning/PHASE3_PRODUCT_SURFACE_PLAN.md) | Executed 2026-12-16/17 — archive/leave UI, refund/adjustment UI, read-path indexes, trip summary, shared share-resolution vectors; merged into `Dev` (`5db76a2`); local verification passed, live checks pending |
+| [Phase 4 Frontend Finish Plan](planning/PHASE4_FRONTEND_FINISH_PLAN.md) | Executed 2026-12-17 — manual a11y audit, audit fixes, design-system consistency, expanded axe coverage, Playwright Tier 1 visual/real-browser axe regression, WP6 docs close-out; complete on `feat/phase4-frontend-finish` (not merged); maintainer screen-reader/device checks pending |
 
-Status: Phase 0 decisions are resolved and the v1.1 Phase 1 remediation is
-implemented in code (D1–D6; local manual verification passed on 2026-12-16,
-not live production checks). Phase 2 documentation reconciliation is complete
-on `docs/phase2-documentation-reconciliation` (pending merge). Phase 3 product
-surface is implemented locally on `feat/phase3-product-surface` (uncommitted);
-automated verification passed locally on 2026-12-16, while manual browser smoke
-and live/release checks remain pending. Phases 4–5 remain open.
+Status: Phase 0 decisions are resolved. The v1.1 Phase 1 remediation is
+implemented (D1–D6; local manual verification passed on 2026-12-16, not live
+production checks) and merged into `Dev` (`45bfe53`). Phase 2 documentation
+reconciliation (`554dad4`) and Phase 3 product surface (`5db76a2`) are merged
+into `Dev` and are not yet advanced to `main`. Phase 4 frontend finish is
+complete on `feat/phase4-frontend-finish` (WP0–WP6; local automated verification
+passed on 2026-12-17, not live checks; maintainer screen-reader and real-device
+checks remain pending; not merged). Phase 5 launch readiness remains open.
 
 ## Testing & QA
 

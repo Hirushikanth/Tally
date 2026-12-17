@@ -28,9 +28,27 @@ database — never a shared, staging, or production database.
   bundle 539 kB raw / 103.4 kB gzip. N-07 (844×390 desktop rail) accepted
   pending real-device review. Only VC-09 (real iOS Safari) plus real
   screen-reader/device checks remain pending maintainer.
+- **Status (2026-12-17, WP0–WP6 complete on `feat/phase4-frontend-finish`,
+  HEAD `eac917f` + docs commit):** automated audit, WP2 fixes, post-audit fixes
+  (N-01–N-06, N-08, SR-02), WP3 design-system consistency, WP4 expanded axe
+  coverage, and WP5 Tier 1 Playwright visual/real-browser axe regression are
+  complete. Automated verdict remains **PASS — 28/29 cases pass, 0 FAIL,
+  0 PARTIAL**; WP5 real-browser axe passes **64 Tier 1 view states with
+  0 critical/serious** in both themes; Playwright full suite **128 passed /
+  16 skipped** on macOS and in the Playwright Linux container. Maintainer
+  screen-reader (SR-01–SR-05), real-phone (VC-07), notched-landscape (VC-08 /
+  F-09), and real iOS Safari (VC-09) cases remain pending; N-07 accepted
+  pending real-device review.
+- **WP5/close-out gates (Node 24):** frontend **53 files / 391 tests**;
+  coverage **94.19% statements / 89.82% branches / 97.16% functions / 96.6%
+  lines**; build pass; bundle **549 kB raw / 103.4 kB gzip** (warn thresholds
+  550 kB raw / 130 kB gzip); `pnpm lint` pass. Playwright baselines committed
+  for Linux (`linux/`, canonical CI) and macOS (`darwin/`) — 64 view states per
+  platform; `.github/workflows/visual.yml` is manual-only and not yet
+  dispatched on GitHub (requires workflow on `main`).
 - **Build under test:** `feat/phase4-frontend-finish` (branched from `Dev` at
-  `5db76a2`; latest verified HEAD `617f544`).
-- **Automated baseline (Node 24):** frontend 41 files / 271 tests, lint,
+  `5db76a2`; latest verified HEAD `eac917f`, plus WP6 docs commit).
+- **Automated baseline (WP0, Node 24):** frontend 41 files / 271 tests, lint,
   build and bundle check pass (total JS 534 kB raw, initial-load 103.4 kB
   gzip); coverage 94.82% statements / 91.45% branches / 95.38% functions /
   96.38% lines.
@@ -41,7 +59,7 @@ database — never a shared, staging, or production database.
 |---|---|
 | [MANUAL_TEST_PLAN.md](MANUAL_TEST_PLAN.md) | Setup/seed procedure and the 29 Appendix A cases (KB-01–KB-12, SR-01–SR-05, VC-01–VC-12) |
 | [MANUAL_TEST_REPORT.md](MANUAL_TEST_REPORT.md) | Results, environment, automated evidence notes, pending human cases, and re-test log |
-| [FIX_PLAN.md](FIX_PLAN.md) | Prioritised defects mapped to WP2/WP3 fixes and decisions |
+| [FIX_PLAN.md](FIX_PLAN.md) | Prioritised defects mapped to WP2–WP5 fixes and recorded decisions |
 
 ## Related
 

@@ -4,7 +4,7 @@ import { projectMatrix, VIEW_CASES } from './fixtures/views';
 /**
  * Tier 1 Playwright visual regression matrix (API-mocked production build).
  * Projects are `{theme}-{width}`; snapshots live in
- * `e2e/__screenshots__/{projectName}/{view}.png` (no platform suffix).
+ * `e2e/__screenshots__/{platform}/{projectName}/{view}.png` (per-platform).
  */
 test.describe('Tier 1 visual snapshots', () => {
   for (const view of VIEW_CASES) {

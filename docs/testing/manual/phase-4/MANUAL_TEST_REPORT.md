@@ -221,3 +221,38 @@ build pass; bundle **539 kB raw / 103.4 kB gzip** initial load.
 0 FAIL, 0 PARTIAL; VC-09 pending maintainer. Also pending maintainer: real
 screen-reader run for SR-01–SR-05, real phone for VC-07, real notched
 landscape device for VC-08, and optional real Windows forced-colors for VC-12.
+
+### 2026-12-17 — WP3/WP4/WP5 close-out verification (HEAD `eac917f`)
+
+Local verification after the WP3 design-system consistency work, WP4 expanded
+axe coverage, and WP5 Tier 1 Playwright suite/baselines (docs-only WP6 commit
+followed; dev servers stopped):
+
+- **Gates (Node 24):** `pnpm lint` pass; frontend **53 files / 391 tests**;
+  coverage **94.19% statements / 89.82% branches / 97.16% functions / 96.6%
+  lines** (thresholds 40/40/40/30); `pnpm --filter frontend build` pass;
+  `check:bundle` pass — **549 kB raw / 103.4 kB gzip** (warn 550/130, fail
+  700/160). `pnpm install --frozen-lockfile` pass.
+- **WP4 jsdom axe:** expanded to 37 axe cases/scans covering register,
+  forgot-password steps, settings (light/dark/System), new-trip, loan, record
+  payment, add-member, event-details, mobile More sheet, empty/error states,
+  archived banners, and action menus; 0 critical/serious.
+- **WP5 Tier 1 real-browser axe:** **64 view states** (9 pages × 3 widths ×
+  2 themes, 2 modals × 2 widths × 2 themes, mobile More sheet × 2 themes)
+  scanned with `@axe-core/playwright` (`wcag2a`, `wcag2aa`, `wcag21a`,
+  `wcag21aa`, `wcag22aa`, no disabled rules) — **0 critical/serious** in both
+  themes. The initial run found `label-content-name-mismatch` (avatar/trip
+  rows/balance cards) and dark More-sheet active-trip meta contrast; fixed in
+  `77e3024`.
+- **WP5 Playwright:** `pnpm --filter frontend e2e` — **128 passed, 16 skipped**
+  on macOS against committed `darwin/` baselines, and **128 passed, 16 skipped**
+  inside `mcr.microsoft.com/playwright:v1.66.0-noble` against committed
+  `linux/` baselines. 64 baselines per platform (~18 MB total, 128 PNGs).
+  `.github/workflows/visual.yml` is manual-only `workflow_dispatch` and has not
+  been dispatched on GitHub (GitHub requires the workflow on the default branch
+  `main`, which was not touched); Linux baselines were generated and verified
+  in the matching Ubuntu container locally.
+- **Still pending (maintainer):** SR-01–SR-05 real screen reader, VC-07 real
+  phone, VC-08/F-09 real notched landscape device, VC-09 real iOS Safari,
+  optional VC-12 Windows forced-colors; N-07 landscape desktop rail pending
+  real-device review. No live/deployed verification was performed.

@@ -10,9 +10,12 @@
 ## Design system decisions
 
 - **Themes:** Paper & Copper is the light base; Night Teal is applied through
-  `document.documentElement.dataset.theme`. An explicit choice is stored in
-  `localStorage` under `tally-theme`; first visits follow the OS preference via
-  a prepaint script in `frontend/index.html` to avoid a flash.
+  `document.documentElement.dataset.theme`. The preference stored in
+  `localStorage` under `tally-theme` is `light`, `dark`, or `system`; first
+  visits (no stored key) and `system` follow the OS preference. The same-origin
+  prepaint script `/theme-init.js` applies the resolved theme before first
+  paint to avoid a flash, and a single `theme-color` meta is kept in sync with
+  the resolved app theme (not the OS media query).
 - **Tokens:** Semantic CSS variables in `frontend/src/index.css` cover
   surfaces, ink, copper accent, owed/owe status colours, chart/category colours,
   radii, typography, focus rings, scrollbars and native `color-scheme`. Legacy
@@ -40,32 +43,86 @@
 - **Navigation & states:** Existing routes, validation, accounting semantics and
   modal focus-trap / Escape / focus-restore behaviour were preserved. Sidebar
   rail and mobile bottom nav + More sheet remain route-driven.
-- **Accessibility:** Skip link, visible focus rings, `aria-pressed` chips/tabs,
-  labelled dialogs, toast live region, reduced-motion handling and axe scans
-  for login, trips, overview, expenses, balances, settle up, ledger and the
-  add-expense dialog are part of the test suite.
+- **Shared UI primitives:** Dialogs and the mobile More sheet share the
+  `useDialog` hook (focus trap, Escape for the topmost dialog, body scroll lock,
+  drag-safe overlay dismissal, background `inert`, focus restore). Empty/error
+  states use shared inline-SVG icons and `StateMessage` (no emoji as functional
+  UI); `Skeleton`/`LoadingState` cover initial card/chart/list loading;
+  `ActionMenu` provides progressive action menus with roving focus, Escape,
+  and danger separation. Presentation styles use tokens rather than inline
+  `style={{}}`; dynamic CSS custom properties remain where intentional.
+- **Action hierarchy:** `Add expense` is the sole primary action on the
+  dashboard and expenses page. Secondary actions live in the accessible
+  **More actions** menu: on the dashboard, `Loan`, `Record payment`,
+  `Add member`, and `Adjust balances`; on the expenses page, `Loan`,
+  `Record payment`, and `Adjust balances` when permitted. Destructive
+  `Archive trip`/`Leave trip` items are separated and styled as danger.
+  `frontend/src/lib/permissions.ts` remains the sole client-side
+  role/archived gate; the backend stays authoritative.
+- **Accessibility:** Skip link (with focusable `main` target), visible focus
+  rings, route-change focus/heading management, `aria-pressed` chips/tabs,
+  labelled dialogs/sheets with background `inert`, pausable toast live regions,
+  reduced-motion handling, and expanded jsdom axe scans are part of the test
+  suite. WP5 adds API-mocked Playwright Chromium visual regression plus
+  real-browser `@axe-core/playwright` scans (WCAG 2 A/AA) on Tier 1 views in
+  both themes, covering colour contrast and dark-theme issues that jsdom cannot.
 
 ---
 
-## Follow-up backlog
+## Completed follow-up items (Phase 4, 2026-12-17)
 
-1. **Read-only backend summary endpoint**
-   - Add a read-only aggregate endpoint for trip-list spend/count summaries and
-     overview totals so the frontend no longer fetches all event pages or
-     relies on `_count` for display totals.
-   - Include per-trip shared spend, member count, event count and optionally
-     last activity; keep balances/suggestions on the existing ledger endpoints.
-2. **Visual regression and screenshot checks**
-   - Add browser-level screenshot snapshots (for example Playwright) for both
-     themes at ~360, 390, 768, 820, 1024 and 1440px, covering trip cards, chart,
-     expenses, balances, settle up, ledger, auth and open modals.
-   - Automated axe scans cover structural a11y; visual/manual checks are still
-     needed for colour contrast and layout polish across themes.
-3. **Known limitations**
-   - Trip cards intentionally omit spend totals until the summary endpoint
-     exists.
+- **Visual regression and real-browser a11y:** Tier 1 Playwright Chromium
+  suite (`frontend/e2e/`) with API mocks, fixed clock, reduced motion, three
+  widths (390/820/1440), both themes, and 64 captured view states; real-browser
+  axe on the same states passes with 0 critical/serious violations in both
+  themes. Platform-suffixed baselines (`linux/` for Ubuntu CI, `darwin/` for
+  local macOS) are committed, and `.github/workflows/visual.yml` is a
+  manual-only `workflow_dispatch` workflow that uploads artifacts without
+  committing snapshots (D8).
+- **Safe-area / edge-to-edge prerequisite:** `viewport-fit=cover` is set in
+  `frontend/index.html` and safe-area insets are applied to app main, bottom
+  nav, More sheet, modals, and toasts (F-09); real notched-device verification
+  remains a maintainer check.
+- **Icons, state components, dialogs, skeletons, and System theme:** removed
+  emoji-as-icons and dead `categoryIcon`, replaced inline presentation styles,
+  added the shared `useDialog`/`StateMessage`/`ActionMenu`/`Skeleton`
+  primitives and the third `System` theme option (`light`/`dark`/`system`).
+- **Dashboard overview summary endpoint:** Phase 3 added the read-only
+  `GET /trips/:tripId/summary` endpoint and dashboard adoption, removing the
+  dashboard event-page fan-out.
+
+---
+
+## Remaining backlog
+
+1. **Trip-list spend/count summaries**
+   - Optional extension of the read-only summary work: aggregate per-trip
+     spend, member count, event count, and optionally last activity for trip
+     cards so they no longer rely on `_count` or omit spend totals.
+   - Keep balances/suggestions on the existing ledger endpoints.
+2. **Visual regression Tier 2 (deferred, Could)**
+   - Extend Playwright coverage to 360/768/1024 widths, empty/error/loading
+     states, remaining modals, forgot-password steps, expenses page, and
+     long-name fixtures.
+   - `ExpensesPage` still uses the older `aria-label="View details for …"`
+     pattern; it is not in the Tier 1 axe matrix and may hit
+     `label-content-name-mismatch` if added under `wcag21a`.
+   - Dispatch `.github/workflows/visual.yml` on GitHub after the workflow
+     exists on the default branch (`main`) and confirm artifact upload; Linux
+     baselines were generated and verified in the matching Playwright Ubuntu
+     container locally (D8).
+3. **Deferred polish**
+   - Password visibility toggle exposes state via its changing name only (no
+     `aria-pressed`); logged as a minor observation, not changed.
+   - Maintainer real screen-reader, real-phone, notched-landscape, and real
+     iOS Safari checks remain pending; Windows forced-colors was a quick-look
+     pass only.
+4. **Known limitations**
+   - Trip cards intentionally omit spend totals until a trip-list summary
+     endpoint exists.
    - Category colours are decorative; the real palette values live in theme
      tokens / Settings swatches.
-   - Safe-area insets are authored in CSS (`env(safe-area-inset-*)`); full
-     edge-to-edge mobile support depends on adding `viewport-fit=cover` when
-     the app is shipped as an installed/PWA experience.
+   - PWA/installable-app work remains out of scope; only the
+     `viewport-fit=cover` prerequisite and safe-area insets are in place.
+   - Visual baselines are per-platform (Linux CI + macOS local) because font
+     and anti-aliasing rasterization differs between operating systems.

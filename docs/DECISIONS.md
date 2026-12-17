@@ -15,6 +15,7 @@ and consequences.
 | D5 | Refund integrity: allowed sources and caps | Accepted — 2026-12-16 |
 | D6 | Recovery flow and enumeration posture | Accepted — 2026-12-16 |
 | D7 | Product scope and design direction | Accepted — 2026-12-16 |
+| D8 | Visual regression and real-browser a11y approach | Accepted — 2026-12-17 |
 
 ---
 
@@ -355,9 +356,123 @@ recorded in [FRONTEND_REDESIGN.md](planning/FRONTEND_REDESIGN.md).
 
 ---
 
+## D8 — Visual regression and real-browser a11y approach
+
+- **Status:** Accepted — 2026-12-17
+- **Area:** Frontend regression testing, accessibility evidence, baseline
+  ownership, CI workflows
+
+### Context
+
+Phase 4 needed a deterministic visual safety net and real-browser
+accessibility checks that cover computed colour contrast and both themes —
+neither is meaningful in jsdom axe scans. The repo's CI is merge-gated and
+on-demand (`main` pushes and `workflow_dispatch` only), commits must remain
+SSH-signed and human-authored with no bot attribution, and Playwright
+baselines can differ between operating systems because of font and
+anti-aliasing rasterization. GitHub also rejects dispatching a
+`workflow_dispatch` workflow that does not yet exist on the default branch
+(`main`), and `main` was intentionally left untouched during Phase 4.
+
+### Decision
+
+1. **Use Playwright Chromium, API-mocked.** Add `@playwright/test` and
+   `@axe-core/playwright` (dev-only). Tests run against the production build
+   served by `vite preview`; every `/api/**` request is routed with deterministic
+   fixtures and any unmocked API request fails the test. Auth/theme
+   `localStorage`, fixed clock, locale/timezone, reduced motion, and disabled
+   animations keep captures deterministic. No backend or database is required.
+2. **Tier 1 matrix first.** Three widths (390, 820, 1440) × both themes across
+   9 core pages, 2 modals (390/1440), and the mobile More sheet at 390 = 64
+   captured view states. Tier 2 (extra widths/states/views) stays deferred.
+3. **Real-browser axe on the same matrix.** Run `@axe-core/playwright` with
+   WCAG 2.0/2.1/2.2 A/AA tags on every Tier 1 view state in both themes, failing
+   on critical/serious impact with no disabled rules. Findings are fixed by
+   adjusting accessible names/tokens, never by suppressing rules.
+4. **Per-platform baselines committed by a human.** Baselines live under
+   `frontend/e2e/__screenshots__/{platform}/{projectName}/{arg}.png`: `linux/`
+   is canonical for the Ubuntu CI runner and `darwin/` supports local macOS
+   development. Using `maxDiffPixelRatio: 0.002` with per-platform sets avoids
+   weakening the threshold for cross-OS font rasterization. Intentional visual
+   changes update both sets in a signed commit.
+5. **Manual-only CI workflow that never commits.** `.github/workflows/visual.yml`
+   uses `workflow_dispatch` only (input `update_snapshots`), `permissions:
+   contents: read`, and is non-blocking (separate workflow, not required by
+   deploy). With `update_snapshots: true`, it runs `e2e:update` and uploads the
+   generated Linux baselines as an artifact for a human-signed commit; normal
+   runs execute `e2e` and upload the HTML report, diffs, and traces. It never
+   commits or pushes snapshots.
+6. **Local Linux-container generation pending workflow dispatch.** Because the
+   workflow could not be dispatched until it exists on `main`, Linux baselines
+   were generated locally in `mcr.microsoft.com/playwright:v1.66.0-noble` and
+   verified there; macOS baselines were generated locally. Both runs passed
+   (128 passed / 16 skipped). Dispatching the workflow on GitHub remains a
+   post-merge verification item.
+
+### Consequences
+
+- `pnpm --filter frontend e2e` passes on macOS against `darwin/` and inside
+  the Playwright Linux container against `linux/`; 64 visual baselines are
+  stored per platform (128 PNGs, roughly 18 MB total).
+- Ad-hoc local `e2e:update` only regenerates the current OS's baselines; Linux
+  refresh should use the workflow artifact once dispatchable. Both platform sets
+  must be updated together for intentional visual changes.
+- The workflow is non-blocking and cannot be triggered on PRs/feature branches
+  until it exists on `main`; CI time and repo size stay bounded to Tier 1.
+- `ExpensesPage` is outside Tier 1 and retains an older aria-label pattern; it
+  should be checked if added to real-browser `wcag21a` scans later.
+
+---
+
+## Phase 4 implementation notes (non-ADR)
+
+These notes record durable Phase 4 implementation choices without renumbering
+D1–D8; see the
+[Phase 4 Frontend Finish Plan](planning/PHASE4_FRONTEND_FINISH_PLAN.md) for the
+full completion record.
+
+- **F-05 shared dialog behaviour.** `frontend/src/hooks/useDialog.ts` is used by
+  both `Modal` and the Sidebar More sheet for focus trapping, topmost-dialog
+  Escape, body scroll lock, drag-safe overlay dismissal, focus restore, and
+  background `inert` registration (`617f544`, `d6115b4`).
+- **F-08 / F-13 shared state, icons, and token cleanup.**
+  `frontend/src/components/common/icons/` provides inline SVG icons
+  (`aria-hidden`, `currentColor`); `StateMessage` drives empty/error states;
+  functional emoji and dead `categoryIcon` were removed; category `<option>`
+  labels are plain text; hard-coded inline presentation styles moved to
+  token-driven classes (`5f1805e`, `14eb95b`).
+- **F-10 action hierarchy.** `Add expense` is the sole primary action on the
+  dashboard and expenses page; secondary actions are in an accessible
+  `ActionMenu` labelled **More actions** (trigger, menu roles, roving/arrow-key
+  handling, Escape, focus restore). The dashboard menu carries `Loan`,
+  `Record payment`, `Add member`, and `Adjust balances`, with `Archive trip` /
+  `Leave trip` separated as danger items; the expenses menu carries its
+  available `Loan`, `Record payment`, and `Adjust balances` actions.
+  `permissions.ts` remains the sole client-side gate; backend authorization is
+  unchanged (`4b9a228`).
+- **F-12 loading skeletons.** `Skeleton`/`LoadingState` replace spinner-only
+  initial loading on trips, dashboard/chart, expenses, balances, and ledger
+  with a single polite status label and `aria-hidden` shapes; reduced-motion
+  still applies (`14eb95b`, `3f1dde8`).
+- **F-14 System theme option.** `ThemePreference` is `light | dark | system`;
+  first visits and `system` follow `prefers-color-scheme` (with live OS-change
+  following while `system` is selected), Settings exposes the third option, and
+  the prepaint script treats `system`/missing/invalid values as OS-following
+  (`cca7ba7`).
+- **Post-audit accessibility fixes.** N-01–N-06/N-08 and SR-02 were fixed in
+  signed commits `07be6b3`, `d8f9f6f`, `d465d03`, `72a3463`, `603b8ab`,
+  `2d38250`, `43c7644`, and `617f544`; N-07 (844×390 landscape shows the
+  desktop rail) was accepted as an observation pending real-device review.
+  WP5 real-browser axe findings (`label-content-name-mismatch` on avatar/trip
+  rows/balance cards and dark More-sheet active-trip meta contrast) were fixed
+  in `77e3024`. Password-toggle `aria-pressed` remains a logged minor
+  observation.
+
+---
+
 ## Decisions that diverged from the original plan
 
-D1–D7 record the accepted decisions. The remaining Phase 1 pivots from the
+D1–D8 record the accepted decisions. The remaining Phase 1 pivots from the
 original plan, with evidence:
 
 - **P1.1 Recovery hardening (D6):** require the complete stored-answer set
