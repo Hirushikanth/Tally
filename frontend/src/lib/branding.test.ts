@@ -95,6 +95,22 @@ describe('branding assets', () => {
       });
     });
 
+    it('uses the OS light theme for stored system', () => {
+      expect(runThemeInit({ stored: 'system', osDark: false })).toEqual({
+        theme: 'light',
+        colorScheme: 'light',
+        themeColor: '#fcf6ee',
+      });
+    });
+
+    it('uses the OS dark theme for stored system', () => {
+      expect(runThemeInit({ stored: 'system', osDark: true })).toEqual({
+        theme: 'dark',
+        colorScheme: 'dark',
+        themeColor: '#0a0f14',
+      });
+    });
+
     it('ignores invalid stored values and falls back to the OS', () => {
       expect(runThemeInit({ stored: 'sepia', osDark: true })).toEqual({
         theme: 'dark',

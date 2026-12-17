@@ -34,17 +34,17 @@ export function Sidebar() {
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
   const setNewTripModalOpen = useUIStore((s) => s.setNewTripModalOpen);
-  const theme = useThemeStore((s) => s.theme);
+  const resolvedTheme = useThemeStore((s) => s.resolvedTheme);
   const toggleTheme = useThemeStore((s) => s.toggleTheme);
 
   const [moreOpen, setMoreOpen] = useState(false);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
 
-  const themeToggleLabel =
-    theme === 'dark'
-      ? 'Switch to Paper & Copper (light theme)'
-      : 'Switch to Night Teal (dark theme)';
+  const isDark = resolvedTheme === 'dark';
+  const themeToggleLabel = isDark
+    ? 'Switch to Paper & Copper (light theme)'
+    : 'Switch to Night Teal (dark theme)';
 
   const { panelRef: sheetRef, overlayHandlers } = useDialog({
     open: moreOpen,
@@ -185,7 +185,7 @@ export function Sidebar() {
               aria-label={themeToggleLabel}
               title={themeToggleLabel}
             >
-              {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
+              {isDark ? <SunIcon /> : <MoonIcon />}
             </button>
             <NavLink
               to="/settings"
@@ -370,9 +370,9 @@ export function Sidebar() {
                 onClick={toggleTheme}
                 aria-label={themeToggleLabel}
               >
-                {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
+                {isDark ? <SunIcon /> : <MoonIcon />}
                 <span>
-                  {theme === 'dark'
+                  {isDark
                     ? 'Switch to Paper & Copper'
                     : 'Switch to Night Teal'}
                 </span>

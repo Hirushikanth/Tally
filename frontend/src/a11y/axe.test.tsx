@@ -17,6 +17,7 @@ import { SettleUpPage } from '@/pages/trips/SettleUpPage';
 import { LedgerPage } from '@/pages/trips/LedgerPage';
 import { authApi } from '@/api/auth';
 import { useAuthStore } from '@/store/auth.store';
+import { useThemeStore } from '@/store/theme.store';
 import { useUIStore } from '@/store/ui.store';
 import { mockAuthResponse, mockMember, mockTrip } from '@/test/fixtures';
 import { renderWithProviders } from '@/test/testUtils';
@@ -539,6 +540,21 @@ describe('axe accessibility scans', () => {
     ).toBeInTheDocument();
     await screen.findByText('Currently set up:');
     await expectNoSeriousViolations();
+  });
+
+  it('reports no critical/serious violations on settings with System selected', async () => {
+    vi.mocked(authApi.getSecurityQuestions).mockResolvedValue([
+      { id: 'q1', question: 'What was the name of your first pet?' },
+      { id: 'q2', question: 'In which city were you born?' },
+    ]);
+    useThemeStore.setState({ theme: 'system', resolvedTheme: 'dark' });
+    renderRoute('/settings', '/settings', <SettingsPage />);
+    expect(
+      screen.getByRole('button', { name: /System/ }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    await screen.findByText('Currently set up:');
+    await expectNoSeriousViolations();
+    useThemeStore.setState({ theme: 'light', resolvedTheme: 'light' });
   });
 
   it('reports no critical/serious violations with the new-trip dialog open', async () => {

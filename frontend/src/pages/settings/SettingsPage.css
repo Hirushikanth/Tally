@@ -167,6 +167,18 @@
   --sw-g2: var(--swatch-dark-g2);
 }
 
+.theme-swatch--system {
+  --sw-line: var(--swatch-light-line);
+  --sw-ink: var(--swatch-dark-owed);
+  --sw-owe: var(--swatch-light-owe);
+  --sw-owed: var(--swatch-dark-owed);
+  background: linear-gradient(
+    90deg,
+    var(--swatch-light-bg) 50%,
+    var(--swatch-dark-bg) 50%
+  );
+}
+
 .theme-swatch-zero {
   position: absolute;
   top: 10px;
@@ -224,6 +236,12 @@
   width: 18px;
   color: var(--acc-text);
   flex-shrink: 0;
+}
+
+.theme-resolved {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--tx3);
 }
 
 @media (max-width: 560px) {

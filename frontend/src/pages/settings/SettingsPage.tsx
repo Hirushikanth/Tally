@@ -67,10 +67,17 @@ const securityQuestionsSchema = z
 type ChangePasswordForm = z.infer<typeof changePasswordSchema>;
 type SecurityQuestionsForm = z.infer<typeof securityQuestionsSchema>;
 
+const THEME_OPTIONS = [
+  { value: 'light', name: 'Paper & Copper', desc: 'Warm cream, deep teal' },
+  { value: 'dark', name: 'Night Teal', desc: 'Deep teal, copper glow' },
+  { value: 'system', name: 'System', desc: 'Follows your device setting' },
+] as const;
+
 export function SettingsPage() {
   useDocumentTitle('Settings');
   const setAuth = useAuthStore((s) => s.setAuth);
   const theme = useThemeStore((s) => s.theme);
+  const resolvedTheme = useThemeStore((s) => s.resolvedTheme);
   const setTheme = useThemeStore((s) => s.setTheme);
 
   const { data: currentQuestions } = useQuery({
@@ -149,52 +156,36 @@ export function SettingsPage() {
             role="group"
             aria-label="Theme"
           >
-            <button
-              type="button"
-              className="theme-option"
-              aria-pressed={theme === 'light'}
-              onClick={() => setTheme('light')}
-            >
-              <span
-                className="theme-swatch theme-swatch--light"
-                aria-hidden="true"
+            {THEME_OPTIONS.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                className="theme-option"
+                aria-pressed={theme === option.value}
+                onClick={() => setTheme(option.value)}
               >
-                <span className="theme-swatch-bar theme-swatch-bar--owe" />
-                <span className="theme-swatch-bar theme-swatch-bar--owed" />
-                <span className="theme-swatch-zero" />
-              </span>
-              <span className="theme-option-text">
-                <span className="theme-option-name">Paper &amp; Copper</span>
-                <span className="theme-option-desc">Warm cream, deep teal</span>
-              </span>
-              <span className="theme-option-check" aria-hidden="true">
-                {theme === 'light' && <CheckIcon size={16} />}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              className="theme-option"
-              aria-pressed={theme === 'dark'}
-              onClick={() => setTheme('dark')}
-            >
-              <span
-                className="theme-swatch theme-swatch--dark"
-                aria-hidden="true"
-              >
-                <span className="theme-swatch-bar theme-swatch-bar--owe" />
-                <span className="theme-swatch-bar theme-swatch-bar--owed" />
-                <span className="theme-swatch-zero" />
-              </span>
-              <span className="theme-option-text">
-                <span className="theme-option-name">Night Teal</span>
-                <span className="theme-option-desc">Deep teal, copper glow</span>
-              </span>
-              <span className="theme-option-check" aria-hidden="true">
-                {theme === 'dark' && <CheckIcon size={16} />}
-              </span>
-            </button>
+                <span
+                  className={`theme-swatch theme-swatch--${option.value}`}
+                  aria-hidden="true"
+                >
+                  <span className="theme-swatch-bar theme-swatch-bar--owe" />
+                  <span className="theme-swatch-bar theme-swatch-bar--owed" />
+                  <span className="theme-swatch-zero" />
+                </span>
+                <span className="theme-option-text">
+                  <span className="theme-option-name">{option.name}</span>
+                  <span className="theme-option-desc">{option.desc}</span>
+                </span>
+                <span className="theme-option-check" aria-hidden="true">
+                  {theme === option.value && <CheckIcon size={16} />}
+                </span>
+              </button>
+            ))}
           </div>
+          <p className="theme-resolved" role="status">
+            Currently using{' '}
+            {resolvedTheme === 'dark' ? 'Night Teal' : 'Paper & Copper'}
+          </p>
         </section>
 
         <section className="glass settings-card">

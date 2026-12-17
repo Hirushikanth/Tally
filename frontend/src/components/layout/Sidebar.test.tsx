@@ -52,10 +52,25 @@ beforeEach(() => {
     isAuthenticated: true,
   });
   window.localStorage.removeItem(THEME_STORAGE_KEY);
-  useThemeStore.setState({ theme: 'light' });
+  useThemeStore.setState({ theme: 'light', resolvedTheme: 'light' });
   applyTheme('light');
   document.body.style.overflow = '';
 });
+
+function mockOsDark(matchesDark: boolean) {
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    writable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: matchesDark && query.includes('dark'),
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  });
+}
 
 afterEach(() => {
   document.body.style.overflow = '';
@@ -278,6 +293,46 @@ describe('Sidebar navigation', () => {
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
     expect(
       within(dialog).getByRole('button', {
+        name: 'Switch to Paper & Copper (light theme)',
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('toggles from System to the explicit opposite of the resolved theme', async () => {
+    const user = userEvent.setup();
+    mockOsDark(true);
+    useThemeStore.setState({ theme: 'system', resolvedTheme: 'dark' });
+    applyTheme('dark');
+    renderSidebar('/trips/t1');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Switch to Paper & Copper (light theme)',
+      }),
+    );
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
+    expect(useThemeStore.getState().theme).toBe('light');
+    expect(
+      screen.getByRole('button', {
+        name: 'Switch to Night Teal (dark theme)',
+      }),
+    ).toBeInTheDocument();
+
+    mockOsDark(false);
+    useThemeStore.setState({ theme: 'system', resolvedTheme: 'light' });
+    applyTheme('light');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Switch to Night Teal (dark theme)',
+      }),
+    );
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
+    expect(useThemeStore.getState().theme).toBe('dark');
+    expect(
+      screen.getByRole('button', {
         name: 'Switch to Paper & Copper (light theme)',
       }),
     ).toBeInTheDocument();

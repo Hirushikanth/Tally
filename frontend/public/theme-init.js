@@ -15,6 +15,7 @@
   }
   try {
     var stored = window.localStorage.getItem('tally-theme');
+    // "system", no stored choice, and invalid values all follow the OS.
     var theme =
       stored === 'light' || stored === 'dark'
         ? stored
