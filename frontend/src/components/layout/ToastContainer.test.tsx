@@ -4,9 +4,9 @@ import userEvent from '@testing-library/user-event';
 import { ToastContainer } from '@/components/layout/ToastContainer';
 import { TOAST_DURATION_MS, useUIStore } from '@/store/ui.store';
 
-function renderWithToasts(
-  toasts: Array<{ id: string; message: string; type: 'success' | 'error' | 'info' }>,
-) {
+type ToastType = 'success' | 'error' | 'info' | 'slow';
+
+function renderWithToasts(toasts: Array<{ id: string; message: string; type: ToastType }>) {
   useUIStore.setState({ toasts });
   return render(<ToastContainer />);
 }
@@ -22,6 +22,27 @@ describe('ToastContainer', () => {
   it('renders nothing when there are no toasts', () => {
     renderWithToasts([]);
     expect(document.querySelector('.toast-container')).toBeEmptyDOMElement();
+  });
+
+  it('renders the cold-start notice as a non-modal status with a dismiss control', async () => {
+    const user = userEvent.setup();
+    const message =
+      "Tally's free server may be waking up — this can take up to a minute. Hang tight or try again shortly.";
+    useUIStore.setState({ toasts: [] });
+    useUIStore.getState().addToast({ message, type: 'slow' });
+    render(<ToastContainer />);
+
+    const status = screen.getByText(message).closest('.toast');
+    expect(status).toHaveAttribute('role', 'status');
+    expect(status).toHaveClass('slow');
+    expect(document.querySelector('.modal-overlay')).toBeNull();
+
+    await user.click(
+      screen.getByRole('button', { name: `Dismiss notification: ${message}` }),
+    );
+
+    expect(useUIStore.getState().toasts).toEqual([]);
+    expect(screen.queryByText(message)).not.toBeInTheDocument();
   });
 
   it('announces success/info politely and errors as alerts', () => {

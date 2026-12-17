@@ -24,6 +24,28 @@ ordering with its `migrate` service. Builds and the API runtime use Node 24
 (`.nvmrc`, root `engines.node` `>=24`, workflows `node-version: 24`, and
 `node:24-alpine` Docker stages).
 
+## Cold starts (free tier)
+
+The hosted API runs on Render's free tier, which spins the service down after
+inactivity. The first request after idle wakes it up and can take **30–60
+seconds** to complete.
+
+The SPA watches in-flight API requests and, after ~8 seconds, shows a small
+dismissible notice ("Tally's free server may be waking up — this can take up to
+a minute. Hang tight or try again shortly."). The request keeps running, the
+page stays usable, and the notice clears automatically once the slow request
+finishes. Waiting and retrying both work: the request resolves when the server
+is awake, or the user can retry shortly if it does not.
+
+To remove the wait, run the API on an always-on instance (an upgraded Render
+plan, or the self-hosted Docker topology above), which does not spin down. No
+warm-up ping automation is used (decision L-2).
+
+## Public demo account
+
+The seeded read-only demo account and its seed/additive-reset procedure are
+documented in [DEMO.md](DEMO.md).
+
 ## Environment variables
 
 ### Backend (`backend/.env.example` — canonical)

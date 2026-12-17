@@ -27,7 +27,7 @@ interface UIState {
 
   // Toast notifications
   toasts: Toast[];
-  addToast: (toast: Omit<Toast, 'id'>) => void;
+  addToast: (toast: Omit<Toast, 'id'>) => string;
   removeToast: (id: string) => void;
   pauseToast: (id: string) => void;
   resumeToast: (id: string) => void;
@@ -36,15 +36,17 @@ interface UIState {
 export interface Toast {
   id: string;
   message: string;
-  type: 'success' | 'error' | 'info';
+  /** `slow` is the dismiss-only cold-start notice (no auto-dismiss). */
+  type: 'success' | 'error' | 'info' | 'slow';
 }
 
 /** Auto-dismiss durations: errors stay up long enough to read. */
-export const TOAST_DURATION_MS: Record<Toast['type'], number> = {
-  success: 4000,
-  info: 4000,
-  error: 8000,
-};
+export const TOAST_DURATION_MS: Record<Exclude<Toast['type'], 'slow'>, number> =
+  {
+    success: 4000,
+    info: 4000,
+    error: 8000,
+  };
 
 let toastIdCounter = 0;
 
@@ -94,9 +96,12 @@ export const useUIStore = create<UIState>((set, get) => ({
   addToast: (toast) => {
     const id = String(++toastIdCounter);
     set({ toasts: [...get().toasts, { ...toast, id }] });
-    scheduleToast(id, TOAST_DURATION_MS[toast.type], (toastId) =>
-      get().removeToast(toastId),
-    );
+    if (toast.type !== 'slow') {
+      scheduleToast(id, TOAST_DURATION_MS[toast.type], (toastId) =>
+        get().removeToast(toastId),
+      );
+    }
+    return id;
   },
   removeToast: (id) => {
     clearToastTimer(id);

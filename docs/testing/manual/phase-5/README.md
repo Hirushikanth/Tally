@@ -1,0 +1,226 @@
+# Manual Testing — Tally Phase 5 (Launch Readiness)
+
+Artifacts for the Phase 5 launch readiness phase: the v1.1.0 release
+verification of Tally against the deployed stack (SPA on Vercel, API on Render,
+PostgreSQL on Neon), plus the maintainer screen-reader and real-device checks
+folded into this phase's sign-off (L-5). All results recorded in this folder
+are **local** baseline evidence or **pending** live verification unless a row
+explicitly states it was run against the deployed stack.
+
+## Status
+
+- **Plan:** created 2026-12-17 (WP0); case catalogue from Appendix A of the
+  [Phase 5 Launch Readiness Plan](../../../planning/PHASE5_LAUNCH_READINESS_PLAN.md).
+- **Baseline (WP0):** local gate suite executed 2026-12-17 under Node 24 —
+  all recorded gates green; local Docker Compose smoke green. **These are
+  local results, not live verification.**
+- **Live verification (WP3–WP4):** not yet performed. Every live case in
+  [MANUAL_TEST_REPORT.md](MANUAL_TEST_REPORT.md) is PENDING.
+- **Maintainer human checks (WP3 Stage C / L-5):** SR-01–SR-05, VC-07/VC-09,
+  VC-08 and N-07 confirmation are pending on the deployed app.
+
+## Baseline (2026-12-17)
+
+Environment: macOS (darwin), Node **v24.22.1** (`.nvmrc` = 24, `nvm use`),
+pnpm **10.33.2**, local PostgreSQL 16 on `localhost:5432` (`tally_dev`).
+Branch `feat/phase5-launch-readiness` created from `Dev` at `1507279`
+(matching `origin/Dev`).
+
+> Working-tree note: before branching, `Dev` at `1507279` matched
+> `origin/Dev`, but the working tree carried pre-existing uncommitted changes
+> from the planning step (`docs/README.md` modified and
+> `docs/planning/PHASE5_LAUNCH_READINESS_PLAN.md` untracked). WP0 left those
+> untouched and staged only `docs/testing/manual/phase-5/`.
+
+| Gate | Result |
+|---|---|
+| `pnpm install --frozen-lockfile` | pass — lockfile up to date; no install changes. (Informational pnpm warning: ignored build script for `unrs-resolver@1.12.2`.) |
+| `pnpm lint` | pass — backend ESLint and frontend oxlint |
+| Backend posting-engine (`pnpm --filter backend test:posting-engine`) | **7 suites / 104 tests passed** |
+| Backend integration (`pnpm --filter backend test:integration`) | **4 suites / 85 tests passed** (real local PostgreSQL) |
+| Backend e2e (`pnpm --filter backend test:e2e`) | **5 suites / 59 tests passed** (real local PostgreSQL) |
+| Backend total | **16 suites / 248 tests passed** |
+| Monorepo `pnpm test` | pass — backend all suites plus frontend **54 files / 397 tests passed** |
+| `pnpm --filter frontend test:coverage` | **54 files / 397 tests passed**; coverage **94.2% statements / 89.89% branches / 97.16% functions / 96.61% lines** (thresholds 40/40/40/30) |
+| `pnpm --filter frontend build` | pass (`tsc -b && vite build`, 72 asset files incl. 30 JS chunks) |
+| `pnpm --filter frontend check:bundle` | pass — **550 kB raw** printed (562,728 bytes = 549.54 KiB; warn >550 kB, fail >700 kB; `[ok]`) and **103.4 kB gzip** initial load (warn >130 kB, fail >160 kB) |
+| `pnpm --filter frontend e2e` (Playwright) | **128 passed, 16 skipped** (26.8 s) on macOS against committed `darwin/` baselines |
+| `pnpm --filter backend exec prisma migrate status` | pass — **13 migrations found**, database schema up to date (`tally_dev`) |
+| Local Docker Compose smoke (`docker compose up --build -d`) | **pass** — images built, db/backend/frontend healthy; `GET /api/health` → 200 `{"status":"ok"}`; `GET /api/health/ready` → 200 with `database: up`; SPA HTML served at `/`; identical strict `Content-Security-Policy` returned on `/`, `/theme-init.js`, and hashed asset `/assets/index-CxxrWjf_.js` (200). Stack stopped with `docker compose down`. |
+
+Notes:
+
+- Bundle raw is within ~0.5 KiB of the 550 kB warning line — WP1 must keep its
+  addition tiny and re-check.
+- No live (Vercel/Render/Neon) check was executed in WP0; the live stack still
+  runs v1.0.0, and production verification is WP3–WP4.
+
+## WP1 — cold-start notice (2026-12-17)
+
+Implemented L-2 ("message + document, no warm-up automation"): a slow-request
+notice for Render free-tier cold starts, plus the
+[Cold starts (free tier)](../../../operations/DEPLOYMENT.md#cold-starts-free-tier)
+subsection in `DEPLOYMENT.md`.
+
+**Design notes**
+
+- `frontend/src/api/client.ts`: `SLOW_REQUEST_THRESHOLD_MS = 8000`; the request
+  interceptor starts a per-request timer on the Axios config, and the
+  response/error interceptors clear it and decrement the slow-request count.
+  The notice is added only on the 0 → 1 slow transition and removed when the
+  last slow request settles (or errors); no timers remain after completion.
+- The notice reuses the existing `ui.store` toast UI state with a new
+  dismiss-only `slow` toast type (no auto-dismiss timer), rendered by the
+  existing `ToastContainer` at the bottom centre of `AppShell`. Reusing the
+  toast container's `role="status"`, 44 px dismiss button, and styling kept the
+  bundle under the 550 KiB raw warn line; `AppShell.tsx`/`AppShell.css` and the
+  separate notice component were replaced by this integrated approach.
+- Copy: *"Tally's free server may be waking up — this can take up to a minute.
+  Hang tight or try again shortly."* (no accounting vocabulary). The notice is
+  not a modal, traps no focus, does not block interaction, and uses only
+  semantic tokens (`.toast.slow` in `index.css`: `--acc`, `--radius-lg`). No new
+  animation was added; the existing global `prefers-reduced-motion` rule covers
+  the shared toast entrance.
+- Tests: 4 interceptor tests in `client.test.ts` (fake timers: shows only after
+  threshold, stays until last slow request settles, clears on error, fast
+  requests never show/leak timers) and 1 notice render/accessible-name/dismiss
+  test in `ToastContainer.test.tsx`; `AppShell.test.tsx` remains unchanged and
+  green.
+
+| Gate (local, Node v24.22.1) | Result |
+|---|---|
+| `pnpm lint` | pass — backend ESLint and frontend oxlint |
+| `pnpm --filter frontend test` | **54 files / 402 tests passed** (+5 tests) |
+| `pnpm --filter frontend test:coverage` | **402 passed**; coverage 94.2% statements / 89.89% branches / 97.16% functions / 96.61% lines (thresholds 40/40/40/30) |
+| `pnpm --filter frontend build` | pass (`tsc -b && vite build`) |
+| `pnpm --filter frontend check:bundle` | **pass `[ok]`** — total JS raw **563,187 B = 549.99 KiB** (printed 550 kB; under the 550 KiB / 563,200 B warn line by 13 B; fail >700 kB) and initial-load gzip **104.1 kB** (warn >130 kB, fail >160 kB) |
+| `pnpm --filter frontend e2e` (Playwright) | **128 passed, 16 skipped** (26.5 s); no visual diffs, baselines unchanged (notice renders nothing when mocked API requests complete quickly) |
+
+## WP2 — demo seed (2026-12-17)
+
+Implemented L-3: a seeded public **read-only** demo account and runbook.
+Production seeding was **not** run (it belongs to WP3 after deploy); all
+evidence below is local.
+
+**Design notes**
+
+- `backend/src/demo-seed/seed-demo.ts` (importable, tested directly) and
+  `backend/scripts/seed-demo.ts` (thin CLI; `pnpm --filter backend seed:demo`,
+  `--recreate` for an additive reset). Defaults: `demo@tally.app` /
+  `DemoOnly2026` (public, non-production by design, documented in
+  [docs/operations/DEMO.md](../../../operations/DEMO.md)).
+- `tsx` added as a backend **devDependency** (`seed:demo` script) because Node
+  24 native type stripping failed on the posting engine's extensionless imports
+  (`ERR_MODULE_NOT_FOUND`); no runtime dependency added. ESLint now also lints
+  `backend/scripts/`; `tsconfig.build.json` excludes `scripts` so `dist/main.js`
+  is unchanged.
+- Demo user is created with bcrypt (12 rounds) and two bcrypt-hashed security
+  questions (answers public in DEMO.md so a changed password is recoverable);
+  4 stand-in users get random unpublished passwords and mixed roles
+  ADMIN/MEMBER/MEMBER/VIEWER (demo user is OWNER).
+- Every posting is computed by the pure posting-engine functions
+  (`computeSharedExpensePostings` ×4 — multi-payer EQUAL and PERCENTAGE,
+  `computeLoanPostings`, `computeCashMovementPostings` ×2 for repayment and
+  settlement, `computeRefundPostings`, `computeAdjustmentPostings`) and saved
+  through an atomic `BusinessEvent` + `Posting[]` transaction mirroring
+  `EventsRepository.saveEvent`, inside one seed transaction; the whole seed
+  rolls back on any invariant failure. Trip is archived (`ARCHIVED`) at the end.
+- Trip `Kandy Weekend — demo` (LKR), 5 members, 9 events covering all six event
+  types and 4 categories (Food/Stay/Transport/Activities). Final balances
+  (minor units): Demo User (OWNER) **−1,720,000**; Nimal (ADMIN) **+480,000**;
+  Amaya (MEMBER) **+1,240,000**; Kasun (MEMBER) **0**; Tharindu (VIEWER)
+  **0** — 3 non-zero members, both owes and is owed present, 2 settle-up
+  suggestions.
+- Re-run is a no-op (no new rows); `--recreate` seeds a new dated archived trip
+  (e.g. `(Dec 2026)`) without touching earlier trips. No `UPDATE`/`DELETE` on
+  `Posting`/`BusinessEvent` is ever attempted.
+- Docs: new [DEMO.md](../../../operations/DEMO.md), linked from
+  `docs/README.md`, `DEPLOYMENT.md`, and a "Public demo account (L-3)" note
+  under accepted trade-offs in `SECURITY.md`.
+- Test-infra note: `backend/test/jest-e2e.json` `testTimeout` raised from the
+  Jest default 5 s to 30 s — e2e `beforeEach` fixtures register 5 bcrypt-12
+  accounts (~5+ s on this machine), which made the baseline e2e suite time out
+  before any assertion.
+
+**Local seed run (`tally_dev`, verified via SQL)**
+
+`pnpm --filter backend seed:demo` seeded trip
+`Kandy Weekend — demo` (`cmxrsomw50008czgn2udsk4fp`) — ARCHIVED, LKR, 5
+members, 9 events; SQL verified per-trip posting sum **0**, the five balances
+above, event type counts (4 SHARED_EXPENSE, 1 LOAN, 1 REPAYMENT, 1 REFUND,
+1 SETTLEMENT, 1 ADJUSTMENT), 4 shared-expense categories, and refund
+**450,000 ≤ source 1,800,000**. A second run printed the no-op report and
+left one demo trip.
+
+| Gate (local, Node v24.22.1) | Result |
+|---|---|
+| `pnpm lint` | pass — backend ESLint (incl. `scripts/`) and frontend oxlint |
+| `pnpm --filter backend test` | **17 suites / 251 tests passed** — posting-engine 7/104, integration 5 suites/**88 tests** (incl. new `demo-seed.integration-spec.ts`, 3 tests), e2e 5/59 |
+| `pnpm --filter backend build` | pass (`nest build`; `dist/main.js` intact) |
+| `pnpm --filter frontend test` | **54 files / 402 tests passed** (frontend untouched) |
+
+## Release checklist backlog (unchecked live items)
+
+Tracking backlog from `docs/operations/RELEASE_CHECKLIST.md` at WP0
+(2026-12-17). All remain unchecked until verified against the deployed v1.1.0
+stack; items marked *local/automated* are repeated here only because the
+checklist's release-commit gate has not yet been re-run on the release commit.
+
+- **§1 Configuration & secrets:** `.env.example` matches Render/Vercel;
+  `JWT_SECRET` set fresh and boot-refusal verified; pooled `DATABASE_URL` uses
+  `app_runtime` and `DATABASE_URL_OWNER` is owner; `REFRESH_REPLAY_GRACE_MS`
+  confirmed; Node 24 in `.nvmrc`/engines/Dockerfiles/workflows; `CORS_ORIGINS`
+  and `FRONTEND_URL` match SPA origin; `VITE_API_URL` unset or `/api`;
+  CSP header parity on both targets; `NODE_ENV=production` confirmed; Sentry
+  decision recorded (if enabled, DSNs set before build).
+- **§2 Database:** owner `prisma migrate deploy` applies all 13 migrations;
+  D1 manual role/grant check on production Neon (`\du`, `\dp Posting`, `\dp
+  BusinessEvent`); append-only enforcement understood; migration behavior
+  spot-checks (`20261216120000`, `130000`, `140000`, `150000`, `160000`,
+  `170000`, `20261217090000`).
+- **§3 API health & security:** live `/health` and `/health/ready` 200; rate
+  limits active in production; CORS allowlist + Helmet headers + no
+  `X-Powered-By`; live error mapping (409/404/400/422, masked 5xx with
+  `requestId`); recovery behavior (all stored answers, single-use atomic reset,
+  inline errors without SPA redirect); CSP/header smoke on deployed Vercel and
+  nginx origins.
+- **§4 Error reporting:** Sentry outcome recorded (boot event + test error on
+  live stack if enabled).
+- **§5 Testing & security coverage:** CI green on `main` release commit;
+  recovery coverage; refresh-token coverage; ledger/domain coverage; D1
+  automated coverage; D2 static check (`BalanceSnapshot` absent); D3 static
+  Node 24 check; CSP/config coverage; throttling coverage; frontend
+  coverage/budgets + `pnpm audit --prod`; Phase 3 release-commit gate; trip
+  summary endpoint verification; read-path index migration on production;
+  Phase 3 manual browser smoke on deployed stack; Phase 3 live stack check;
+  Phase 4 release-commit gate; `visual.yml` dispatch verification on GitHub;
+  Phase 4 maintainer manual verification; Phase 4 live stack check.
+- **§6 Manual QA:** full live browser journey (register/logout/login/recovery);
+  create trip/member + all six event types; archived read-only + leave
+  rules/refund caps; silent refresh + logout revocation; backend-stopped error
+  states (record as local); responsive + keyboard modal walkthrough; axe scan
+  on login/trips/dashboard (0 critical/serious); reduced motion; live deploy
+  smoke + CSP/header smoke.
+- **§7 Backups & restore drill:** Neon PITR enabled/retention understood;
+  weekly snapshot branch created; quarterly restore drill performed end to end
+  and throwaway branch deleted; honest v1.0.0 restore-drill item closed only by
+  actual performance.
+- **§8 Release:** `DEPLOYMENT.md` matches v1.1.0 topology; rollback plan known;
+  tag `v1.1.0` after checks; deploy through CI/CD pipeline only; post-deploy
+  health/smoke/CSP checks recorded with date and evidence.
+
+## Artifacts
+
+| File | Purpose |
+|---|---|
+| [MANUAL_TEST_PLAN.md](MANUAL_TEST_PLAN.md) | Live-stack and maintainer test cases from Appendix A (LQ-01–LQ-17, SR-01–SR-05, VC-07/08/09, N-07) |
+| [MANUAL_TEST_REPORT.md](MANUAL_TEST_REPORT.md) | Results table template (all cases PENDING) with WP0 local baseline evidence |
+| [FIX_PLAN.md](FIX_PLAN.md) | Empty findings/fix template for WP3–WP6 |
+
+## Related
+
+- [Phase 5 Launch Readiness Plan](../../../planning/PHASE5_LAUNCH_READINESS_PLAN.md)
+- [Release Checklist](../../../operations/RELEASE_CHECKLIST.md)
+- [Deployment Runbook](../../../operations/DEPLOYMENT.md)
+- [Phase 4 Manual Testing](../phase-4/README.md)
+- [Testing conventions](../../README.md)

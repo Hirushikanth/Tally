@@ -1,5 +1,6 @@
 import axios, { AxiosError } from 'axios';
 import { useAuthStore } from '@/store/auth.store';
+import { useUIStore } from '@/store/ui.store';
 import { authApi } from './auth';
 
 // Axios instance pointing at Vite dev proxy or direct backend
@@ -21,9 +22,44 @@ const AUTH_EXEMPT_URLS = [
   '/auth/reset-password',
 ];
 
+// ── Slow-request tracking (free-tier cold starts) ──
+// Show a notice when a request is still pending after the threshold. The
+// notice stays until every slow request settles, or the user dismisses it.
+export const SLOW_REQUEST_THRESHOLD_MS = 8000;
+
+const SLOW_REQUEST_MESSAGE =
+  "Tally's free server may be waking up — this can take up to a minute. Hang tight or try again shortly.";
+
+let slowRequestCount = 0;
+let slowNoticeId = '';
+
+function trackRequestStart(config: { __slow?: ReturnType<typeof setTimeout> | 0 }) {
+  config.__slow = setTimeout(() => {
+    config.__slow = 0;
+    if (++slowRequestCount === 1) {
+      slowNoticeId = useUIStore
+        .getState()
+        .addToast({ message: SLOW_REQUEST_MESSAGE, type: 'slow' });
+    }
+  }, SLOW_REQUEST_THRESHOLD_MS);
+}
+
+function trackRequestEnd(config?: { __slow?: ReturnType<typeof setTimeout> | 0 }) {
+  const state = config?.__slow;
+  if (state === undefined) return;
+  config!.__slow = undefined;
+  if (state) {
+    clearTimeout(state);
+  } else if (--slowRequestCount === 0 && slowNoticeId) {
+    useUIStore.getState().removeToast(slowNoticeId);
+    slowNoticeId = '';
+  }
+}
+
 // ── Request interceptor: inject JWT from Zustand auth store ──
 apiClient.interceptors.request.use(
   (config) => {
+    trackRequestStart(config);
     const token = useAuthStore.getState().token;
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
@@ -61,9 +97,13 @@ function refreshAccessToken(): Promise<string | null> {
 }
 
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    trackRequestEnd(response.config);
+    return response;
+  },
   async (error: AxiosError) => {
     const { response, config } = error;
+    trackRequestEnd(config);
     const url = config?.url ?? '';
     const isAuthExempt = AUTH_EXEMPT_URLS.some((u) => url.includes(u));
 
@@ -89,5 +129,6 @@ apiClient.interceptors.response.use(
 declare module 'axios' {
   interface InternalAxiosRequestConfig {
     __isRetry?: boolean;
+    __slow?: ReturnType<typeof setTimeout> | 0;
   }
 }
