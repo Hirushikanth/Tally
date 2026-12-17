@@ -10,5 +10,6 @@
   },
   "testEnvironment": "node",
   "setupFiles": ["<rootDir>/test/setup-e2e.ts"],
+  "testTimeout": 30000,
   "maxWorkers": 1
 }

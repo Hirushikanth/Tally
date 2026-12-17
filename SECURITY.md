@@ -65,6 +65,19 @@ a uniform failure message for unknown accounts and existing active members.
 A successful add still proves account existence; this is accepted as lower risk
 because the route is restricted to trip admins (D6).
 
+## Public demo account (L-3)
+
+Tally publishes a public, read-only demo account (`demo@tally.app`) with a
+documented default password and recovery answers. **Accepted trade-off:** these
+credentials are public by design and non-production — they are not secrets and
+should not be reported as leaked. The account holds no sensitive data, and its
+only trip is archived (`ARCHIVED`), so archived read-only enforcement (D4)
+removes every write surface even for the logged-in demo user; production auth
+rate limiting still applies. The recovery answers are also public so a changed
+password can be restored through the normal recovery flow. See
+[docs/operations/DEMO.md](docs/operations/DEMO.md) for the seed runbook and the
+full trade-off record.
+
 ## Refresh-token rotation and replay grace (P1.2E)
 
 Refresh tokens rotate atomically and inherit a family id. Replaying a rotated

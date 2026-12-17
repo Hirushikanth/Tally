@@ -11,6 +11,7 @@ the app, start with the root [README](../README.md).
 | [System Architecture](architecture/ARCHITECTURE.md) | Layering, request flow, read paths, permissions, deployment topology |
 | [Project Context](architecture/PROJECT_CONTEXT.md) | Full project brief, data model, product decisions, and definition of done |
 | [Deployment Runbook](operations/DEPLOYMENT.md) | Production topology, provisioning, environment variables, backups, rollback |
+| [Public Demo Runbook](operations/DEMO.md) | Public read-only demo account: seed script, additive reset, accepted trade-offs |
 | [Release Checklist](operations/RELEASE_CHECKLIST.md) | Pre-release verification gates and manual QA journey |
 | [Decisions](DECISIONS.md) | Architecture Decision Records and accepted trade-offs |
 

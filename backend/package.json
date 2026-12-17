@@ -18,7 +18,8 @@
     "start:dev": "nest start --watch",
     "start:debug": "nest start --debug --watch",
     "start:prod": "node dist/main",
-    "lint": "eslint \"{src,apps,libs,test}/**/*.ts\"",
+    "lint": "eslint \"{src,apps,libs,test,scripts}/**/*.ts\"",
+    "seed:demo": "tsx scripts/seed-demo.ts",
     "test": "pnpm run test:posting-engine && pnpm run test:integration && pnpm run test:e2e",
     "test:posting-engine": "jest --config ./test/jest-posting-engine.json",
     "test:integration": "jest --config ./test/jest-integration.json",
@@ -79,6 +80,7 @@
     "ts-loader": "^9.5.2",
     "ts-node": "^10.9.2",
     "tsconfig-paths": "^4.2.0",
+    "tsx": "^4.23.16",
     "typescript": "^5.7.3",
     "typescript-eslint": "^8.20.0"
   },

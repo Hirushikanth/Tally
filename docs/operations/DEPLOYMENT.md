@@ -41,6 +41,11 @@ To remove the wait, run the API on an always-on instance (an upgraded Render
 plan, or the self-hosted Docker topology above), which does not spin down. No
 warm-up ping automation is used (decision L-2).
 
+## Public demo account
+
+The seeded read-only demo account and its seed/additive-reset procedure are
+documented in [DEMO.md](DEMO.md).
+
 ## Environment variables
 
 ### Backend (`backend/.env.example` — canonical)

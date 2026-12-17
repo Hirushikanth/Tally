@@ -96,6 +96,69 @@ subsection in `DEPLOYMENT.md`.
 | `pnpm --filter frontend check:bundle` | **pass `[ok]`** — total JS raw **563,187 B = 549.99 KiB** (printed 550 kB; under the 550 KiB / 563,200 B warn line by 13 B; fail >700 kB) and initial-load gzip **104.1 kB** (warn >130 kB, fail >160 kB) |
 | `pnpm --filter frontend e2e` (Playwright) | **128 passed, 16 skipped** (26.5 s); no visual diffs, baselines unchanged (notice renders nothing when mocked API requests complete quickly) |
 
+## WP2 — demo seed (2026-12-17)
+
+Implemented L-3: a seeded public **read-only** demo account and runbook.
+Production seeding was **not** run (it belongs to WP3 after deploy); all
+evidence below is local.
+
+**Design notes**
+
+- `backend/src/demo-seed/seed-demo.ts` (importable, tested directly) and
+  `backend/scripts/seed-demo.ts` (thin CLI; `pnpm --filter backend seed:demo`,
+  `--recreate` for an additive reset). Defaults: `demo@tally.app` /
+  `DemoOnly2026` (public, non-production by design, documented in
+  [docs/operations/DEMO.md](../../../operations/DEMO.md)).
+- `tsx` added as a backend **devDependency** (`seed:demo` script) because Node
+  24 native type stripping failed on the posting engine's extensionless imports
+  (`ERR_MODULE_NOT_FOUND`); no runtime dependency added. ESLint now also lints
+  `backend/scripts/`; `tsconfig.build.json` excludes `scripts` so `dist/main.js`
+  is unchanged.
+- Demo user is created with bcrypt (12 rounds) and two bcrypt-hashed security
+  questions (answers public in DEMO.md so a changed password is recoverable);
+  4 stand-in users get random unpublished passwords and mixed roles
+  ADMIN/MEMBER/MEMBER/VIEWER (demo user is OWNER).
+- Every posting is computed by the pure posting-engine functions
+  (`computeSharedExpensePostings` ×4 — multi-payer EQUAL and PERCENTAGE,
+  `computeLoanPostings`, `computeCashMovementPostings` ×2 for repayment and
+  settlement, `computeRefundPostings`, `computeAdjustmentPostings`) and saved
+  through an atomic `BusinessEvent` + `Posting[]` transaction mirroring
+  `EventsRepository.saveEvent`, inside one seed transaction; the whole seed
+  rolls back on any invariant failure. Trip is archived (`ARCHIVED`) at the end.
+- Trip `Kandy Weekend — demo` (LKR), 5 members, 9 events covering all six event
+  types and 4 categories (Food/Stay/Transport/Activities). Final balances
+  (minor units): Demo User (OWNER) **−1,720,000**; Nimal (ADMIN) **+480,000**;
+  Amaya (MEMBER) **+1,240,000**; Kasun (MEMBER) **0**; Tharindu (VIEWER)
+  **0** — 3 non-zero members, both owes and is owed present, 2 settle-up
+  suggestions.
+- Re-run is a no-op (no new rows); `--recreate` seeds a new dated archived trip
+  (e.g. `(Dec 2026)`) without touching earlier trips. No `UPDATE`/`DELETE` on
+  `Posting`/`BusinessEvent` is ever attempted.
+- Docs: new [DEMO.md](../../../operations/DEMO.md), linked from
+  `docs/README.md`, `DEPLOYMENT.md`, and a "Public demo account (L-3)" note
+  under accepted trade-offs in `SECURITY.md`.
+- Test-infra note: `backend/test/jest-e2e.json` `testTimeout` raised from the
+  Jest default 5 s to 30 s — e2e `beforeEach` fixtures register 5 bcrypt-12
+  accounts (~5+ s on this machine), which made the baseline e2e suite time out
+  before any assertion.
+
+**Local seed run (`tally_dev`, verified via SQL)**
+
+`pnpm --filter backend seed:demo` seeded trip
+`Kandy Weekend — demo` (`cmxrsomw50008czgn2udsk4fp`) — ARCHIVED, LKR, 5
+members, 9 events; SQL verified per-trip posting sum **0**, the five balances
+above, event type counts (4 SHARED_EXPENSE, 1 LOAN, 1 REPAYMENT, 1 REFUND,
+1 SETTLEMENT, 1 ADJUSTMENT), 4 shared-expense categories, and refund
+**450,000 ≤ source 1,800,000**. A second run printed the no-op report and
+left one demo trip.
+
+| Gate (local, Node v24.22.1) | Result |
+|---|---|
+| `pnpm lint` | pass — backend ESLint (incl. `scripts/`) and frontend oxlint |
+| `pnpm --filter backend test` | **17 suites / 251 tests passed** — posting-engine 7/104, integration 5 suites/**88 tests** (incl. new `demo-seed.integration-spec.ts`, 3 tests), e2e 5/59 |
+| `pnpm --filter backend build` | pass (`nest build`; `dist/main.js` intact) |
+| `pnpm --filter frontend test` | **54 files / 402 tests passed** (frontend untouched) |
+
 ## Release checklist backlog (unchecked live items)
 
 Tracking backlog from `docs/operations/RELEASE_CHECKLIST.md` at WP0
