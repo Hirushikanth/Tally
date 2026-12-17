@@ -231,7 +231,7 @@
 
 .event-detail-flow-middle .mono-amount {
   font-size: 14px;
-  color: var(--acc);
+  color: var(--acc-text);
 }
 
 .event-detail-flow-sentence {

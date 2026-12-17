@@ -20,6 +20,7 @@
   --tx3: #5c6a6e;
   --acc: #a14e22;
   --acc-hover: #ad5427;
+  --acc-text: #a14e22;
   --acc-dim: rgba(161, 78, 34, 0.12);
   --on: #ffffff;
   --owe: #a14e22;
@@ -105,6 +106,8 @@
   --tx3: rgba(252, 233, 216, 0.52);
   --acc: #d2693c;
   --acc-hover: #e07c4e;
+  /* Accent for text on dark surfaces; #d2693c falls below AA on glass. */
+  --acc-text: #e8a067;
   --acc-dim: rgba(210, 105, 60, 0.16);
   --on: #1a0d06;
   --owe: #e8a067;
@@ -138,6 +141,7 @@
     --tx3: rgba(252, 233, 216, 0.52);
     --acc: #d2693c;
     --acc-hover: #e07c4e;
+    --acc-text: #e8a067;
     --acc-dim: rgba(210, 105, 60, 0.16);
     --on: #1a0d06;
     --owe: #e8a067;
