@@ -17,10 +17,13 @@ explicitly states it was run against the deployed stack.
 - **Live verification (WP3–WP4):** v1.1.0 deployed 2026-12-17 (deploy run
   [50113489192](https://github.com/Hirushikanth/Tally/actions/runs/50113489192)).
   Automated live API/security cases LQ-01–LQ-06 and the API halves of
-  LQ-08/LQ-09/LQ-10 PASS; browser UI cases (including the LQ-10 browser
-  half), LQ-07, LQ-11–LQ-17 and maintainer cases remain PENDING. See the
-  Stage B/C section and the production demo seeding section below, and
-  [MANUAL_TEST_REPORT.md](MANUAL_TEST_REPORT.md).
+  LQ-08/LQ-09/LQ-10 PASS. Live UI journey (Edge on macOS, 18:21–18:50 UTC):
+  LQ-09, LQ-10 (browser half), LQ-11, LQ-12, LQ-14, LQ-15, LQ-16 PASS;
+  **LQ-08 FAIL** — deep-link reload returns Vercel `404 NOT_FOUND`
+  (open launch-blocking finding); LQ-13 notice not observed after a ~16 min
+  idle attempt (request chain ~6.4 s < 8 s); LQ-07, LOCAL-only LQ-17 and
+  maintainer cases remain PENDING. See the "Live UI journey + Sentry check"
+  section below and [MANUAL_TEST_REPORT.md](MANUAL_TEST_REPORT.md).
 - **Maintainer human checks (WP3 Stage C / L-5):** SR-01–SR-05, VC-07/VC-09,
   VC-08 and N-07 confirmation are pending on the deployed app.
 
@@ -427,6 +430,210 @@ Production demo account seeded for L-3 against the live Neon database
   one-command shell environment variables; none were written to any file,
   commit, or documentation.
 
+## Refund hotfix deploy (2026-12-17)
+
+- **Deploy workflow (`deploy.yml`) run:** [50121334056](https://github.com/Hirushikanth/Tally/actions/runs/50121334056)
+  — **SUCCESS** (main @ `ebffdc7`): 14 migrations found, applied
+  `20261218000000_refund_trigger_advisory_lock`; Render live; Vercel deployed
+  and aliased to `https://tally-spa.vercel.app`; live smoke passed.
+- **CI workflow run:** [50121334028](https://github.com/Hirushikanth/Tally/actions/runs/50121334028)
+  — **SUCCESS**.
+- **Live refund proof:** REFUND 1000 → 201, REFUND 4000 → 201, over-cap
+  REFUND 1 → 400; ledger balances `totalSum: 0`, summary `totalSpent: 0`;
+  `/health` and `/health/ready` 200. Details in
+  [MANUAL_TEST_REPORT.md](MANUAL_TEST_REPORT.md) "Refund hotfix — live
+  verification (2026-12-17)".
+
+## Live UI journey + Sentry check (2026-12-17)
+
+Executed against the deployed v1.1.0 stack in **Microsoft Edge (Chromium) on
+macOS** via the browse extension (real profile, site storage cleared at start;
+viewports 1440×900, 820×1180, 390×844; light + dark). Two temporary QA accounts
+were registered through the UI (`qa-phase5-ui+1797531691@example.com`,
+`qa-phase5-ui2+1797531691@example.com`; passwords not recorded in the repo),
+auth actions spaced ≥15 s, then the public demo account was used for the
+archived-trip checks and screenshots. No production configuration or data was
+changed outside the normal QA journey writes.
+
+**Live browser results (18:21–18:50 UTC)**
+
+| Case | Result | Evidence |
+|---|---|---|
+| LQ-08 | **FAIL** | Register via UI passed, uppercase-email login 200 normalized lowercase, Sign out cleared `tally-auth` and redirected `/login` with `POST /api/auth/logout` 200. **Reload at `/trips` returned Vercel `404 NOT_FOUND`** (`curl` `/login` and `/trips` → 404; `frontend/vercel.json` has only the `/api/:path*` rewrite, no SPA fallback). Session persisted in localStorage across the 404: opening `/` loaded the SPA and landed on `/trips` as QA UI One. **Open launch-blocking finding** — needs SPA fallback rewrite to `/index.html`, re-deploy and re-test. |
+| LQ-09 | **PASS** | Browser created trip `Phase 5 Live UI Journey` (`cmxrw2bob0017g120ludhbf5e`), added QA UI Two, and recorded all six event types: shared expense Rs 1,000 EQUAL Food, loan Rs 300, repayment Rs 100, settlement Rs 200, refund Rs 100, adjustment +50/−50. Balances +Rs 500 / −Rs 500 (nets to 0); ledger 6 movements ending +Rs 500; settle-up suggestion `QA UI Two pays QA UI One Rs 500`; dashboard summary/recent loaded (`Spent together Rs 900`, Food Rs 900). |
+| LQ-10 | **PASS** (API + browser) | Demo login OK; `Kandy Weekend — demo` shows `This trip is archived and read-only` banner; seeded content renders (5 travelers, 9 expenses, Spent together Rs 81,000, You owe Rs 17,200, 4 categories, balances +12,400 / +4,800 / 0 / 0 / −17,200); zero write controls on dashboard/expenses/settle and no Refund button in details modal; reads work on all pages; direct browser-session write → **409** `Trip is archived and read-only` with `requestId`. |
+| LQ-11 | **PASS** | QA UI Two (non-owner, owes Rs 500): direct browser-session leave → **400** `Cannot leave this trip with a non-zero balance. Settle your balance first.`; Leave dialog showed guidance and disabled Leave; settled via Settle up → `Everyone is square`; Leave enabled and succeeded → `/trips` `No trips yet`. |
+| LQ-12 | **PASS** | After >16 min idle: Settings navigation `GET /api/auth/security-questions` **401** (1.04 s) → `POST /api/auth/refresh` **200** (4.68 s) → retried GET **200** (0.68 s), silently. Logout cleared auth; replayed stashed refresh token → **401** `Invalid refresh token` with `requestId`. |
+| LQ-13 | **PENDING** (attempted) | After ~16 min idle (last API call 18:31 UTC, trigger 18:47 UTC) the request chain completed in ~6.4 s total, never exceeding the 8 s threshold; no slow-request notice appeared. Notice/copy remains unverified live. |
+| LQ-14 | **PASS** | 48 layout checks across trips/dashboard/expenses/balances/settle/ledger/settings at 1440/820/390 × light/dark: zero horizontal overflow. Add-expense modal trap (30 Tab + 8 Shift+Tab inside dialog), background `inert`, Escape closes and restores focus; mobile More bottom sheet at 390×844 is `role=dialog`, `aria-modal`, trap + Escape restore; 2 px focus outline visible; emulated 390 touch audit all visible controls ≥44 px (only clipped off-screen skip-link 43 px excluded). Real-device checks remain maintainer PENDING. |
+| LQ-15 | **PASS** | Real Edge + axe-core 4.14.1 (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`): live login light/dark, trips dark, demo dashboard light/dark and active QA dashboard light — **0 violations** (0 critical/serious; 1 incomplete per scan). |
+| LQ-16 | **PASS** | `prefers-reduced-motion: reduce` on live dashboard: page-transition computed animation duration `1e-05s`, transition duration `1e-05s`, opacity 1 / identity transform; content visible and usable. |
+| LQ-17 | **PENDING** | LOCAL-only case (local stack, backend stopped) — intentionally not run against production in this live pass. |
+
+**Sentry dashboard check (`tally-rz`, 18:32–18:35 UTC; no fake errors)**
+
+- **`tally-api` (`4512618094723072`) — receiving live data.** Project dashboard
+  14D: 70 total transactions; Explore → Traces (24H) showed ~266 spans, latest
+  from this live session at 18:33 UTC. Releases list `ebffdc757a45` (hotfix
+  deploy 18:06 UTC) and `ba149df54523` (release deploy 17:25 UTC), 24h adoption
+  47% / 53%, crash-free 100%, 0 crashes, 0 new issues. Issues 0, All Errors
+  (24H) 0, Logs not configured. **No `sentry_sdk.init` boot/startup event is
+  visible in Issues/Errors** — boot-event claim remains unverified (data flow
+  and release adoption confirmed; NestJS `Sentry.init` has no explicit boot
+  message).
+- **`tally-spa` (`4512618097344512`) — no events visible.** Number of Errors 0,
+  All Issues 0, no releases/sessions/transactions, All Errors (24H) no
+  results. No deliberate frontend error was triggered, so SPA event delivery
+  is not confirmed by a received event (DSN setup only).
+
+**README screenshots (WP5 / Appendix C, captured live 2026-12-17)**
+
+Stored under [`docs/assets/screenshots/`](../../../assets/screenshots/); all
+≤ 261 KB, cropped to app viewport (no browser chrome), captured logged in as
+the demo user except shot 1. Shots 3, 4, 6 are 1425×900 because Edge reserved
+a 15 px classic scrollbar inside the 1440 px viewport; shot 1/2/5 are 1440×900;
+mobile shots are 390×844.
+
+- `01-login-light-1440.png` — login, light, 1440
+- `02-trips-dark-1440.png` — trips list, dark, 1440
+- `03-dashboard-light-1440.png` — archived demo dashboard (banner + summary + chart), light, 1440
+- `04-balances-dark-1440.png` — balances, dark, 1440
+- `05-settle-light-1440.png` — settle up with suggestions, light, 1440
+- `06-ledger-dark-1440.png` — member ledger with event rows, dark, 1440
+- `07-dashboard-mobile-light-390.png` — dashboard mobile, light, 390
+- `08-balances-mobile-dark-390.png` — balances mobile, dark, 390
+- Shot 9 (GIF, Should) not captured.
+
+## Visual baseline refresh (2026-12-17)
+
+- **First GitHub visual run:** [50115468716](https://github.com/Hirushikanth/Tally/actions/runs/50115468716)
+  on `main` @ `ebffdc7` — **FAILURE**: 6 of 128 visual shots failed, all at
+  the 390px viewport (dashboard, ledger, more-sheet; light + dark), each
+  ~743 pixels (~1% of the image). Triage: runner-vs-local-container font
+  rasterization drift, not a product regression; the a11y suite was green and
+  no product code had changed since the baselines (D8).
+- **Refresh run:** [50124186318](https://github.com/Hirushikanth/Tally/actions/runs/50124186318)
+  on `main` @ `ebffdc7` with `update_snapshots=true` — **SUCCESS**. Downloaded
+  the `visual-snapshots-linux` artifact and verified only the 6 predicted
+  390px PNGs differed (small size deltas, same 390×844 dimensions); all other
+  58 baselines and all 64 file paths were unchanged.
+- **Human-signed commit:** `9a7165b` on `feat/phase5-visual-baselines`
+  (from `origin/Dev` @ `f77c881`), staging only those 6 PNGs under
+  `frontend/e2e/__screenshots__/linux/`.
+- **Confirming run:** [50125397398](https://github.com/Hirushikanth/Tally/actions/runs/50125397398)
+  on `feat/phase5-visual-baselines` @ `9a7165b` — **SUCCESS**: 128 passed,
+  16 skipped, 0 failed (all 6 previously failing 390px shots now pass; a11y
+  green).
+
+## Neon ops drills (2026-12-18)
+
+WP4 drills executed 2026-12-18 local time (Asia/Colombo, GMT+5:30; 18:58–19:02
+UTC on 2026-12-17) in Microsoft Edge via the browse extension against Neon
+project **Tally** (`super-heart-03708338`), default/primary branch
+`production` (`br-twilight-brook-azbwnjcj`), database `neondb`. Connection
+strings and passwords were obtained via the dashboard (Show password / Copy
+snippet, no password resets) and passed only as shell environment variables;
+none were written to any file, commit, or report. The `production` branch was
+never written or reconfigured.
+
+### Drill 1 — D1 role/grant check (production, owner SQL editor)
+
+- **Login roles:** `cloud_admin`, `neondb_owner`, `neon_service`,
+  `app_runtime` (all `rolcanlogin = t`). `app_runtime` is not superuser, has
+  no `BYPASSRLS`/`CREATEROLE`/`CREATEDB`/replication; `neondb_owner` is a
+  member of `{neon_superuser,app_runtime}`.
+- **Table grants** (`information_schema.role_table_grants`, grouped):
+  - `app_runtime`: `Posting` → `INSERT,SELECT`; `BusinessEvent` →
+    `INSERT,SELECT` (no `UPDATE`/`DELETE` on either append-only table).
+    `Attachment`, `Member`, `PasswordResetToken`, `RefreshToken`,
+    `SecurityQuestion`, `Trip`, `User`, `_prisma_migrations` →
+    `DELETE,INSERT,SELECT,UPDATE` (mutable-table CRUD retained by design).
+  - `neondb_owner`: `DELETE,INSERT,REFERENCES,SELECT,TRIGGER,TRUNCATE,UPDATE`
+    on all 10 tables.
+- **Schema/sequences:** `has_schema_privilege('app_runtime','public','USAGE')`
+  = `t`; no sequences exist in `public` (only the schema row was returned).
+- **Note:** `app_runtime` has no UPDATE/DELETE on the append-only tables
+  `Posting` and `BusinessEvent`; it retains UPDATE/DELETE on the mutable app
+  tables as provisioned. This matches migration
+  `20261216160000_conditional_revoke_append_only_privileges`.
+
+### Drill 2 — PITR verification
+
+- Neon **Backup & Restore** for `production`: "Restore from history —
+  Instantly restore this branch to any point in the past **6 hour history
+  window**." Earliest-restorable at check time (2026-12-18 00:28 GMT+5:30 /
+  18:58 UTC): **Dec 17, 2026 6:28 pm GMT+5:30 = 12:58 UTC**.
+- PITR is enabled by default; the actual retention is **6 hours** on the
+  **Free plan**, not the "7-day retention on the free tier" stated in
+  `DEPLOYMENT.md` (gap noted below).
+
+### Drill 3 — First weekly snapshot
+
+- Created via **Backup & Restore → Create snapshot** at 2026-12-17 18:58:27
+  UTC (2026-12-18 00:28 GMT+5:30), then renamed to **`weekly-2026-12-18`**
+  (documented `weekly-YYYY-MM-DD` convention; first weekly snapshot).
+- Source `production`, size **32.75 MB**, "Expires on: never". Dashboard
+  reports "1 snapshot created. No schedule set." and Free plan limits: one
+  manual snapshot, schedules require upgrade. The snapshot is a Neon snapshot
+  object, not a fork/branch with compute (the Branches page lists only
+  `production`). **It stays as the backup.**
+
+### Drill 4 — Restore drill
+
+- Created throwaway branch **`restore-drill-2026-12-18`** (ID
+  `br-old-butterfly-azkz83ma`) via **Branches → Create branch → Branch data
+  and schema from a past point in time** at **2026-12-17 23:40 GMT+5:30 =
+  18:10 UTC** (four minutes after the 18:06 UTC hotfix deploy), parent
+  `production`; auto-delete default set expiry to 2026-12-19 00:30 GMT+5:30.
+- Connection details: **owner** role `neondb_owner`, **pooled** endpoint
+  (`-pooler`, pooling enabled), password revealed with Show password and
+  copied with Copy snippet (no reset).
+- **Migrations** (Node v24.22.1, `DATABASE_URL` env var only):
+  - `pnpm --filter backend exec prisma migrate deploy` → **14 migrations
+    found in `prisma/migrations`; No pending migrations to apply.**
+  - `pnpm --filter backend exec prisma migrate status` → **Database schema
+    is up to date!**
+- **Read smoke via `psql`** (owner connection): counts — `User` 25, `Trip`
+  20, `Member` 27, `BusinessEvent` 41, `Posting` 94, `Attachment` 0,
+  `RefreshToken` 56. Demo account `demo@tally.app` (Demo User) and archived
+  demo trip `Kandy Weekend — demo` (`cmxrunn0k0008czg8jkyxzxii`, LKR) exist.
+  Refund trigger **`trigger_enforce_refund_integrity`** present on
+  `BusinessEvent` (`tgenabled = O`); 14 applied migrations including
+  `20261218000000_refund_trigger_advisory_lock` (finished 2026-12-17
+  18:04:14 UTC). `app_runtime` grant posture on the restored copy matched
+  drill 1 exactly (same 20 grouped table-grant rows, `public` schema USAGE
+  `t`, no sequences, same 4 login roles).
+- The full API smoke journey (register → trip → expense → balances) was not
+  replayed; the read-only SQL smoke above was used.
+
+### Drill 5 — Cleanup
+
+- Deleted **only** `restore-drill-2026-12-18` via Branches → row actions →
+  Delete at ~2026-12-17 19:01–19:02 UTC (2026-12-18 00:31–00:32 GMT+5:30).
+  Branches page confirms **1 Branch** (only `production`); Backup & Restore
+  still lists snapshot `weekly-2026-12-18` (source `production`, 32.75 MB,
+  expires never). No other branches or roles were touched.
+
+### DEPLOYMENT.md procedure check — gaps found
+
+- **Retention mismatch:** `DEPLOYMENT.md` says PITR has "7-day retention on
+  the free tier"; dashboard shows a **6-hour** history window on this Free
+  plan project.
+- **Snapshot/schedule mismatch:** `DEPLOYMENT.md` describes a weekly
+  snapshot branch with dashboard scheduled-branch creation and "keep ≥ 4";
+  Free plan has **no schedules** and a **1 manual snapshot** limit, and the
+  snapshot is a snapshot object rather than a branch in the Branches list.
+- **Restore-to-new-branch path:** `DEPLOYMENT.md` says "Restore → point in
+  time ... restore to a new branch"; the branch **Backup & Restore →
+  Restore from history** dialog restores `production` **in place** (renaming
+  the current branch to `production_old_<timestamp>` as backup). Creating a
+  separate restored branch requires **Branches → Create branch → Branch data
+  and schema from a past point in time** (what this drill used).
+- **Meta-commands:** `DEPLOYMENT.md`/checklist say to run `\du` and `\dp` in
+  the Neon SQL editor; the web SQL editor accepts SQL only, so catalog queries
+  against `pg_roles` / `information_schema.role_table_grants` were used for
+  the equivalent evidence.
+
 ## Release checklist backlog (unchecked live items)
 
 Tracking backlog from `docs/operations/RELEASE_CHECKLIST.md` at WP0
@@ -442,10 +649,11 @@ checklist's release-commit gate has not yet been re-run on the release commit.
   CSP header parity on both targets; `NODE_ENV=production` confirmed; Sentry
   decision recorded (if enabled, DSNs set before build).
 - **§2 Database:** owner `prisma migrate deploy` applies all 13 migrations;
-  D1 manual role/grant check on production Neon (`\du`, `\dp Posting`, `\dp
-  BusinessEvent`); append-only enforcement understood; migration behavior
-  spot-checks (`20261216120000`, `130000`, `140000`, `150000`, `160000`,
-  `170000`, `20261217090000`).
+  D1 manual role/grant check on production Neon via SQL catalog queries
+  (`pg_roles`, `information_schema.role_table_grants`; Neon SQL editor does
+  not accept `\du`/`\dp` meta-commands); append-only enforcement understood;
+  migration behavior spot-checks (`20261216120000`, `130000`, `140000`,
+  `150000`, `160000`, `170000`, `20261217090000`).
 - **§3 API health & security:** live `/health` and `/health/ready` 200; rate
   limits active in production; CORS allowlist + Helmet headers + no
   `X-Powered-By`; live error mapping (409/404/400/422, masked 5xx with
@@ -469,10 +677,11 @@ checklist's release-commit gate has not yet been re-run on the release commit.
   states (record as local); responsive + keyboard modal walkthrough; axe scan
   on login/trips/dashboard (0 critical/serious); reduced motion; live deploy
   smoke + CSP/header smoke.
-- **§7 Backups & restore drill:** Neon PITR enabled/retention understood;
-  weekly snapshot branch created; quarterly restore drill performed end to end
-  and throwaway branch deleted; honest v1.0.0 restore-drill item closed only by
-  actual performance.
+- **§7 Backups & restore drill:** Neon PITR enabled/6-hour Free-plan retention
+  understood; manual weekly snapshot `weekly-YYYY-MM-DD` created (one manual
+  snapshot, no schedules; replace old with new each week); quarterly restore
+  drill performed end to end and throwaway branch deleted; honest v1.0.0
+  restore-drill item closed only by actual performance.
 - **§8 Release:** `DEPLOYMENT.md` matches v1.1.0 topology; rollback plan known;
   tag `v1.1.0` after checks; deploy through CI/CD pipeline only; post-deploy
   health/smoke/CSP checks recorded with date and evidence.

@@ -122,9 +122,11 @@ connection including the table owner and superuser. When a restricted
 `app_runtime` role exists, a separate conditional migration additionally
 revokes `UPDATE`/`DELETE` on both tables from `app_runtime` as defense in
 depth; if the role is absent the migration no-ops. The triggers remain the
-official enforcement mechanism. Production role/grant verification (`\du`,
-`\dp "Posting"`, `\dp "BusinessEvent"`, and confirming the runtime URL does not
-use the owner role) is a manual D1 operating check documented in
+official enforcement mechanism. Production role/grant verification (in the
+Neon SQL editor, query `pg_roles` and
+`information_schema.role_table_grants`; `\du`/`\dp` meta-commands are
+unavailable there, and confirm the runtime URL does not use the owner role) is
+a manual D1 operating check documented in
 [docs/DECISIONS.md](docs/DECISIONS.md) and `docs/operations/DEPLOYMENT.md`.
 
 ## Content Security Policy and browser token storage (P1.3A)

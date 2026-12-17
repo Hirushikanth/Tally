@@ -5,17 +5,21 @@ in Phase 5 WP3–WP4.
 **Build tested:** deployed v1.1.0 stack (pending release); WP0 baseline local
 on `feat/phase5-launch-readiness` from `Dev` at `1507279`.
 **Branch:** `feat/phase5-release-verify` (launch verification follow-up).
-**Status:** 1 finding logged (production demo seeding / live refunds), fixed
-locally on `feat/phase5-release-verify` with a DB migration and restricted-role
-integration test; live re-deploy and re-test remain pending.
+**Status:** 2 findings logged. Finding 1 (production demo seeding / live
+refunds) fixed on `feat/phase5-release-verify` with a DB migration and
+restricted-role integration test; deployed via PR #39 (`main` @ `ebffdc7`)
+and **verified live 2026-12-17** (deploy run 50121334056). Finding 2 (SPA
+deep-link 404 on Vercel) fixed on `feat/phase5-spa-fallback`, pending live
+re-verification after the next production deploy.
 
 ## Findings
 
 | ID | Severity | Related case | Finding | Owner | Status |
 |---|---|---|---|---|---|
-| 1 | P0 (launch) | Demo seeding — production; live REFUND writes | REFUND inserts fail with `42501 permission denied for table BusinessEvent` under restricted `app_runtime` because `trigger_enforce_refund_integrity` uses `SELECT ... FOR UPDATE` on `BusinessEvent` (requires UPDATE, revoked by D1) | backend/data | **Fixed locally 2026-12-17** — migration `20261218000000_refund_trigger_advisory_lock` + `backend/tests/restricted-role-refund.integration-spec.ts`; live re-test pending deploy |
+| 1 | P0 (launch) | Demo seeding — production; live REFUND writes | REFUND inserts fail with `42501 permission denied for table BusinessEvent` under restricted `app_runtime` because `trigger_enforce_refund_integrity` uses `SELECT ... FOR UPDATE` on `BusinessEvent` (requires UPDATE, revoked by D1) | backend/data | **FIXED + VERIFIED LIVE 2026-12-17** — migration `20261218000000_refund_trigger_advisory_lock` + `backend/tests/restricted-role-refund.integration-spec.ts`; deployed via run 50121334056 and live refunds passed (201/201/400) |
+| 2 | P0 (launch) | LQ-08 — live deep-link/reload on client routes | Reloading or curling any non-root SPA route (`/login`, `/trips`) returns Vercel `404 NOT_FOUND` because `frontend/vercel.json` has only the `/api/:path*` rewrite and no SPA fallback rewrite to `index.html` | frontend/deploy | **FIXED, PENDING LIVE RE-VERIFICATION** — on `feat/phase5-spa-fallback` awaits next production deploy |
 
-### Finding 1 — refund trigger requires UPDATE privilege under `app_runtime` (FIXED)
+### Finding 1 — refund trigger requires UPDATE privilege under `app_runtime` (FIXED + VERIFIED LIVE)
 
 **Evidence trail**
 
@@ -53,10 +57,64 @@ integration test; live re-deploy and re-test remain pending.
   migration SQL re-applied twice to `tally_dev` cleanly (idempotent);
   `pnpm --filter frontend test` 54 files/402 tests pass (frontend untouched).
   Frontend Playwright e2e skipped (no frontend change).
-- **Live re-test:** PENDING — requires deploying this change through
-  `deploy.yml` with the owner migration then repeating a REFUND write as
-  `app_runtime` (and the production demo seed if desired) on the deployed
-  v1.1.0 stack. No production mutation or deploy was performed by this fix.
+- **Live re-test (2026-12-17, VERIFIED LIVE):** PR #39 merged to `main` @
+  `ebffdc757a455aa890f5145846651932c6db8b2e`; deploy workflow run
+  [50121334056](https://github.com/Hirushikanth/Tally/actions/runs/50121334056)
+  **SUCCESS** (18:03:50–18:06:15 UTC). Owner migration step reported **14
+  migrations found** and applied
+  `20261218000000_refund_trigger_advisory_lock`; Render deploy
+  `dep-dci287u1egvs73e8aqcg` reached `live` (attempt 8) and `/health` was
+  healthy after 10 s; Vercel production deploy ready in 21 s and aliased to
+  `https://tally-spa.vercel.app`; live smoke passed ("register -> trip ->
+  expense -> balances"). CI run
+  [50121334028](https://github.com/Hirushikanth/Tally/actions/runs/50121334028)
+  on the same commit **SUCCESS**. Live API refund proof with fresh QA account
+  `qa-refund+1797530822@example.com` (register 201, login 200): trip
+  `Refund hotfix QA` 201; `SHARED_EXPENSE` 5000 (EQUAL, single member) 201;
+  `POST /trips/:id/events/refund` 1000 → **201**, second refund 4000 → **201**
+  (exact cumulative full refund), third refund 1 → **400** `Cumulative
+  refunds cannot exceed the original event amount (5000)` — previously the
+  first refund failed with 500/42501. `GET /trips/:id/ledger/balances` → 200
+  `totalSum: 0`, sole member balance 0; `GET /trips/:id/ledger` → 200 shows
+  both REFUND postings plus the SHARED_EXPENSE posting;
+  `GET /trips/:id/summary` → 200 `totalSpent: 0`; post-deploy `GET /health`
+  200 and `GET /health/ready` 200 (`database: up`).
+
+### Finding 2 — SPA deep links return Vercel 404 (FIXED, PENDING LIVE RE-VERIFICATION)
+
+**Evidence trail**
+
+- **Discovery:** [README.md](README.md) "Live UI journey" (LQ-08). On the
+  live SPA (`https://tally-spa.vercel.app`), reloading `/trips` returned a
+  Vercel `404 NOT_FOUND` page; `curl` on `/login` and `/trips` also returned
+  404. Opening `/` worked, then in-app client navigation reached `/trips`,
+  and session tokens persisted in localStorage across the 404 page.
+- **Root cause:** `frontend/src/main.tsx` uses `BrowserRouter` (HTML5 history
+  mode), so every client route must resolve to `index.html` on a hard
+  navigation. `frontend/vercel.json` only rewrote `/api/:path*` to the Render
+  API; with no `cleanUrls`/`trailingSlash` issue and no SPA fallback rewrite,
+  Vercel returned 404 for all non-root paths.
+- **Fix:** appended a catch-all rewrite in `frontend/vercel.json` **after**
+  the `/api/:path*` rewrite:
+
+  ```json
+  { "source": "/(.*)", "destination": "/index.html" }
+  ```
+
+  Existing headers/CSP block and `/api` rewrite are unchanged. This is safe
+  because Vercel applies the first matching rewrite (specific `/api` rule
+  precedes the catch-all) and serves existing static files before rewrites,
+  so assets, `theme-init.js`, and favicon bypass the fallback and only unknown
+  client routes resolve to `index.html`.
+- **Gates:** `pnpm lint` pass; `pnpm --filter frontend build` pass (Node
+  24.22.1, pnpm 10.33.2). Frontend unit/e2e suites skipped — they do not
+  exercise Vercel routing (local Playwright relies on Vite's own SPA
+  fallback), and this change touches only deployment config.
+- **Status:** fixed on `feat/phase5-spa-fallback`, **pending live
+  re-verification** after the next production deploy (`curl /login` and
+  `/trips` → 200 SPA HTML; browser reload on `/trips` stays on `/trips`,
+  assets/CSP unchanged, `/api` still proxies). Vercel-route behavior cannot
+  be conclusively verified until deployed.
 
 ## Decisions recorded
 

@@ -94,7 +94,7 @@ Take the v1.1.0 build (Phases 1–4, all merged into `Dev`) from *locally verifi
 
 ### 3.3 What already exists (don't rebuild)
 
-- **Ops tooling:** health endpoints, pino logs with `x-request-id`, Sentry integration (no-op without DSN), Neon PITR + weekly-snapshot + quarterly-restore-drill schedule documented in DEPLOYMENT.md, rollback table, deploy pipeline with live smoke.
+- **Ops tooling:** health endpoints, pino logs with `x-request-id`, Sentry integration (no-op without DSN), Neon PITR (Free-plan 6-hour window) + manual weekly snapshot + quarterly restore drill documented in DEPLOYMENT.md, rollback table, deploy pipeline with live smoke.
 - **Demo building blocks:** the API can create every event type; `archived` trips are read-only (D4); the posting engine functions are pure and reusable for deterministic seeding; the deploy smoke journey already exercises register → trip → expense → balances over HTTP.
 - **README assets:** CI badge, live URLs, setup/scripts/testing sections, architecture layering summary — all current; Phase 5 restructures the top of the file and adds launch content, it does not rewrite the technical core.
 - **CSP:** Sentry ingest wildcards present in both deployment configs; `csp.test.ts` asserts parity.
@@ -197,10 +197,10 @@ Effort is focused hours; total ≈ **28 h** (~3–4 days). Under D7's <5 h/week 
 
 **Tasks**
 
-1. **D1 role/grant check on production Neon (owner connection):** run `\du`, `\dp "Posting"`, `\dp "BusinessEvent"`; confirm the runtime `DATABASE_URL` uses `app_runtime`, not the owner, and that `UPDATE`/`DELETE` are revoked from it. Paste the output into the checklist evidence.
-2. **PITR verification:** confirm PITR is enabled on the Neon project, record the retention window, and note it in the checklist.
-3. **Weekly snapshot baseline:** create the first snapshot branch (`weekly-2026-12-21` or the actual date), confirm the dashboard's scheduled-branch setting, prune policy (keep ≥ 4) noted.
-4. **Restore drill (the headline item):** restore the latest PITR/snapshot to a **throwaway branch**; run `prisma migrate deploy` against it; run the smoke journey against it (point a *local* backend at the restored branch's connection string and replay register → trip → expense → balances — production is never touched); confirm `migrate status` clean; **delete the branch**. Record the whole procedure with timestamps in the checklist §7 — this is the drill the v1.0.0 record honestly left undone.
+1. **D1 role/grant check on production Neon (owner connection):** in the Neon SQL editor (SQL only; `\du`/`\dp` meta-commands are unavailable), query `pg_roles` and `information_schema.role_table_grants`; confirm the runtime `DATABASE_URL` uses `app_runtime`, not the owner, and that `UPDATE`/`DELETE` are revoked from it on the append-only tables. Paste the output into the checklist evidence.
+2. **PITR verification:** confirm PITR is enabled on the Neon project, record the retention window (set by plan tier; 6 hours on the Free plan), and note it in the checklist.
+3. **Weekly snapshot baseline:** create the first manual snapshot from `production` via **Backup & Restore → Create snapshot** and name it `weekly-YYYY-MM-DD`; the Free plan allows one manual snapshot and no schedules, so note the rotation policy (replace old with new each week).
+4. **Restore drill (the headline item):** create a **throwaway branch** via **Branches → Create branch → Branch data and schema from a past point in time** (the dashboard's Restore dialog restores in place); run `prisma migrate deploy` against it (expect no pending migrations); run a read smoke against it (production is never touched); confirm `migrate status` clean; **delete the branch**. Record the whole procedure with timestamps in the checklist §7 — this is the drill the v1.0.0 record honestly left undone.
 5. **Incident quick-reference (Should):** add a short "If something is broken" card to DEPLOYMENT.md: check `/health` → Render logs (`x-request-id` correlation) → Neon status/console → Sentry issues → rollback table (API first, SPA second, DB last, never DB first). One screen of text; it is the difference between a runbook and panic.
 6. Confirm the in-memory-rate-limit / single-instance limitation is stated in DEPLOYMENT.md and README trade-offs (already true — verify, don't rewrite).
 
@@ -253,7 +253,7 @@ Effort is focused hours; total ≈ **28 h** (~3–4 days). Under D7's <5 h/week 
 - [ ] Pre-deploy audit of production data clean; Sentry DSNs configured **before** the release build (L-1).
 - [ ] `Dev` → `main` merged with explicit confirmation; `deploy.yml` ran the full pipeline (13 migrations, Render live, Vercel prod, live smoke) — all green.
 - [ ] Live verification (Appendix A / checklist §1–§6) performed against the deployed stack with dated evidence; no pre-checked items.
-- [ ] D1 production role/grant check pasted into the checklist; PITR verified; first weekly snapshot created; **restore drill performed end to end and recorded**; throwaway branch deleted.
+- [ ] D1 production role/grant check pasted into the checklist; PITR verified; first manual weekly snapshot created; **restore drill performed end to end and recorded**; throwaway branch deleted.
 - [ ] Sentry boot event verified; Sentry outcome recorded (enabled, not omitted).
 - [ ] `visual.yml` dispatched on `main`; artifacts confirmed.
 - [ ] Maintainer SR-01–05 / VC-07 / VC-08 / VC-09 / N-07 checks done on the deployed app; zero open blockers (L-5).

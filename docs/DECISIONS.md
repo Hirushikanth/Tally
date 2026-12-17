@@ -48,10 +48,12 @@ privilege revokes cannot restrict an owner or superuser connection.
 3. **Document both mechanisms accurately.** Triggers are the official
    enforcement guarantee; the revoke only tightens the non-owner runtime role
    when that role is present and actually used by `DATABASE_URL`.
-4. **Keep the operating check explicit.** Against Neon, the owner should run
-   `\du`, `\dp "Posting"`, and `\dp "BusinessEvent"` and confirm that the
-   runtime `DATABASE_URL` uses `app_runtime` rather than the owner role. This
-   production/Neon check was not performed as part of this change (no
+4. **Keep the operating check explicit.** Against Neon, the owner should query
+   the role and table-grant catalogs in the Neon SQL editor (`pg_roles` for
+   the role list; `information_schema.role_table_grants` for the privilege
+   posture — `\du`/`\dp` meta-commands are unavailable there) and confirm that
+   the runtime `DATABASE_URL` uses `app_runtime` rather than the owner role.
+   This production/Neon check was not performed as part of this change (no
    credentials were available in this environment); if `app_runtime` is
    absent, the migration no-ops and the triggers remain the official
    guarantee.

@@ -9,7 +9,7 @@ be able to stand up the whole stack in under an hour using this document.
 
 | Component | Host | Notes |
 |---|---|---|
-| SPA (Vite/React) | Vercel | `frontend/vercel.json` rewrites `/api/*` to the API |
+| SPA (Vite/React) | Vercel | `frontend/vercel.json` rewrites `/api/*` to the API and falls back unknown paths to `index.html` |
 | API (NestJS) | Render | `render.yaml` blueprint, `node dist/main` |
 | Postgres | Neon | pooled URL for runtime, owner URL for migrations |
 
@@ -123,12 +123,34 @@ documented in [DEMO.md](DEMO.md).
      `postgresql://app_runtime:***@<project>-pooler.neon.tech/tally?sslmode=require`
    - Migrations `DATABASE_URL_OWNER`: direct/owner endpoint
      `postgresql://owner:***@ep-…amazonaws.com/tally?sslmode=require`
-4. **D1 operating check (Neon):** run `\du`, `\dp "Posting"`, and
-   `\dp "BusinessEvent"` and confirm the runtime `DATABASE_URL` uses
-   `app_runtime` rather than the project owner. Migration success alone does not
+4. **D1 operating check (Neon):** the Neon SQL editor accepts SQL only (no
+   `psql` meta-commands such as `\du` or `\dp`). Run the equivalent catalog
+   queries and confirm the runtime `DATABASE_URL` uses `app_runtime` rather
+   than the project owner:
+
+   ```sql
+   -- Login roles and role attributes
+   SELECT rolname, rolcanlogin, rolsuper, rolbypassrls, rolcreaterole, rolcreatedb
+   FROM pg_roles
+   WHERE rolname NOT LIKE 'pg_%'
+   ORDER BY rolname;
+
+   -- Table privileges by grantee
+   SELECT grantee, table_name,
+          string_agg(privilege_type, ', ' ORDER BY privilege_type) AS privileges
+   FROM information_schema.role_table_grants
+   WHERE table_schema = 'public'
+     AND grantee IN ('app_runtime', 'neondb_owner')
+   GROUP BY grantee, table_name
+   ORDER BY grantee, table_name;
+   ```
+
+   Confirm `app_runtime` has no `UPDATE`/`DELETE` on `"Posting"` or
+   `"BusinessEvent"` (append-only tables are `INSERT, SELECT` only) while
+   retaining CRUD on the mutable app tables. Migration success alone does not
    verify production role grants; record this manual check at deploy time.
-5. Backups: Neon PITR (default, daily) covers disaster recovery — see
-   Rollback below.
+5. Backups: Neon PITR is enabled by default and the restore history window is
+   set by the plan tier (6 hours on the Free plan) — see Backups below.
 
 ### 2. Render (API)
 
@@ -166,6 +188,9 @@ documented in [DEMO.md](DEMO.md).
    `frontend/vercel.json` and `frontend/nginx/default.conf.template`.
 5. Edit `frontend/vercel.json` → replace the `destination` with your real
    Render API URL. This deployment: `https://tally-api-f95d.onrender.com/:path*`.
+   Routing behavior: existing static files (assets, `theme-init.js`, favicon)
+   are served first; `/api/:path*` rewrites to the API; every other unknown
+   path falls back to `/index.html` for client-side routing.
 6. Link locally for the CI token:
    ```
    npx vercel link
@@ -247,7 +272,7 @@ do not rely on the automatic flow for anything interactive.
 |---|---|
 | API | Render dashboard → service → deploys → **Deploy** on the previous successful deploy. Code and migrations are independent: an old image can run against a new schema as long as the change is additive. |
 | SPA | Vercel dashboard → Deployments → previous deployment → Promote. |
-| DB | `prisma migrate resolve --rolled-back <migration>` to mark a failed migration, then re-run. For data loss: Neon → Restore to a point in time (PITR) or a snapshot, then repoint `DATABASE_URL`. |
+| DB | `prisma migrate resolve --rolled-back <migration>` to mark a failed migration, then re-run. For data loss: Neon → **Branches → Create branch → Branch data and schema from a past point in time** (within the plan's restore window) to create a restored branch, verify it, then repoint `DATABASE_URL`. The dashboard's **Restore** dialog restores `production` **in place** and does not create a new branch. |
 
 Order matters for rollback: never roll back the database first if the old API
 code predates a migration — roll back API/SPA, then the DB if required.
@@ -255,28 +280,37 @@ code predates a migration — roll back API/SPA, then the DB if required.
 ## Backups
 
 **Neon PITR is the primary backup** — every Neon project enables Point-in-Time
-Recovery by default (7-day retention on the free tier; 24h–30d depending on
-plan). This covers both schema disasters and small data-loss windows:
+Recovery by default, and the restore history window is set by the plan tier:
+**6 hours on the Free plan** (24h–30d on paid plans; verify the current window
+in Neon's Backup & Restore view). This covers both schema disasters and small
+data-loss windows:
 
 | Layer | What it protects | How |
 |---|---|---|
-| PITR | Any data loss / bad migration within the retention window | Neon dashboard → Branches & Restores → Restore → point in time; pick a timestamp, restore to a new branch, verify, then promote (or repoint `DATABASE_URL`). |
-| Weekly snapshot | Baseline beyond the PITR window; disaster recovery | Neon dashboard → Branches & Restores → **Create Branch** on a weekly schedule (dashboard supports scheduled branch creation) — or export via `pg_dump` if off-platform storage is required. Keep ≥ 4 weekly snapshots. |
+| PITR | Any data loss / bad migration within the plan's restore window | Neon dashboard → **Branches → Create branch → Branch data and schema from a past point in time**; pick a timestamp and create a throwaway branch, verify, then repoint `DATABASE_URL` (or promote) once ready. The dashboard's **Restore** dialog restores the `production` branch **in place** (renaming the current branch to `production_old_<timestamp>`) and does **not** create a new branch. |
+| Weekly snapshot | Baseline beyond the PITR window; disaster recovery | Manual maintainer action: Neon dashboard → **Backup & Restore → Create snapshot** from the `production` branch, then rename it `weekly-YYYY-MM-DD`. A snapshot is a snapshot object, not a branch with compute (it is not listed on the Branches page). The Free plan allows **one manual snapshot and no scheduled snapshots**; rotate it weekly by deleting the old snapshot and creating the new one. On a plan with more capacity keep more, or export via `pg_dump` if off-platform storage is required. |
 | CI smoke | Detection of silently-broken restores | The `deploy.yml` smoke journey runs against the live DB on every deploy — a corrupted backup is only caught by a restore drill, so treat the quarterly drill below as mandatory. |
 
 Operational schedule (add to your calendar / runbook):
 
-- **Daily** — no action needed (PITR runs automatically).
-- **Weekly (Mon)** — create a snapshot branch, tag it `weekly-YYYY-MM-DD`.
-  Prune to the last 4.
-- **Quarterly** — restore drill: restore the latest snapshot to a throwaway
-  branch, run `prisma migrate deploy` + a smoke journey against it, delete the
-  branch. This proves the backups actually restore (and exercises the runbook
-  for a real incident).
+- **Daily** — no action needed (PITR runs automatically within the plan's restore window).
+- **Weekly (Mon)** — manual snapshot rotation: delete the old manual snapshot
+  and create a new snapshot from the `production` branch, named
+  `weekly-YYYY-MM-DD`. Free plan: one manual snapshot, no schedules (scheduled
+  snapshots require a paid plan), so the old snapshot must be replaced.
+- **Quarterly** — restore drill: restore the latest snapshot or a past point in
+  time to a throwaway branch via **Branches → Create branch → Branch data and
+  schema from a past point in time**, run `prisma migrate deploy` (expect no
+  pending migrations) and a read smoke against it, delete the branch. This
+  proves the backups actually restore (and exercises the runbook for a real
+  incident).
 
-A restore is a *new branch* — the live database is never overwritten until you
-promote the restored branch or repoint `DATABASE_URL`, so a botched restore
-cannot damage production.
+A restore should be a *new branch* — the live database is never overwritten
+until you promote the restored branch or repoint `DATABASE_URL`, so a botched
+restore cannot damage production. The dashboard's in-place **Restore** instead
+replaces `production` with the restored state (keeping the previous branch as
+`production_old_<timestamp>`), so prefer Create branch until you are ready to
+cut over.
 
 ## Health & observability
 

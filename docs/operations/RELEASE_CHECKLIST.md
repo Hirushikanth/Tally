@@ -16,18 +16,19 @@ accepted trade-offs).
     smoke test (register → trip → expense → balances).
 - **Known omissions at v1.0.0:** Sentry was **deliberately omitted** (no DSNs
   set anywhere); manual browser QA and the Neon backup restore drill remained
-  unchecked. A production D1 `\du`/`\dp` role/grant verification was not
-  recorded as a completed manual check.
+  unchecked. A production D1 role/grant verification was not recorded as a
+  completed manual check.
 
 ## Release checklist — v1.1.0
 
-> **Status for the v1.1.0 release:** **Not yet released.** Re-baselined to
-> v1.1.0 on 2026-12-16 from `main` at `45bfe53` (merge of PR #31,
-> `feat/v1.1-phase1-remediation`). Nothing below is checked until verified
-> against the v1.1.0 build and the deployed live stack. In particular, live
-> deployment, the production Neon role/grant check (`\du`/`\dp`), the backup
-> restore drill, and live manual browser QA have **not** been performed for
-> v1.1.0.
+> **Status for the v1.1.0 release:** **Not yet tagged.** Re-baselined to
+> v1.1.0 on 2026-12-16; the Phase 1 remediation merge `45bfe53` (PR #31,
+> `feat/v1.1-phase1-remediation`) landed on `Dev`, not `main` (`main` was still
+> at v1.0.0-era `74f96f4`). The v1.1.0 release merged `Dev` → `main` as
+> `ba149df` (PR #37, deployed 2026-12-17) and the refund advisory-lock hotfix
+> landed on `main` as `ebffdc7` (PR #39). Nothing below is checked until
+> sign-off is recorded with evidence against the v1.1.0 build and the deployed
+> live stack; do not pre-check.
 
 ## 1. Configuration & secrets
 
@@ -82,10 +83,13 @@ accepted trade-offs).
       - `20261216170000_drop_balance_snapshot`
       - `20261217090000_add_read_path_indexes`
 - [ ] **D1 manual role/grant check on production Neon (owner connection):**
-      run `\du`, `\dp "Posting"`, and `\dp "BusinessEvent"` and confirm the
-      runtime `DATABASE_URL` uses `app_runtime`, not the owner role. Migration
-      success alone does not verify production grants. **Remains unchecked
-      until performed on production Neon.**
+      in the Neon SQL editor (SQL only; `\du`/`\dp` meta-commands are
+      unavailable), query `pg_roles` for login roles and
+      `information_schema.role_table_grants` for table privileges; confirm
+      `app_runtime` has no `UPDATE`/`DELETE` on `Posting`/`BusinessEvent` and
+      that the runtime `DATABASE_URL` uses `app_runtime`, not the owner role.
+      Migration success alone does not verify production grants. **Remains
+      unchecked until performed on production Neon.**
 - [ ] Append-only enforcement understood as documented: triggers are
       guaranteed for all connections including owner/superuser; the
       conditional `app_runtime` revoke is defense in depth and no-ops when the
@@ -318,23 +322,47 @@ run):
 
 ## 7. Backups & restore drill
 
-- [ ] Neon PITR enabled (default) and retention understood.
-- [ ] Weekly snapshot branch exists for the release period (documented
-      schedule: create weekly, tag `weekly-YYYY-MM-DD`, keep ≥ 4).
-- [ ] Quarterly restore drill completed within 3 months: restore latest
-      snapshot to a throwaway branch, run `prisma migrate deploy` + smoke
-      journey against it, then delete the branch.
-- [ ] **Honest v1.0.0 status:** the v1.0.0 record left the backup restore drill
+- [x] Neon PITR enabled (default) and retention understood. — Verified
+      2026-12-18 (18:58 UTC 2026-12-17) on project Tally, branch
+      `production`: Backup & Restore shows point-in-time restore enabled with
+      a **6 hour history window** (earliest restorable Dec 17, 2026 6:28 pm
+      GMT+5:30 / 12:58 UTC); Free plan, not the longer free-tier window
+      previously documented in `DEPLOYMENT.md` (now corrected; gap recorded in
+      phase-5 README).
+- [x] Weekly snapshot exists for the release period (manual maintainer
+      rotation: delete the old snapshot and create a new snapshot from
+      `production`, named `weekly-YYYY-MM-DD`). — Neon snapshot
+      `weekly-2026-12-18` created 2026-12-18 00:28 GMT+5:30
+      (2026-12-17 18:58 UTC) from `production` (32.75 MB, expires never,
+      stays as the backup); it is a snapshot object, not a branch with
+      compute. Free plan allows one manual snapshot and no schedules, so each
+      weekly rotation must delete the old snapshot and create its replacement
+      (gap recorded in phase-5 README).
+- [x] Quarterly restore drill completed within 3 months: restore latest
+      snapshot or a past point in time to a throwaway branch via Branches →
+      Create branch → Branch data and schema from a past point in time, run
+      `prisma migrate deploy` no-op check + read smoke against it, then
+      delete the branch. — 2026-12-18: PITR branch
+      `restore-drill-2026-12-18` restored to 2026-12-17 18:10 UTC
+      (post-hotfix); `prisma migrate deploy` no-op (14 migrations found,
+      none pending) and `migrate status` clean; read-only SQL smoke passed
+      (User 25, Trip 20, BusinessEvent 41, Posting 94; demo account/trip
+      present; refund trigger present; grants match D1); branch deleted,
+      production untouched. Full API smoke journey was not replayed
+      (read-only SQL smoke used).
+- [x] **Honest v1.0.0 status:** the v1.0.0 record left the backup restore drill
       unchecked and no restore drill was recorded; this item remains unchecked
-      until actually performed.
+      until actually performed. — Closed by the actual v1.1.0 drill recorded
+      above on 2026-12-18; the v1.0.0 record itself remains unchanged.
 
 ## 8. Release
 
 - [ ] `docs/operations/DEPLOYMENT.md` matches the actual v1.1.0 topology
       (URLs, service names, deploy flow).
 - [ ] Rollback plan known: Render previous deploy; Vercel Promote previous;
-      DB via Neon PITR/snapshot restore branch (never roll the DB back before
-      the code; API/SPA first).
+      DB via Neon PITR (6-hour Free-plan history window) or snapshot restore
+      to a new branch via Branches → Create branch (never roll the DB back
+      before the code; API/SPA first).
 - [ ] Tag the release only after merge/checks: `git tag v1.1.0 && git push
       origin v1.1.0`.
 - [ ] Deploy via the CI/CD pipeline (push to `main` or `workflow_dispatch`) —
