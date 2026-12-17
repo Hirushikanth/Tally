@@ -59,4 +59,57 @@ describe('AddExpenseModal', () => {
     await user.click(chips[1]!);
     expect(chips[1]).toHaveAttribute('aria-pressed', 'false');
   });
+
+  it('renders plain-text category options without emoji', () => {
+    render(
+      <AddExpenseModal
+        open
+        tripId="t1"
+        members={MEMBERS}
+        currency="LKR"
+        currentMemberId="m1"
+        onClose={vi.fn()}
+      />,
+    );
+
+    const select = screen.getByLabelText(/Category/) as HTMLSelectElement;
+    const labels = Array.from(select.options).map((option) =>
+      option.textContent?.trim(),
+    );
+
+    expect(labels).toEqual([
+      'Select category',
+      'Food',
+      'Transport',
+      'Stay',
+      'Activities',
+      'Shopping',
+      'Misc',
+    ]);
+    for (const label of labels) {
+      expect(label).toMatch(/^[\x20-\x7E]+$/);
+    }
+  });
+
+  it('uses decorative inline SVG checkmarks instead of glyphs for payers and participants', () => {
+    const { baseElement } = render(
+      <AddExpenseModal
+        open
+        tripId="t1"
+        members={MEMBERS}
+        currency="LKR"
+        currentMemberId="m1"
+        onClose={vi.fn()}
+      />,
+    );
+
+    const checks = baseElement.querySelectorAll(
+      '.payer-check svg, .participant-check svg',
+    );
+    expect(checks.length).toBeGreaterThan(0);
+    for (const check of checks) {
+      expect(check).toHaveAttribute('aria-hidden', 'true');
+    }
+    expect(baseElement.textContent).not.toContain('✓');
+  });
 });

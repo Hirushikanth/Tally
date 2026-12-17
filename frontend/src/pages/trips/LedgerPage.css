@@ -96,7 +96,9 @@
 }
 
 .ledger-member-check {
-  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
   color: inherit;
 }
 

@@ -7,6 +7,8 @@ import { useUIStore } from '@/store/ui.store';
 import { Button } from '@/components/common/Button';
 import { Modal } from '@/components/common/Modal';
 import { QueryErrorState } from '@/components/common/QueryErrorState';
+import { StateMessage } from '@/components/common/StateMessage';
+import { MapIcon } from '@/components/common/icons';
 import { getApiErrorMessage } from '@/api/errors';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import type { Trip, TripStatus } from '@/api/types';
@@ -87,16 +89,17 @@ export function TripsListPage() {
           onRetry={() => refetch()}
         />
       ) : activeTrips.length === 0 && archivedTrips.length === 0 ? (
-        <div className="empty-state glass trips-empty">
-          <div className="empty-state-icon" aria-hidden="true">🗺️</div>
-          <div className="empty-state-title">No trips yet</div>
-          <div className="empty-state-desc">
-            Create your first trip to start tracking group expenses together.
-          </div>
-          <Button variant="primary" onClick={() => setNewTripModalOpen(true)}>
-            <span aria-hidden="true">+</span> Create your first trip
-          </Button>
-        </div>
+        <StateMessage
+          className="glass trips-empty"
+          icon={<MapIcon size={24} />}
+          title="No trips yet"
+          description="Create your first trip to start tracking group expenses together."
+          action={
+            <Button variant="primary" onClick={() => setNewTripModalOpen(true)}>
+              <span aria-hidden="true">+</span> Create your first trip
+            </Button>
+          }
+        />
       ) : (
         <div>
           {activeTrips.length > 0 && (

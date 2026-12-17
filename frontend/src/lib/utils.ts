@@ -78,34 +78,3 @@ export function eventTypeLabel(type: string): string {
   };
   return map[type] ?? type;
 }
-
-/**
- * Map a category string to an emoji icon.
- */
-export function categoryIcon(category: string | null | undefined): string {
-  const map: Record<string, string> = {
-    food: '🍽',
-    Food: '🍽',
-    restaurant: '🍽',
-    Restaurant: '🍽',
-    transport: '🚕',
-    Transport: '🚕',
-    travel: '✈️',
-    Travel: '✈️',
-    stay: '🏨',
-    Stay: '🏨',
-    hotel: '🏨',
-    Hotel: '🏨',
-    accommodation: '🏨',
-    Accommodation: '🏨',
-    activities: '🎯',
-    Activities: '🎯',
-    shopping: '🛒',
-    Shopping: '🛒',
-    misc: '📌',
-    Misc: '📌',
-    other: '📌',
-    Other: '📌',
-  };
-  return map[category ?? ''] ?? '💳';
-}

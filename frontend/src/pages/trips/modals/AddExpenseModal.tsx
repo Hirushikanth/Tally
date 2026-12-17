@@ -7,6 +7,7 @@ import { useUIStore } from '@/store/ui.store';
 import { Button } from '@/components/common/Button';
 import { Modal } from '@/components/common/Modal';
 import { Avatar } from '@/components/common/Avatar';
+import { CheckIcon } from '@/components/common/icons';
 import { getApiErrorMessage } from '@/api/errors';
 import { currencySymbol, formatAmount } from '@/lib/utils';
 import type { SplitDto, SplitMethod, TripMember } from '@/api/types';
@@ -297,12 +298,12 @@ export function AddExpenseModal({
               {...register('category')}
             >
               <option value="">Select category</option>
-              <option value="Food">🍽 Food</option>
-              <option value="Transport">🚕 Transport</option>
-              <option value="Stay">🏨 Stay</option>
-              <option value="Activities">🎯 Activities</option>
-              <option value="Shopping">🛒 Shopping</option>
-              <option value="Misc">📌 Misc</option>
+              <option value="Food">Food</option>
+              <option value="Transport">Transport</option>
+              <option value="Stay">Stay</option>
+              <option value="Activities">Activities</option>
+              <option value="Shopping">Shopping</option>
+              <option value="Misc">Misc</option>
             </select>
           </div>
 
@@ -329,7 +330,9 @@ export function AddExpenseModal({
                     >
                       <Avatar name={m.user.name} size="sm" />
                       <span>{m.user.name}</span>
-                      <span className="payer-check" aria-hidden="true">{isPayer ? '✓' : ''}</span>
+                      <span className="payer-check" aria-hidden="true">
+                        {isPayer && <CheckIcon size={14} />}
+                      </span>
                     </button>
                     <div className="amount-input-wrap payer-amount">
                       <span className="amount-prefix">{currencySymbol(currency)}</span>
@@ -355,7 +358,7 @@ export function AddExpenseModal({
                 }`}
               >
                 {unallocatedMinor === 0
-                  ? 'Payer amounts cover the full total ✓'
+                  ? 'Payer amounts cover the full total'
                   : unallocatedMinor > 0
                   ? `Unallocated: ${formatAmount(unallocatedMinor, currency)}`
                   : `Over by: ${formatAmount(-unallocatedMinor, currency)}`}
@@ -410,7 +413,9 @@ export function AddExpenseModal({
                     <Avatar name={m.user.name} size="sm" />
                     <span>{m.user.name.split(' ')[0]}</span>
                     {selected && (
-                      <span className="participant-check" aria-hidden="true">✓</span>
+                      <span className="participant-check" aria-hidden="true">
+                        <CheckIcon size={14} />
+                      </span>
                     )}
                   </button>
                 );

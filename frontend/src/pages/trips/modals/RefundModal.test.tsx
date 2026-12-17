@@ -89,6 +89,27 @@ describe('RefundModal', () => {
     expect(dialog).toHaveTextContent('Rs 75');
   });
 
+  it('renders plain-text category options without emoji', () => {
+    renderModal();
+    const select = screen.getByLabelText(/Category/) as HTMLSelectElement;
+    const labels = Array.from(select.options).map((option) =>
+      option.textContent?.trim(),
+    );
+
+    expect(labels).toEqual([
+      'Same as the original',
+      'Food',
+      'Transport',
+      'Stay',
+      'Activities',
+      'Shopping',
+      'Misc',
+    ]);
+    for (const label of labels) {
+      expect(label).toMatch(/^[\x20-\x7E]+$/);
+    }
+  });
+
   it('submits a minor-unit refund with optional notes and category, toasts, closes, and invalidates', async () => {
     const user = userEvent.setup();
     mockedCreateRefund.mockResolvedValue(makeExpense({ id: 'r1', type: 'REFUND' }));

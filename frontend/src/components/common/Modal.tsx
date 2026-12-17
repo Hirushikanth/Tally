@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { MODAL_BACKGROUND_SELECTORS } from '@/lib/backgroundInert';
+import { CloseIcon } from '@/components/common/icons';
 import { useDialog } from '@/hooks/useDialog';
 
 interface ModalProps {
@@ -98,7 +99,7 @@ export function Modal({
             onClick={onClose}
             aria-label="Close"
           >
-            <span aria-hidden="true">✕</span>
+            <CloseIcon size={16} />
           </button>
         </div>
         {description && (

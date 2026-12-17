@@ -7,6 +7,8 @@ import { MonoAmount } from '@/components/common/MonoAmount';
 import { GlassCard } from '@/components/common/GlassCard';
 import { Button } from '@/components/common/Button';
 import { QueryErrorState } from '@/components/common/QueryErrorState';
+import { StateMessage } from '@/components/common/StateMessage';
+import { ReceiptIcon } from '@/components/common/icons';
 import { EventDetailsModal } from '@/components/events/EventDetailsModal';
 import { useUIStore } from '@/store/ui.store';
 import { eventTypeLabel, formatAmount, formatDate } from '@/lib/utils';
@@ -108,18 +110,22 @@ export function ExpensesPage() {
             onRetry={() => refetch()}
           />
         ) : sortedEvents.length === 0 ? (
-          <div className="empty-state expenses-empty">
-            <div className="empty-state-icon" aria-hidden="true">🧾</div>
-            <div className="empty-state-title">No expenses yet</div>
-            <div className="empty-state-desc">
-              Add your first expense to start tracking this trip's spending.
-            </div>
-            {canWrite && (
-              <Button variant="primary" onClick={() => setAddExpenseModalOpen(true)}>
-                Add expense
-              </Button>
-            )}
-          </div>
+          <StateMessage
+            className="expenses-empty"
+            icon={<ReceiptIcon size={24} />}
+            title="No expenses yet"
+            description="Add your first expense to start tracking this trip's spending."
+            action={
+              canWrite ? (
+                <Button
+                  variant="primary"
+                  onClick={() => setAddExpenseModalOpen(true)}
+                >
+                  Add expense
+                </Button>
+              ) : undefined
+            }
+          />
         ) : (
           <>
             {sortedEvents.map((event) => (

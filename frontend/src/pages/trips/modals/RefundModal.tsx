@@ -219,12 +219,12 @@ export function RefundModal({
                   onChange={(e) => setCategory(e.target.value)}
                 >
                   <option value="">Same as the original</option>
-                  <option value="Food">🍽 Food</option>
-                  <option value="Transport">🚕 Transport</option>
-                  <option value="Stay">🏨 Stay</option>
-                  <option value="Activities">🎯 Activities</option>
-                  <option value="Shopping">🛒 Shopping</option>
-                  <option value="Misc">📌 Misc</option>
+                  <option value="Food">Food</option>
+                  <option value="Transport">Transport</option>
+                  <option value="Stay">Stay</option>
+                  <option value="Activities">Activities</option>
+                  <option value="Shopping">Shopping</option>
+                  <option value="Misc">Misc</option>
                 </select>
               </div>
             </>

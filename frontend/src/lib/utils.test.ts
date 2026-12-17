@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  categoryIcon,
   currencySymbol,
   eventTypeLabel,
   formatAmount,
@@ -103,20 +102,5 @@ describe('eventTypeLabel', () => {
 
   it('falls back to the raw type', () => {
     expect(eventTypeLabel('UNKNOWN')).toBe('UNKNOWN');
-  });
-});
-
-describe('categoryIcon', () => {
-  it('maps known categories to emoji', () => {
-    expect(categoryIcon('food')).toBe('🍽');
-    expect(categoryIcon('transport')).toBe('🚕');
-    expect(categoryIcon('travel')).toBe('✈️');
-    expect(categoryIcon('shopping')).toBe('🛒');
-  });
-
-  it('falls back to the default icon', () => {
-    expect(categoryIcon('space-whale')).toBe('💳');
-    expect(categoryIcon(null)).toBe('💳');
-    expect(categoryIcon(undefined)).toBe('💳');
   });
 });

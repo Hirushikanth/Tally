@@ -54,26 +54,18 @@
 
 /* Empty state */
 .settle-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
   padding: 26px;
   border-radius: var(--radius-card);
 }
 
-.settle-empty-title {
-  margin: 0;
+.settle-empty .state-message-title {
   font-size: 20px;
   font-weight: 600;
   letter-spacing: -0.02em;
-  color: var(--tx);
 }
 
-.settle-empty-desc {
-  margin: 0;
+.settle-empty .state-message-desc {
   max-width: 540px;
-  color: var(--tx2);
   font-size: 15px;
   line-height: 1.5;
 }
@@ -91,7 +83,7 @@
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  color: var(--acc);
+  color: var(--acc-text);
   font-weight: 600;
   text-decoration: underline;
   text-decoration-color: transparent;

@@ -1,5 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import * as Sentry from '@sentry/react';
+import { StateMessage } from './StateMessage';
+import { AlertTriangleIcon } from './icons';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -41,34 +43,23 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         return this.props.fallback;
       }
       return (
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 16,
-            minHeight: '60vh',
-            padding: 24,
-            textAlign: 'center',
-          }}
-        >
-          <div style={{ fontSize: 40 }}>😵</div>
-          <h1 style={{ fontSize: 20, fontWeight: 600, color: 'var(--tx)' }}>
-            Something went wrong
-          </h1>
-          <p style={{ fontSize: 14, color: 'var(--tx3)', maxWidth: 420 }}>
-            An unexpected error occurred while rendering this page. Reload to
-            try again.
-          </p>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={this.handleReload}
-          >
-            Reload page
-          </button>
-        </div>
+        <StateMessage
+          tone="error"
+          className="app-error-state"
+          icon={<AlertTriangleIcon size={24} />}
+          title="Something went wrong"
+          titleAs="h1"
+          description="An unexpected error occurred while rendering this page. Reload to try again."
+          action={
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={this.handleReload}
+            >
+              Reload page
+            </button>
+          }
+        />
       );
     }
 

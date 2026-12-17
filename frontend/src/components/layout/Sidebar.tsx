@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import type { SVGProps } from 'react';
 import { NavLink, useLocation, useNavigate, useParams } from 'react-router';
 import { useTrips } from '@/hooks/useTrips';
 import { authApi } from '@/api/auth';
@@ -8,6 +7,13 @@ import { useUIStore } from '@/store/ui.store';
 import { useThemeStore } from '@/store/theme.store';
 import { Avatar } from '@/components/common/Avatar';
 import { BrandMark } from '@/components/common/BrandMark';
+import {
+  CloseIcon,
+  MoonIcon,
+  SettingsIcon,
+  SignOutIcon,
+  SunIcon,
+} from '@/components/common/icons';
 import { MORE_SHEET_BACKGROUND_SELECTORS } from '@/lib/backgroundInert';
 import { useDialog } from '@/hooks/useDialog';
 import './Sidebar.css';
@@ -19,63 +25,6 @@ const TRIP_NAV_ITEMS = [
   { label: 'Settle up', path: 'settle', end: true },
   { label: 'Ledger', path: 'ledger', end: true },
 ];
-
-function IconBase({ children, ...props }: SVGProps<SVGSVGElement>) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="18"
-      height="18"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-      {...props}
-    >
-      {children}
-    </svg>
-  );
-}
-
-function SunIcon() {
-  return (
-    <IconBase>
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
-    </IconBase>
-  );
-}
-
-function MoonIcon() {
-  return (
-    <IconBase>
-      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" />
-    </IconBase>
-  );
-}
-
-function SettingsIcon() {
-  return (
-    <IconBase>
-      <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
-      <circle cx="16" cy="7" r="2" />
-      <circle cx="8" cy="17" r="2" />
-    </IconBase>
-  );
-}
-
-function SignOutIcon() {
-  return (
-    <IconBase>
-      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-      <polyline points="16 17 21 12 16 7" />
-      <line x1="21" y1="12" x2="9" y2="12" />
-    </IconBase>
-  );
-}
 
 export function Sidebar() {
   const { tripId } = useParams<{ tripId: string }>();
@@ -360,7 +309,9 @@ export function Sidebar() {
                 onClick={() => setMoreOpen(false)}
                 aria-label="Close menu"
               >
-                <span aria-hidden="true">✕</span>
+                <span aria-hidden="true">
+                  <CloseIcon size={18} />
+                </span>
               </button>
             </div>
 

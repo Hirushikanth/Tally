@@ -1,4 +1,10 @@
 import { useUIStore } from '@/store/ui.store';
+import {
+  AlertTriangleIcon,
+  CheckIcon,
+  CloseIcon,
+  InfoIcon,
+} from '@/components/common/icons';
 
 export function ToastContainer() {
   const toasts = useUIStore((s) => s.toasts);
@@ -21,8 +27,14 @@ export function ToastContainer() {
             onFocus={() => pauseToast(toast.id)}
             onBlur={() => resumeToast(toast.id)}
           >
-            <span aria-hidden="true">
-              {toast.type === 'success' ? '✓' : isError ? '✕' : 'ℹ'}
+            <span className="toast-icon" aria-hidden="true">
+              {toast.type === 'success' ? (
+                <CheckIcon size={16} />
+              ) : isError ? (
+                <AlertTriangleIcon size={16} />
+              ) : (
+                <InfoIcon size={16} />
+              )}
             </span>
             <span className="toast-message">{toast.message}</span>
             <button
@@ -34,7 +46,7 @@ export function ToastContainer() {
                 removeToast(toast.id);
               }}
             >
-              <span aria-hidden="true">✕</span>
+              <CloseIcon size={14} />
             </button>
           </div>
         );

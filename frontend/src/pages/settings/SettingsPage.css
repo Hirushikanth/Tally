@@ -218,11 +218,11 @@
 }
 
 .theme-option-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 18px;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--acc);
-  text-align: center;
+  color: var(--acc-text);
   flex-shrink: 0;
 }
 

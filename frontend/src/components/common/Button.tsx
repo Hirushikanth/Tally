@@ -34,7 +34,7 @@ export function Button({
       disabled={disabled || loading}
       {...props}
     >
-      {loading && <span className="spinner" style={{ width: 14, height: 14 }} />}
+      {loading && <span className="spinner spinner-sm" aria-hidden="true" />}
       {children}
     </button>
   );

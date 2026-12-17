@@ -748,6 +748,18 @@ textarea {
   height: 32px;
 }
 
+.spinner-sm {
+  width: 14px;
+  height: 14px;
+}
+
+.page-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 60vh;
+}
+
 @keyframes spin {
   to {
     transform: rotate(360deg);
@@ -904,7 +916,6 @@ textarea {
     color var(--transition-fast),
     background var(--transition-fast),
     border-color var(--transition-fast);
-  font-size: 16px;
   line-height: 1;
 }
 
@@ -925,23 +936,82 @@ textarea {
   gap: var(--space-4);
   padding: var(--space-10) var(--space-6);
   text-align: center;
+  min-width: 0;
 }
 
-.empty-state-icon {
-  font-size: 40px;
-  opacity: 0.5;
+.state-message-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--acc-dim);
+  color: var(--acc-text);
 }
 
-.empty-state-title {
+.state-message-icon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.state-message--error .state-message-icon {
+  background: var(--owe-dim);
+  color: var(--owe);
+}
+
+.state-message-title {
   font-size: 16px;
   font-weight: 600;
+  line-height: 1.3;
   color: var(--tx);
+  overflow-wrap: anywhere;
 }
 
-.empty-state-desc {
+.state-message-desc {
+  max-width: 340px;
   font-size: 13.5px;
+  line-height: 1.5;
   color: var(--tx2);
-  max-width: 300px;
+  overflow-wrap: anywhere;
+}
+
+.state-message-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+.state-message--start {
+  align-items: flex-start;
+  text-align: left;
+}
+
+.state-message--start .state-message-action {
+  justify-content: flex-start;
+}
+
+.query-error-state {
+  margin: var(--space-6) 0;
+}
+
+.app-error-state {
+  min-height: 60vh;
+  padding: var(--space-6);
+}
+
+.app-error-state .state-message-title {
+  font-size: 20px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.app-error-state .state-message-desc {
+  max-width: 420px;
+  font-size: 14px;
 }
 
 /* ============================================================
@@ -1000,6 +1070,12 @@ textarea {
   box-shadow: var(--sh);
   pointer-events: auto;
   cursor: pointer;
+}
+
+.toast-icon {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
 }
 
 .toast-message {

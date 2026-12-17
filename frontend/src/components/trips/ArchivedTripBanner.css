@@ -12,9 +12,12 @@
 }
 
 .archived-trip-banner-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
-  font-size: 18px;
-  line-height: 1.4;
+  margin-top: 1px;
+  color: var(--acc-text);
 }
 
 .archived-trip-banner-body {

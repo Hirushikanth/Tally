@@ -6,6 +6,8 @@ import { useAuthStore } from '@/store/auth.store';
 import { GlassCard } from '@/components/common/GlassCard';
 import { Avatar } from '@/components/common/Avatar';
 import { QueryErrorState } from '@/components/common/QueryErrorState';
+import { StateMessage } from '@/components/common/StateMessage';
+import { BookOpenIcon, CheckIcon } from '@/components/common/icons';
 import { ArchivedTripBanner } from '@/components/trips/ArchivedTripBanner';
 import {
   formatDate,
@@ -104,7 +106,7 @@ export function LedgerPage() {
               <span className="ledger-member-name">{m.user.name}</span>
               {isActive && (
                 <span className="ledger-member-check" aria-hidden="true">
-                  ✓
+                  <CheckIcon size={14} />
                 </span>
               )}
             </button>
@@ -153,17 +155,16 @@ export function LedgerPage() {
             onRetry={() => refetch()}
           />
         ) : !ledger || ledger.items.length === 0 ? (
-          <div className="empty-state ledger-empty">
-            <div className="empty-state-icon" aria-hidden="true">
-              🪙
-            </div>
-            <div className="empty-state-title">No activity yet</div>
-            <div className="empty-state-desc">
-              {activeMember
+          <StateMessage
+            className="ledger-empty"
+            icon={<BookOpenIcon size={24} />}
+            title="No activity yet"
+            description={
+              activeMember
                 ? `${activeMember.user.name} hasn't been part of any money movement yet.`
-                : 'This member has no history yet.'}
-            </div>
-          </div>
+                : 'This member has no history yet.'
+            }
+          />
         ) : (
           ledger.items.map((entry, idx) => (
             <LedgerRow

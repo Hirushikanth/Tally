@@ -7,6 +7,7 @@ import { authApi } from '@/api/auth';
 import { useAuthStore } from '@/store/auth.store';
 import { useThemeStore } from '@/store/theme.store';
 import { Button } from '@/components/common/Button';
+import { CheckIcon } from '@/components/common/icons';
 import { PasswordInput } from '@/components/common/PasswordInput';
 import { getApiErrorMessage } from '@/api/errors';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
@@ -167,7 +168,7 @@ export function SettingsPage() {
                 <span className="theme-option-desc">Warm cream, deep teal</span>
               </span>
               <span className="theme-option-check" aria-hidden="true">
-                {theme === 'light' ? '✓' : ''}
+                {theme === 'light' && <CheckIcon size={16} />}
               </span>
             </button>
 
@@ -190,7 +191,7 @@ export function SettingsPage() {
                 <span className="theme-option-desc">Deep teal, copper glow</span>
               </span>
               <span className="theme-option-check" aria-hidden="true">
-                {theme === 'dark' ? '✓' : ''}
+                {theme === 'dark' && <CheckIcon size={16} />}
               </span>
             </button>
           </div>

@@ -9,6 +9,8 @@ import { Avatar } from '@/components/common/Avatar';
 import { Button } from '@/components/common/Button';
 import { MonoAmount } from '@/components/common/MonoAmount';
 import { QueryErrorState } from '@/components/common/QueryErrorState';
+import { StateMessage } from '@/components/common/StateMessage';
+import { CheckCircleIcon } from '@/components/common/icons';
 import { ArchivedTripBanner } from '@/components/trips/ArchivedTripBanner';
 import { getApiErrorMessage } from '@/api/errors';
 import { canWriteEvents } from '@/lib/permissions';
@@ -119,29 +121,32 @@ export function SettleUpPage() {
           onRetry={() => refetchSuggestions()}
         />
       ) : suggestions.length === 0 ? (
-        <section className="glass settle-empty" aria-labelledby="settle-empty-title">
-          <h2 id="settle-empty-title" className="settle-empty-title">
-            Everyone is square
-          </h2>
-          <p className="settle-empty-desc">
-            Nothing needs settling in {trip.name}. Add an expense and the
-            transfers will appear here.
-          </p>
-          <div className="settle-empty-links">
-            <Link
-              to={`/trips/${tripId}/expenses`}
-              className="settle-empty-link"
-            >
-              View expenses
-            </Link>
-            <span className="settle-empty-sep" aria-hidden="true">
-              ·
-            </span>
-            <Link to={`/trips/${tripId}`} className="settle-empty-link">
-              Trip overview
-            </Link>
-          </div>
-        </section>
+        <StateMessage
+          as="section"
+          align="start"
+          className="glass settle-empty"
+          icon={<CheckCircleIcon size={24} />}
+          title="Everyone is square"
+          titleAs="h2"
+          titleId="settle-empty-title"
+          description={`Nothing needs settling in ${trip.name}. Add an expense and the transfers will appear here.`}
+          action={
+            <div className="settle-empty-links">
+              <Link
+                to={`/trips/${tripId}/expenses`}
+                className="settle-empty-link"
+              >
+                View expenses
+              </Link>
+              <span className="settle-empty-sep" aria-hidden="true">
+                ·
+              </span>
+              <Link to={`/trips/${tripId}`} className="settle-empty-link">
+                Trip overview
+              </Link>
+            </div>
+          }
+        />
       ) : (
         <div className="settle-list">
           {suggestions.map((s, idx) => {

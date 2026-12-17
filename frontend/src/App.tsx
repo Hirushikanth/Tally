@@ -44,15 +44,9 @@ const SettingsPage = lazy(() =>
 
 function PageFallback() {
   return (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        minHeight: '60vh',
-      }}
-    >
-      <div className="spinner spinner-lg" />
+    <div className="page-fallback" role="status">
+      <div className="spinner spinner-lg" aria-hidden="true" />
+      <span className="sr-only">Loading page…</span>
     </div>
   );
 }
