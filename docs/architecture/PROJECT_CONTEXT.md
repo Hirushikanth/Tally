@@ -218,7 +218,7 @@ postings rather than supplied by the caller.
 
 The full schema lives in
 [`backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma), and SQL
-migrations live in `backend/prisma/migrations/` (13 migrations, applied with
+migrations live in `backend/prisma/migrations/` (14 migrations, applied with
 `prisma migrate deploy`; the full list is in §10.5). Do not duplicate the
 schema in this document. If models change, update the canonical schema and the
 high-level summary above together. `docs/DECISIONS.md` records the decisions
@@ -228,6 +228,9 @@ refund/posting integrity). Migration `20261217090000_add_read_path_indexes`
 adds the read-path indexes `BusinessEvent(tripId, createdAt DESC, id DESC)` and
 `Posting(memberId, createdAt DESC, id DESC)`, drops the redundant
 `Posting(memberId)` index, and leaves `Posting` without a `tripId` column.
+Migration `20261218000000_refund_trigger_advisory_lock` replaces the refund
+trigger's source-row lock with a transaction-scoped advisory lock so restricted
+append-only roles (`app_runtime`, no UPDATE grant) can insert refunds.
 
 ### 9.4 Database-Level Invariant Enforcement
 
@@ -237,7 +240,7 @@ Applied via the Prisma migrations in `backend/prisma/migrations/`:
 2. **Zero-sum trigger:** a `DEFERRABLE INITIALLY DEFERRED` constraint trigger on `Posting`, firing at transaction commit, checking `SUM(amount) WHERE businessEventId = X == 0`. Deferred so multiple Posting rows from one event can be inserted within a single transaction without tripping the check on intermediate states.
 3. **"≥1 posting" trigger:** a separate deferred constraint trigger on `BusinessEvent`, closing the gap where an event with zero postings would otherwise pass the zero-sum check vacuously (empty sum = 0).
 4. **Refund reference constraint:** a `CHECK` constraint on `BusinessEvent`: `type != 'REFUND' OR refundOfId IS NOT NULL`.
-5. **Refund integrity trigger (D5):** `trigger_enforce_refund_integrity` on `BusinessEvent` (`20261216140000_enforce_refund_and_posting_integrity`) locks the source event row `FOR UPDATE` and requires the source to exist, belong to the same Trip, and be a `SHARED_EXPENSE` or `LOAN`; it also rejects cumulative refunds exceeding `source.amount`. The service/Posting Engine separately enforces the single-refund cap (`refundAmount <= original.amount`) and returns clean domain errors before the DB is reached.
+5. **Refund integrity trigger (D5):** `trigger_enforce_refund_integrity` on `BusinessEvent` (`20261216140000_enforce_refund_and_posting_integrity`, serialization updated in `20261218000000_refund_trigger_advisory_lock`) acquires a transaction-scoped advisory lock keyed on the source event id, re-reads the source event, and requires the source to exist, belong to the same Trip, and be a `SHARED_EXPENSE` or `LOAN`; it also rejects cumulative refunds exceeding `source.amount`. The advisory lock preserves concurrent-refund serialization without requiring UPDATE privilege on `BusinessEvent`, so restricted roles under D1 can still insert refunds. The service/Posting Engine separately enforces the single-refund cap (`refundAmount <= original.amount`) and returns clean domain errors before the DB is reached.
 6. **Cross-trip posting guards:** `trigger_posting_member_same_trip` on `Posting` verifies that the event and member exist and belong to the same Trip on insert/update, and `trigger_member_trip_matches_postings` on `Member` prevents moving a member to another Trip while existing Postings belong to a different Trip.
 7. **Leave-zero guard:** `trigger_member_leave_zero_balance` on `Member` (`20261216120000_enforce_member_leave_zero_balance`) rejects setting `leftAt` while `SUM(Posting.amount) != 0` for that member. The service returns a 400 first and also blocks the owner from leaving.
 8. **Archived trips read-only (D4):** every trip-scoped business/membership write service (event creation, member add/leave) calls `assertTripWritable`, which rejects writes to an `ARCHIVED` trip with 409 `Trip is archived and read-only`; reads still work, archiving is owner-only (and idempotent), and no rows are deleted. `TripStatus.SETTLED` was removed in `20261216130000_remove_settled_trip_status`.
@@ -348,7 +351,8 @@ backend/
 │       ├── 20261216150000_add_refresh_token_family_id/
 │       ├── 20261216160000_conditional_revoke_append_only_privileges/
 │       ├── 20261216170000_drop_balance_snapshot/
-│       └── 20261217090000_add_read_path_indexes/
+│       ├── 20261217090000_add_read_path_indexes/
+│       └── 20261218000000_refund_trigger_advisory_lock/
 ├── test/                (jest-e2e.json, jest-integration.json, jest-posting-engine.json,
 │                         setup-e2e.ts, app.e2e-spec.ts)
 └── tests/
@@ -357,6 +361,7 @@ backend/
     │   ops-config.spec.ts                                                        (unit)
     ├── events.repository.integration-spec.ts, refund-integrity.integration-spec.ts,
     │   conditional-revoke-migration.integration-spec.ts,
+    │   restricted-role-refund.integration-spec.ts,
     │   trips-members.integration-spec.ts                                         (integration)
     └── events.e2e-spec.ts, read-path-and-journey.e2e-spec.ts, health.e2e-spec.ts,
         throttling.e2e-spec.ts                                                     (e2e)
