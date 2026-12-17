@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
 import { MemoryRouter } from 'react-router';
@@ -455,6 +455,46 @@ describe('ExpensesPage', () => {
       unmount();
     },
   );
+
+  it('returns focus to the originating row after closing a refund opened from details', async () => {
+    const user = userEvent.setup();
+    mockedUseTrip.mockReturnValue({
+      data: mockTrip({ id: 't1', members: [mockMember({ role: 'MEMBER' })] }),
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    mockedUseInfiniteEvents.mockReturnValue({
+      data: {
+        pages: [
+          {
+            items: [makeEvent({ amount: 5000, refundedTotal: 1000 })],
+            page: 1,
+            pageSize: 50,
+            total: 1,
+            totalPages: 1,
+          },
+        ],
+      },
+      isLoading: false,
+      isError: false,
+      isFetchingNextPage: false,
+      hasNextPage: false,
+      fetchNextPage: vi.fn(),
+      refetch: vi.fn(),
+    } as never);
+
+    renderExpensesPage();
+    const row = screen.getByRole('button', {
+      name: 'View details for Dinner at the lodge',
+    });
+    await user.click(row);
+    await user.click(screen.getByRole('button', { name: 'Refund' }));
+    expect(screen.getByRole('dialog', { name: 'Record a refund' })).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(row).toHaveFocus());
+  });
 
   it('hides the Refund action for VIEWER and archived trips', async () => {
     const user = userEvent.setup();

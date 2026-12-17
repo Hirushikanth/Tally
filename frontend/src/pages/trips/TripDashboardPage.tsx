@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { useParams, Navigate } from 'react-router';
 import { useTrip, useTripSummary } from '@/hooks/useTrips';
@@ -37,6 +37,7 @@ export function TripDashboardPage() {
   const user = useAuthStore((s) => s.user);
   const [selectedEvent, setSelectedEvent] = useState<BusinessEvent | null>(null);
   const [refundTarget, setRefundTarget] = useState<BusinessEvent | null>(null);
+  const detailsTriggerRef = useRef<HTMLElement | null>(null);
   const [adjustModalOpen, setAdjustModalOpen] = useState(false);
   const [archiveModalOpen, setArchiveModalOpen] = useState(false);
   const [leaveModalOpen, setLeaveModalOpen] = useState(false);
@@ -286,7 +287,10 @@ export function TripDashboardPage() {
                   event={event}
                   members={trip.members}
                   currency={trip.currency}
-                  onSelect={() => setSelectedEvent(event)}
+                  onSelect={(trigger) => {
+                    detailsTriggerRef.current = trigger;
+                    setSelectedEvent(event);
+                  }}
                 />
               ))}
             </div>
@@ -342,6 +346,7 @@ export function TripDashboardPage() {
         event={refundTarget}
         currency={trip.currency}
         onClose={() => setRefundTarget(null)}
+        returnFocusTo={detailsTriggerRef.current}
       />
 
       <ArchiveTripModal
@@ -414,7 +419,7 @@ function LatestRow({
   event: BusinessEvent;
   members: TripMember[];
   currency: string;
-  onSelect: () => void;
+  onSelect: (trigger: HTMLElement) => void;
 }) {
   const title = event.notes?.trim() || eventTypeLabel(event.type);
   const meta = buildEventMeta(event, members);
@@ -424,7 +429,7 @@ function LatestRow({
       type="button"
       className="latest-row"
       aria-label={`View details for ${title}`}
-      onClick={onSelect}
+      onClick={(event) => onSelect(event.currentTarget)}
     >
       <span
         className="category-dot latest-dot"

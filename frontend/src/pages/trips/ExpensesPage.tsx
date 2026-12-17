@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { useParams, Navigate } from 'react-router';
 import { useInfiniteEvents } from '@/hooks/useEvents';
@@ -29,6 +29,7 @@ export function ExpensesPage() {
   const user = useAuthStore((s) => s.user);
   const [selectedEvent, setSelectedEvent] = useState<BusinessEvent | null>(null);
   const [refundTarget, setRefundTarget] = useState<BusinessEvent | null>(null);
+  const detailsTriggerRef = useRef<HTMLElement | null>(null);
   const [adjustModalOpen, setAdjustModalOpen] = useState(false);
   const { data: trip } = useTrip(tripId ?? null);
   const {
@@ -126,7 +127,10 @@ export function ExpensesPage() {
                 key={event.id}
                 event={event}
                 currency={trip?.currency ?? 'LKR'}
-                onSelect={() => setSelectedEvent(event)}
+                onSelect={(trigger) => {
+                  detailsTriggerRef.current = trigger;
+                  setSelectedEvent(event);
+                }}
               />
             ))}
             {hasNextPage && (
@@ -178,6 +182,7 @@ export function ExpensesPage() {
         event={refundTarget}
         currency={trip?.currency ?? 'LKR'}
         onClose={() => setRefundTarget(null)}
+        returnFocusTo={detailsTriggerRef.current}
       />
 
       <AdjustBalancesModal
@@ -211,7 +216,7 @@ function EventRow({
 }: {
   event: BusinessEvent;
   currency: string;
-  onSelect: () => void;
+  onSelect: (trigger: HTMLElement) => void;
 }) {
   const title = event.notes?.trim() || eventTypeLabel(event.type);
   const category = event.category?.trim()
@@ -225,7 +230,7 @@ function EventRow({
       type="button"
       className="expenses-row"
       aria-label={`View details for ${title}`}
-      onClick={onSelect}
+      onClick={(event) => onSelect(event.currentTarget)}
     >
       <span
         className="category-dot expenses-dot"

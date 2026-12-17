@@ -122,6 +122,84 @@ describe('Modal', () => {
     expect(last).toHaveFocus();
   });
 
+  it('restores focus to an explicit return target and falls back to main when the trigger is detached', async () => {
+    const user = userEvent.setup();
+    function ChainedHarness() {
+      const [open, setOpen] = useState(false);
+      const [showTrigger, setShowTrigger] = useState(false);
+      return (
+        <div>
+          <main id="main-content" tabIndex={-1}>
+            <p>Main content</p>
+          </main>
+          {showTrigger && <button type="button">Ephemeral trigger</button>}
+          {!showTrigger && (
+            <button type="button" onClick={() => setShowTrigger(true)}>
+              Add trigger
+            </button>
+          )}
+          <button type="button" onClick={() => setOpen(true)}>
+            Open chained dialog
+          </button>
+          <button type="button" className="explicit-target">
+            Explicit target
+          </button>
+          <Modal
+            open={open}
+            onClose={() => setOpen(false)}
+            title="Chained dialog"
+            returnFocusTo={document.querySelector<HTMLElement>('.explicit-target')}
+          >
+            content
+          </Modal>
+        </div>
+      );
+    }
+    const first = render(<ChainedHarness />);
+    await user.click(screen.getByRole('button', { name: 'Open chained dialog' }));
+    await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Explicit target' }),
+      ).toHaveFocus(),
+    );
+    first.unmount();
+
+    // A detached captured trigger falls back to the main landmark.
+    function DetachedHarness() {
+      const [open, setOpen] = useState(false);
+      const [showTrigger, setShowTrigger] = useState(true);
+      return (
+        <div>
+          <main id="main-content" tabIndex={-1}>
+            <p>Main content</p>
+          </main>
+          {showTrigger && (
+            <button
+              type="button"
+              onClick={() => {
+                setShowTrigger(false);
+                setOpen(true);
+              }}
+            >
+              Remove me
+            </button>
+          )}
+          <Modal open={open} onClose={() => setOpen(false)} title="Detached">
+            content
+          </Modal>
+        </div>
+      );
+    }
+    const { unmount } = render(<DetachedHarness />);
+    await user.click(screen.getByRole('button', { name: 'Remove me' }));
+    await user.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(document.getElementById('main-content')).toHaveFocus(),
+    );
+    unmount();
+  });
+
   it('renders a description wired to aria-describedby when provided', () => {
     render(
       <Modal open onClose={vi.fn()} title="T" description="This dialog does a thing">
