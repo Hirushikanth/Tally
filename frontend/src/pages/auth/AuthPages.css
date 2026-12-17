@@ -171,7 +171,7 @@
 .auth-form-links {
   display: flex;
   justify-content: flex-end;
-  margin-top: -6px;
+  margin-top: -4px;
   font-size: 13px;
 }
 
@@ -180,6 +180,7 @@
   align-items: center;
   justify-content: center;
   align-self: center;
+  min-width: 44px;
   min-height: 44px;
   background: none;
   border: none;
@@ -202,6 +203,14 @@
 }
 
 .auth-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  /* Inline padding widens the hit box; matching negative margins keep layout rhythm. */
+  padding-inline: 4px;
+  margin: -12px -4px;
   color: var(--acc);
   font-weight: 500;
   transition: color var(--transition-fast);
