@@ -19,8 +19,17 @@ database — never a shared, staging, or production database.
   statements / 90.7% branches / 95.77% functions / 96.86% lines; bundle
   536 kB raw / 103.4 kB gzip; real-browser axe 0 violations across 14 views +
   11 dialog/sheet states in both themes.
+- **Post-audit fixes + fresh full re-test:** a fresh execution found KB-03/04
+  (modal Shift+Tab escape), VC-01 dark event-details contrast, SR-02 background
+  not inert, SR-03 row metadata, and N-02/N-04/N-05/N-06/N-08; all fixed in
+  signed commits `07be6b3`–`617f544` and re-tested. Final automated verdict:
+  **PASS — 28/29 cases pass, 0 FAIL, 0 PARTIAL**; 86 axe scans 0 violations;
+  gates: 48 files / 311 tests, coverage 94.61% / 90.9% / 96.55% / 96.78%,
+  bundle 539 kB raw / 103.4 kB gzip. N-07 (844×390 desktop rail) accepted
+  pending real-device review. Only VC-09 (real iOS Safari) plus real
+  screen-reader/device checks remain pending maintainer.
 - **Build under test:** `feat/phase4-frontend-finish` (branched from `Dev` at
-  `5db76a2`).
+  `5db76a2`; latest verified HEAD `617f544`).
 - **Automated baseline (Node 24):** frontend 41 files / 271 tests, lint,
   build and bundle check pass (total JS 534 kB raw, initial-load 103.4 kB
   gzip); coverage 94.82% statements / 91.45% branches / 95.38% functions /

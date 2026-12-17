@@ -186,3 +186,38 @@ Additional verification: `viewport-fit=cover` now present on the viewport meta
 and safe-area insets applied to `.app-main` (top/left/right/bottom) and the
 mobile bottom nav (left/right/bottom). F-09 device/landscape check remains
 pending a notched-device review (maintainer).
+
+### 2026-12-17 — fresh full execution and post-audit fixes (HEAD `617f544`)
+
+A fresh execution of all 29 plan cases (Playwright Chromium + axe-core, both
+themes) found 3 failing cases and several new defects: KB-03/KB-04 (initial
+Shift+Tab escaped every modal and Escape then failed — N-01), VC-01 (dark
+Loan/Settlement event-details amount 4.36:1 — N-03), SR-02 partial (background
+not inert), SR-03 partial (expense row metadata missing — N-04), plus N-02
+(focus lost after failed async submit), N-05 (identical settle button names),
+N-06 (auth links under 44px), N-08 (`theme-color` followed OS media), and N-07
+(844×390 landscape shows desktop rail — accepted observation, no change).
+
+All actionable findings were fixed in signed commits (`07be6b3`, `d8f9f6f`,
+`d465d03`, `72a3463`, `603b8ab`, `2d38250`, `43c7644`, `617f544`) and the full
+plan was re-run sequentially with API pacing (backend throttle is 100 req/min).
+
+| ID | Re-test result | Evidence |
+|---|---|---|
+| KB-01–KB-12 | **PASS** | All 12 keyboard cases pass in both themes. KB-03/KB-04: all 8 dialogs — immediate Shift+Tab wraps inside, immediate Escape closes/restores trigger, forward Tab trap + boundary wraps intact. KB-10/N-02: failed Add member submit keeps focus on the dialog panel, error toast `role=alert` exposed, Tab/Shift+Tab contained, Escape closes/restores. |
+| SR-01–SR-05 | **PASS** (automated AX) | SR-01 dashboard figures/chart list clean, 17 decorative nodes hidden. SR-02: `.app-shell`/`.skip-link` inert while all 9 dialogs + More sheet open; background nodes absent from CDP AX tree; toasts stay exposed; close/handoff/unmount restores cleanly. SR-03: expense rows keep `View details for …` names and gain descriptions with type/category/creator/date/amount (unique ids). SR-04 archived banner + 0 write controls. SR-05 regions unchanged; buttons now `Record payment from <payer> to <payee> (<amount>)`, unique. Real screen-reader speech still pending maintainer. |
+| VC-01 | **PASS** | 86 real-browser axe scans (43/theme: auth/read views, dialogs, sheets) — **0 violations**. Dark event-details amount uses `--acc-text` `#e8a067` on `#17252b` = **7.25:1** (was 4.36:1); light unchanged `#a14e22`. |
+| VC-02–VC-06, VC-10, VC-11, VC-12 | **PASS** | Zero overflow/clipping across zoom 200/400%, text spacing, 360–1440 widths, 72 long-name checks; reduced motion, theme init/persistence, branding pass. VC-11: single media-less `theme-color` meta synced to resolved theme (`#0a0f14` with OS light + stored dark, `#fcf6ee` with OS dark + stored light; updates on toggle; 0 CSP errors). |
+| VC-07 | **PASS (emulated)** | 390×844 coarse-pointer audit: auth links now ≥44px (login Forgot 117.1×44, Create account 123.8×44, register Sign in 50.7×44, Back to sign in 100.3×44); authenticated pages 0 undersized; no 320px overflow. Real phone pending maintainer. |
+| VC-08 | **PASS (emulated)** | Safe-area CSS on `.app-main`, `.bottom-nav`, `.more-sheet`, `.modal`, `.toast-container`; 844×390 no horizontal overflow with modal internal scroll (N-07 desktop rail accepted); 667×375 and 740×390 use bottom nav with internal scrolling modals/sheet. Real notched device pending maintainer. |
+| VC-09 | **PENDING-MAINTAINER** | WebKit unavailable locally; real iOS Safari check pending. |
+| N-07 | **Accepted observation** | 844×390 landscape shows desktop rail; no overflow, modals scroll internally; left as-is pending real-device review. |
+
+**Final gates (Node 24):** `pnpm lint` pass; frontend **48 files / 311 tests**
+pass; coverage **94.61% stmts / 90.9% branches / 96.55% funcs / 96.78% lines**;
+build pass; bundle **539 kB raw / 103.4 kB gzip** initial load.
+
+**Overall automated verdict: PASS** — 28/29 cases pass (automated/emulated),
+0 FAIL, 0 PARTIAL; VC-09 pending maintainer. Also pending maintainer: real
+screen-reader run for SR-01–SR-05, real phone for VC-07, real notched
+landscape device for VC-08, and optional real Windows forced-colors for VC-12.

@@ -4,9 +4,10 @@
 plan's candidate findings.
 **Build tested:** `feat/phase4-frontend-finish` (from `Dev` at `5db76a2`).
 **Branch:** `feat/phase4-frontend-finish`.
-**Status:** audit complete 2026-12-17 — automated browser/axe/keyboard/
-responsive evidence executed; maintainer screen-reader and real-device cases
-remain pending. WP2 fixes queued.
+**Status:** automated audit, WP2 fixes, post-audit fixes (N-01–N-06, N-08,
+SR-02) and fresh re-test complete 2026-12-17 — automated portion PASS
+(28/29 cases; 0 fail, 0 partial). Maintainer screen-reader and real-device
+cases remain pending. WP3/WP4/WP5/WP6 deferred items remain open.
 
 ## Decisions recorded
 
@@ -18,6 +19,7 @@ remain pending. WP2 fixes queued.
 | F-10 action hierarchy | Defer decision/implementation to WP3 | Audit confirms 6-button dense bar at 360–390 |
 | F-14 theme System option | Keep as WP3/Could | Small, token/store groundwork exists |
 | F-15 reduced motion | PASS — verification only, no code change | Browser verified |
+| N-07 landscape rail | Accepted observation, no code change | 844×390 shows desktop rail; no overflow, modals scroll; pending real-device review |
 
 ## Prioritised defects and fixes
 
@@ -33,7 +35,16 @@ remain pending. WP2 fixes queued.
 | P1 Must | F-06 chained-modal focus restore (confirmed) | KB-05 | WP2 | **fixed + re-tested** (`bdc913f`) |
 | P1 Must | F-05 minimal: drag-safe overlay close + scroll lock | KB-12 | WP2 | **fixed + re-tested** (`41bbbcc`) |
 | P1 Verified | F-15 reduced-motion chart | VC-05 | — | PASS |
-| P2 Should | F-05 full shared dialog hook + inert | KB-03/04/12 | WP3 | pending |
+| P1 Must | N-01 modal initial Shift+Tab escape / Escape lost | KB-03, KB-04 | post-audit | **fixed + re-tested** (`07be6b3`) |
+| P1 Must | N-02 focus loss after failed async modal submit | KB-08, KB-10 | post-audit | **fixed + re-tested** (`d8f9f6f`) |
+| P1 Must | N-03 dark event-details amount contrast 4.36:1 | VC-01 | post-audit | **fixed + re-tested** (`d465d03`) — 7.25:1 |
+| P1 Must | SR-02 background not inert/exposed in AX | SR-02 | post-audit | **fixed + re-tested** (`617f544`) |
+| P2 Should | F-05 full shared dialog hook + inert | KB-03/04/12 | WP3 | inert background **fixed** (`617f544`); shared hook remains WP3 |
+| P3 Minor | N-04 expense row accessible description empty | SR-03 | post-audit | **fixed + re-tested** (`72a3463`) |
+| P3 Minor | N-05 identical "Record payment" button names | SR-05 | post-audit | **fixed + re-tested** (`603b8ab`) |
+| P3 Minor | N-06 auth inline links <44px touch target | VC-07 | post-audit | **fixed + re-tested** (`2d38250`) |
+| P3 Minor | N-08 `theme-color` followed OS media, not app theme | VC-11 | post-audit | **fixed + re-tested** (`43c7644`) |
+| P3 Note | N-07 844×390 landscape shows desktop rail | VC-08 | accepted | left as-is pending real-device review |
 | P2 Should | F-08 icons/StateMessage + F-13 inline styles | VC-04/11 | WP3 | pending |
 | P2 Should | F-10 dashboard/expenses action hierarchy | VC-04 | WP3 (decision) | pending |
 | P2 Must | F-11 automated axe coverage expansion | — | WP4 | pending |
