@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -78,10 +78,28 @@ export function AddExpenseModal({
     register,
     handleSubmit,
     watch,
+    reset,
     formState: { errors, isSubmitting },
   } = useForm<FormData>({
     resolver: zodResolver(schema),
   });
+
+  // Reset all draft state each time the modal opens (false -> true), so drafts
+  // never leak across opens and newly added members start selected.
+  const wasOpenRef = useRef(false);
+  useEffect(() => {
+    const wasOpen = wasOpenRef.current;
+    wasOpenRef.current = open;
+    if (!open || wasOpen) return;
+
+    reset();
+    setPayerAmounts({ [currentMemberId]: '' });
+    setSplitMethod('EQUAL');
+    setParticipants(members.map((m) => m.id));
+    setPercentValues({});
+    setExactValues({});
+    setShareValues({});
+  }, [open, members, currentMemberId, reset]);
 
   const amountMajor = watch('amount');
   const amountMinor = parseMinor(amountMajor?.toString());
@@ -152,16 +170,18 @@ export function AddExpenseModal({
   };
 
   const buildSplit = (): { ok: boolean; error?: string; split?: SplitDto } => {
-    if (participants.length === 0) {
+    const validIds = new Set(members.map((m) => m.id));
+    const activeParticipants = participants.filter((id) => validIds.has(id));
+    if (activeParticipants.length === 0) {
       return { ok: false, error: 'Select at least one person to split with' };
     }
 
     if (splitMethod === 'EQUAL') {
-      return { ok: true, split: { method: 'EQUAL', participantIds: participants } };
+      return { ok: true, split: { method: 'EQUAL', participantIds: activeParticipants } };
     }
 
     if (splitMethod === 'PERCENTAGE') {
-      const shares = participants.map((id) => ({
+      const shares = activeParticipants.map((id) => ({
         memberId: id,
         percent: parseFloatSafe(percentValues[id]),
       }));
@@ -176,7 +196,7 @@ export function AddExpenseModal({
     }
 
     if (splitMethod === 'SHARES') {
-      const shares = participants.map((id) => ({
+      const shares = activeParticipants.map((id) => ({
         memberId: id,
         weight: parseFloatSafe(shareValues[id]),
       }));
@@ -187,7 +207,7 @@ export function AddExpenseModal({
     }
 
     // EXACT
-    const shares = participants.map((id) => ({
+    const shares = activeParticipants.map((id) => ({
       memberId: id,
       shareOwed: parseMinor(exactValues[id]),
     }));
