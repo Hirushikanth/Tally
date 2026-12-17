@@ -247,8 +247,11 @@ accepted trade-offs).
 > been dispatched on GitHub (workflow requires existence on `main`). Details:
 > [MANUAL_TEST_REPORT.md](../testing/manual/phase-4/MANUAL_TEST_REPORT.md),
 > [FIX_PLAN.md](../testing/manual/phase-4/FIX_PLAN.md), D8 in
-> [DECISIONS.md](../DECISIONS.md). Deployed/live checks and maintainer
-> real-device/screen-reader checks were **not** performed.
+> [DECISIONS.md](../DECISIONS.md). A post-close-out real-user walkthrough on
+> 2026-12-17 logged open defects N-09 (Add expense modal stale member/draft
+> state) and N-10 (`1 people` copy) — not fixed; see FIX_PLAN.md.
+> Deployed/live checks and maintainer real-device/screen-reader checks were
+> **not** performed.
 
 - [ ] Release-commit automated gate (Phase 4): rerun lint, frontend tests +
   coverage, build, bundle check, and Playwright `e2e` on the v1.1.0 release
@@ -269,6 +272,9 @@ accepted trade-offs).
 - [ ] Phase 4 live stack check (Neon/Render/Vercel): verified manual/axe
   pass and Playwright suite against the deployed v1.1.0 build, with CSP/header
   behaviour unchanged. **Not performed — remains unchecked.**
+- [ ] Resolve open walkthrough findings N-09 (Add expense modal stale
+  member/draft state) and N-10 (`1 people` copy), logged 2026-12-17 in
+  [FIX_PLAN.md](../testing/manual/phase-4/FIX_PLAN.md); **not fixed.**
 
 ## 6. Manual QA
 

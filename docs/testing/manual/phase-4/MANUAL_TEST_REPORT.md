@@ -256,3 +256,61 @@ followed; dev servers stopped):
   phone, VC-08/F-09 real notched landscape device, VC-09 real iOS Safari,
   optional VC-12 Windows forced-colors; N-07 landscape desktop rail pending
   real-device review. No live/deployed verification was performed.
+
+### 2026-12-17 — self-directed real-user walkthrough (post-close-out, findings logged only)
+
+Exercised the live local stack (real backend + local `tally_dev`; Node 24;
+Chromium) as a realistic human user: a fresh throwaway account (`Nimal QA`)
+with a new trip (`Kandy Weekend QA`) for write journeys, plus Alice's seeded
+`Phase 4 Audit`/`Phase 4 Archived` trips for read/keyboard/mobile checks.
+Throwaway user/trips were deleted afterwards and the seeded fixtures were left
+intact; no repository code was changed. This was not a substitute for the
+maintainer's real screen-reader/iOS/notched-device cases.
+
+**New open defects (logged only, not fixed):**
+
+- **N-09 (major) — Add expense modal keeps stale state across opens.**
+  - *Repro A (wrong split):* On a fresh trip dashboard, add a member via
+    **More actions → Add member**, then open **Add expense** without reloading.
+    “Split among” showed only the original member; the new member was visible
+    but unselected. Submitting saved the event with `participantIds` containing
+    only the creator (a 1-person split) and produced balances reflecting that.
+  - *Repro B (stale draft):* Open Add expense, enter amount `123.45`, notes
+    “Draft test”, choose **Percent**, click **Cancel**, then reopen — all values
+    were still present. After a successful Rs 250.50 “Coffee” expense, reopening
+    showed amount, notes, category, payer amount, and split still filled in.
+  - *Cause/location:* `frontend/src/pages/trips/modals/AddExpenseModal.tsx`
+    initializes `participants` and `useForm`/payer state once at mount and never
+    resets/syncs on open or after close/submit.
+- **N-10 (minor) — Singular copy in event details:** a one-participant equal
+  split displays “Split equally — Rs 4,000 each · 1 people”
+  (`frontend/src/lib/eventBreakdown.ts` `splitLabel()`). Should read “1 person”.
+
+**Verified working during the walkthrough:**
+
+- Fresh register → login → empty trips state → create trip (goes to new
+  dashboard) → add member → add expense (with participant selected) → loan →
+  settlement → partial refund → balances → settle-up suggestion → record
+  payment → “Everyone is square” → adjust balances (unbalanced blocked,
+  balanced accepted) → ledger with `?member=` deep link → archive trip
+  (banner, write controls removed) → archived reads → sign out.
+- Forgot-password email step shows the correct two security questions; account
+  security was not reset. Register empty submit shows inline errors; fresh
+  empty Add expense shows “Enter a valid amount” and focuses the amount field;
+  unknown member add keeps the dialog open with an error toast.
+- Skip link moves focus to `main`; More actions supports Enter, ArrowDown,
+  Escape and focus restore; Add expense traps focus, makes background `inert`,
+  and Escape/Cancel restores the trigger; mobile More sheet focuses Close,
+  locks scroll, marks background regions inert, and Escape restores More.
+- Mobile 390×844: all measured visible controls were ≥ 44 px across login,
+  trips, dashboard, expenses, balances, settle, ledger, settings, More sheet,
+  and Add expense; bottom nav, bottom-sheet form, and night theme render
+  correctly.
+- Landscape 844×390: no horizontal overflow (N-07 desktop rail confirmed), and
+  Add expense stays inside the viewport with internal scroll.
+- Theme: Night Teal persists across reload and updates `theme-color`; System
+  follows OS preference and stores `system`.
+- ARIA tree spot-check: dashboard figures, member balance sentences, spending
+  breakdown, and “View details for …” latest-row names are exposed cleanly.
+- No unexpected console errors or failed API calls (only the intentional 409
+  from adding a non-existent member email).

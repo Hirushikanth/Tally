@@ -46,8 +46,15 @@ database — never a shared, staging, or production database.
   for Linux (`linux/`, canonical CI) and macOS (`darwin/`) — 64 view states per
   platform; `.github/workflows/visual.yml` is manual-only and not yet
   dispatched on GitHub (requires workflow on `main`).
+- **Post-close-out real-user walkthrough (2026-12-17):** live local stack with
+  a throwaway account/trip (cleaned up) plus Alice's seed; most journeys,
+  keyboard, mobile/touch, landscape, and theme checks passed. Found open
+  **N-09** (Add expense modal stale state: newly added member unselected in
+  the split; cancelled/submitted draft persists on reopen) and **N-10**
+  (`1 people` copy). Both are logged in
+  [FIX_PLAN.md](FIX_PLAN.md) only — not fixed.
 - **Build under test:** `feat/phase4-frontend-finish` (branched from `Dev` at
-  `5db76a2`; latest verified HEAD `eac917f`, plus WP6 docs commit).
+  `5db76a2`; latest verified HEAD `eac917f`, plus WP6 docs commit(s)).
 - **Automated baseline (WP0, Node 24):** frontend 41 files / 271 tests, lint,
   build and bundle check pass (total JS 534 kB raw, initial-load 103.4 kB
   gzip); coverage 94.82% statements / 91.45% branches / 95.38% functions /
