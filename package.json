@@ -13,6 +13,13 @@
     "node": ">=24"
   },
   "pnpm": {
+    "overrides": {
+      "body-parser": "2.4.0",
+      "fast-uri": "3.1.9",
+      "proxy-addr": "2.0.8",
+      "qs": "6.16.1",
+      "semver@>=7.0.0 <7.8.6": "7.8.6"
+    },
     "onlyBuiltDependencies": [
       "@prisma/client",
       "@prisma/engines",

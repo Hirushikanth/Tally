@@ -159,6 +159,172 @@ left one demo trip.
 | `pnpm --filter backend build` | pass (`nest build`; `dist/main.js` intact) |
 | `pnpm --filter frontend test` | **54 files / 402 tests passed** (frontend untouched) |
 
+## WP3 Stage A — pre-deploy evidence (2026-12-17)
+
+Preparation for the Stage A pre-deploy gates in the
+[Phase 5 plan](../../../planning/PHASE5_LAUNCH_READINESS_PLAN.md), on branch
+`feat/phase5-release-prep` from `Dev` @ `9ee0db3` (Node v24.22.1). Local
+command evidence only; no live dashboard was touched, nothing was deployed,
+and no config file was changed.
+
+### Production-data audit (A1–A4)
+
+Maintainer executed audit queries A1–A4 against production Neon via the Neon
+SQL editor on 2026-12-17 and reported successful execution; no violating rows
+were surfaced.
+
+> **Honesty note:** raw query outputs were not captured as artifacts; evidence
+> strength is maintainer-reported.
+
+### `pnpm audit --prod`
+
+**Findings (recorded honestly; no fixes attempted in this WP):**
+
+```text
+47 vulnerabilities found
+Severity: 3 low | 16 moderate | 27 high | 1 critical
+```
+
+`pnpm audit --prod` exited 1 (288 production dependencies audited). This does
+**not** match the RELEASE_CHECKLIST §5 expectation that `pnpm audit --prod`
+reports no known vulnerabilities — the gate remains unsatisfied and should be
+triaged separately (dependency upgrades belong outside this WP). Flagged
+advisory groups include: `proxy-addr` (1 critical,
+`backend>@nestjs/platform-express>express>proxy-addr`); `fast-uri` (multiple
+high/moderate/low, `frontend>@hookform/resolvers>ajv>fast-uri`); `multer`
+(multiple high/moderate/low, `backend>@nestjs/platform-express>multer`);
+`axios` (multiple high/moderate, `frontend>axios`); `react-router` (multiple
+high/moderate, `frontend>react-router`); `qs` (moderate,
+`backend>@nestjs/platform-express>express>qs`); plus high advisories in
+`deepmerge-ts` (`backend>prisma>@prisma/config>deepmerge-ts`),
+`follow-redirects`, `zod`, `body-parser`, and `effect`, and moderate in
+`semver` (`backend>@nestjs/jwt>jsonwebtoken>semver`).
+
+### Deploy config verification (read-only)
+
+No mismatches with RELEASE_CHECKLIST §1 were found; no config files were
+modified.
+
+- **`render.yaml`: pass.** `NODE_ENV=production` set; `CORS_ORIGINS` and
+  `FRONTEND_URL` both `https://tally-spa.vercel.app` (matches the SPA origin);
+  `PORT=3000` and `LOG_LEVEL=info`; `DATABASE_URL` and `JWT_SECRET` declared as
+  secrets (`sync: false`); `SENTRY_DSN` declared as an optional secret
+  (`sync: false`, comment: "optional; omit to disable Sentry error reporting").
+  Observations only (not checklist mismatches): `autoDeploy: true` is set for
+  the Render service, and `DATABASE_URL_OWNER` is intentionally not in this
+  blueprint (it is a GitHub Actions deploy secret used for migrations).
+- **`frontend/vercel.json`: pass.** Strict CSP present (same policy as nginx),
+  including `connect-src 'self'` plus `https://*.ingest.sentry.io`,
+  `https://*.ingest.us.sentry.io`, `https://*.ingest.de.sentry.io`, and
+  `https://*.ingest.eu.sentry.io`; `/api/:path*` rewrite destination is
+  `https://tally-api-f95d.onrender.com/:path*`.
+- **`frontend/nginx/default.conf.template`: pass.** Identical strict CSP
+  repeated with `always` on all three SPA locations (hashed assets, static
+  files, SPA fallback), with `Cache-Control` preserved on each.
+- **CSP parity test: pass.** `pnpm --filter frontend exec vitest run
+  src/lib/csp.test.ts` → **1 file / 3 tests passed**. (The broader
+  `pnpm --filter frontend test -- src/lib/csp.test.ts` invocation ran the full
+  frontend suite: 54 files / 402 tests passed, including `csp.test.ts`.)
+- **`.github/workflows/deploy.yml`: pass.** Triggers on push to `main` and
+  `workflow_dispatch`; step order is checkout → secrets-check → pnpm/Node 24 →
+  frozen install → owner `prisma migrate deploy` (using `DATABASE_URL_OWNER`) →
+  Render deploy trigger → wait for Render `live` → wait for API `/health` →
+  Vercel `--prod` deploy → live smoke journey (register → trip → shared expense
+  → balances). Secrets referenced: `DATABASE_URL_OWNER`, `RENDER_API_KEY`,
+  `RENDER_SERVICE_ID`, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`,
+  and `API_URL`. Observation only: the secrets-check guard tests
+  `RENDER_API_KEY`, `RENDER_SERVICE_ID`, `DATABASE_URL_OWNER`, and `API_URL`
+  but not the Vercel secrets, so a missing Vercel secret would fail at the
+  Vercel step rather than skip the deploy.
+
+### Sentry + dashboard environment (2026-12-17, maintainer-assisted browser session)
+
+- **Complete (decision L-1).** Sentry org `tally-rz` signed in via maintainer
+  handoff (Microsoft Edge via the browse pairing); projects `tally-api`
+  (NestJS platform) and `tally-spa` (React) created with default settings, and
+  each project's DSN obtained from Settings → Client Keys.
+- **Render (`tally-api`):** `SENTRY_DSN` set via Save only (no restart, no
+  deploy). Verified existing values, no changes needed: `NODE_ENV=production`,
+  `CORS_ORIGINS=https://tally-spa.vercel.app`,
+  `FRONTEND_URL=https://tally-spa.vercel.app`.
+- **Vercel (`tally-spa`):** `VITE_SENTRY_DSN` added restricted to the
+  **Production** environment only (Preview/Development unchecked), saved as a
+  Config variable (Vercel blocks `VITE_`-prefixed values as Secret because
+  they are browser-public — correct behavior). No redeploy triggered; the
+  value takes effect at the release build, which is the intended point.
+- **CSP:** both `frontend/vercel.json` and
+  `frontend/nginx/default.conf.template` already include
+  `https://*.ingest.us.sentry.io` in `connect-src`; no change needed.
+- **Boot-event verification** happens post-deploy in Stage C; DSN values are
+  client-public and are intentionally recorded only in the dashboards, not in
+  this repo.
+
+## Stage A — dependency security patch (2026-12-17)
+
+Follow-up to the WP3 Stage A audit triage, executed locally on branch
+`feat/phase5-release-prep` @ `2a771af` (Node v24.22.1, pnpm 10.33.2). No
+deploys, no config changes, no major bumps.
+
+**Bumped (old → new, from `pnpm-lock.yaml` diff)**
+
+| Package | Old → New | Via |
+|---|---|---|
+| `axios` | `1.19.0` → `1.22.0` | `pnpm --filter frontend update axios react-router` (direct range `^1.9.0` → `^1.22.0`) |
+| `react-router` | `8.3.0` → `8.5.5` | same command (direct range `^8.3.0` → `^8.5.5`) |
+| `@nestjs/platform-express` | `11.1.28` → `11.2.14` | `pnpm --filter backend update @nestjs/platform-express` (direct range `^11.0.1` → `^11.2.14`) |
+| `multer` | `2.2.0` → `2.5.0` | transitive of `@nestjs/platform-express` |
+| `follow-redirects` | `1.16.0` → `1.16.3` | transitive of `axios` |
+
+**Root `pnpm.overrides`** (added in `/package.json` because these transitives
+were still below their fix versions after the in-range updates; each pinned to
+the **minimum** patched version):
+
+| Package | Old → New | Reason |
+|---|---|---|
+| `proxy-addr` | `2.0.7` → `2.0.8` | transitive of `backend>@nestjs/platform-express>express` (GHSA-jqcg-44mw-7w3h, critical) |
+| `body-parser` | `2.3.0` → `2.4.0` | transitive of `backend>@nestjs/platform-express>express` (GHSA-27r3-jxmh-p828) |
+| `qs` | `6.15.3` → `6.16.1` | transitive of `backend>@nestjs/platform-express>express` (minimum covering all qs advisories) |
+| `semver@>=7.0.0 <7.8.6` | `7.8.5` → `7.8.6` | version-scoped so `semver@6.3.1` (dev-only Babel) is untouched; production path `backend>@nestjs/jwt>jsonwebtoken>semver` (GHSA-rfgr-cjwv-66j6) |
+| `fast-uri` | `3.1.4` → `3.1.9` | transitive of `frontend>@hookform/resolvers>ajv` (minimum covering all fast-uri advisories) |
+
+No override was added for `zod`, `deepmerge-ts`, or `effect`.
+
+**Final `pnpm audit --prod`** (exit 1; 3 remaining, all deferred exceptions):
+
+```text
+3 vulnerabilities found
+Severity: 3 high
+```
+
+Remaining advisories and deferral rationale:
+
+- **`zod` — GHSA-mrhx-c7xc-m3w5** (high, `<4.6.6`; prod path `backend>zod`):
+  deferred because the fix requires the zod v3 → v4 major migration (breaking
+  changes across backend schemas and frontend forms). Not runtime-reachable as
+  an attack vector: backend zod validates trusted environment/config values at
+  startup, and frontend zod is client-side form validation.
+- **`deepmerge-ts` — GHSA-ggr8-5vv4-36mx** (high, `<8.0.0`; prod path
+  `backend>prisma>@prisma/config>deepmerge-ts`): deferred because it is
+  exact-pinned by Prisma under `@prisma/config`. Not runtime-reachable:
+  `@prisma/config` is Prisma CLI/config-time only, not loaded by the running
+  server.
+- **`effect` — GHSA-7589-6fvf-x4pw** (high, `<=3.22.0`; prod path
+  `backend>prisma>@prisma/config>effect`): deferred because it is exact-pinned
+  by Prisma under `@prisma/config`. Not runtime-reachable: Prisma CLI/config-time
+  only, not server runtime.
+
+**Re-gate after lockfile change (local, Node v24.22.1, local PostgreSQL 16)**
+
+| Gate | Result |
+|---|---|
+| `pnpm lint` | pass — backend ESLint and frontend oxlint |
+| `pnpm test` | pass — backend posting-engine **7 suites / 104 tests**, integration **5 suites / 88 tests**, e2e **5 suites / 59 tests**; frontend **54 files / 402 tests** |
+| `pnpm --filter frontend test:coverage` | **402 passed**; coverage 94.2% statements / 89.89% branches / 97.16% functions / 96.61% lines |
+| `pnpm --filter frontend build` | pass (`tsc -b && vite build`, 32 JS chunks) |
+| `pnpm --filter frontend check:bundle` | **WARN** on raw (acceptable for a security patch; not a fail) — total JS raw **577,814 B = 564.27 KiB** (printed 564 kB `[WARN]`; baseline 549.99 KiB; warn >550 KiB, fail >700 KiB) and initial-load gzip **111,340 B = 108.8 kB** (baseline 104.1 kB; warn >130 kB, fail >160 kB; `[ok]`) |
+| `pnpm --filter frontend e2e` (Playwright) | **128 passed, 16 skipped** (52.2 s); no visual diffs, baselines unchanged |
+| `pnpm --filter backend build` | pass (`nest build`) |
+
 ## Release checklist backlog (unchecked live items)
 
 Tracking backlog from `docs/operations/RELEASE_CHECKLIST.md` at WP0
