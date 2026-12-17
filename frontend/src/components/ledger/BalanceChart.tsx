@@ -175,8 +175,8 @@ export function BalanceChart({
           </div>
 
           <p className="zc-net">
-            The group nets to {signedAmount(netTotal, currency)}. Every rupee
-            owed is a rupee due.
+            The group nets to {signedAmount(netTotal, currency)}. Every amount
+            owed is matched by an amount due.
           </p>
         </>
       )}
