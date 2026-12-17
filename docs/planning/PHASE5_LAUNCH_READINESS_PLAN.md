@@ -1,10 +1,10 @@
 # Tally — Phase 5 Plan: Launch Readiness
 
 > **Repo path:** `docs/planning/PHASE5_LAUNCH_READINESS_PLAN.md`
-> **Status:** Planned 2026-12-17 — not started. Scope: ~3–4 focused days (≈ 28 h).
+> **Status:** **COMPLETED — 2026-12-18.** WP0–WP6 executed; v1.1.0 tagged at `749e58a` (PR #47) and released ([GitHub release](https://github.com/Hirushikanth/Tally/releases/tag/v1.1.0)), signed off with the documented exceptions. Release bookkeeping lives on `Dev`; `main` @ `749e58a` remains the tagged release commit. See the completion record at the bottom.
 > **Parent plan:** [`FEATURE_READINESS_PLAN.md`](FEATURE_READINESS_PLAN.md) → "Phase 5 — Launch readiness (about 3–4 days)"
 > **Baseline:** `Dev` @ `1507279` (PR #34, Phase 1–4 merged); `main` @ `74f96f4` (v1.0.0-era, behind `Dev`). Live stack: SPA on Vercel, API on Render, Postgres on Neon (v1.0.0 deploy).
-> **Decisions in force:** D1–D8; plus the Phase 5 decisions recorded 2026-12-17 (§1.4).
+> **Decisions in force:** D1–D8; plus the Phase 5 launch decisions L-1–L-5 (§1.4, recorded in [`DECISIONS.md`](../DECISIONS.md)).
 > **Audience:** the maintainer and any AI agent picking up a work package. Each WP is written to be executable on its own.
 
 ---
@@ -247,18 +247,18 @@ Effort is focused hours; total ≈ **28 h** (~3–4 days). Under D7's <5 h/week 
 
 ## 5. Definition of done
 
-- [ ] WP0 baseline recorded; all gates green on `Dev` @ the Phase 5 base before changes.
-- [ ] Cold-start notice shipped with tests; bundle within budget; limitation documented (L-2).
-- [ ] Demo seed script + integration test + `DEMO.md` shipped; production demo seeded, verified read-only, credentials published as non-production (L-3).
-- [ ] Pre-deploy audit of production data clean; Sentry DSNs configured **before** the release build (L-1).
-- [ ] `Dev` → `main` merged with explicit confirmation; `deploy.yml` ran the full pipeline (13 migrations, Render live, Vercel prod, live smoke) — all green.
-- [ ] Live verification (Appendix A / checklist §1–§6) performed against the deployed stack with dated evidence; no pre-checked items.
-- [ ] D1 production role/grant check pasted into the checklist; PITR verified; first manual weekly snapshot created; **restore drill performed end to end and recorded**; throwaway branch deleted.
-- [ ] Sentry boot event verified; Sentry outcome recorded (enabled, not omitted).
-- [ ] `visual.yml` dispatched on `main`; artifacts confirmed.
-- [ ] Maintainer SR-01–05 / VC-07 / VC-08 / VC-09 / N-07 checks done on the deployed app; zero open blockers (L-5).
-- [ ] README pitch/screenshots/architecture/trade-offs/badges + CHANGELOG merged; docs index consistent; the checklist's branch-wording error corrected.
-- [ ] `v1.1.0` tagged and pushed; GitHub release published; completion record + honest post-release backlog written.
+- [x] WP0 baseline recorded; all gates green on `Dev` @ the Phase 5 base before changes.
+- [x] Cold-start notice shipped with tests; bundle within budget; limitation documented (L-2). (Live notice trigger not observed naturally — LQ-13 pending, see completion record.)
+- [x] Demo seed script + integration test + `DEMO.md` shipped; production demo seeded, verified read-only, credentials published as non-production (L-3).
+- [x] Pre-deploy audit of production data clean (maintainer-reported execution; raw query outputs not captured); Sentry DSNs configured **before** the release build (L-1).
+- [x] `Dev` → `main` merged with explicit confirmation; `deploy.yml` ran the full pipeline (13 migrations, Render live, Vercel prod, live smoke) — all green.
+- [x] Live verification (Appendix A / checklist §1–§6) performed against the deployed stack with dated evidence; no pre-checked items. (LQ-07, LQ-13, LQ-17 and maintainer human checks are recorded as deferred exceptions, not passes.)
+- [x] D1 production role/grant check pasted into the checklist; PITR verified; first manual weekly snapshot created; **restore drill performed end to end and recorded**; throwaway branch deleted.
+- [x] Sentry outcome recorded (enabled, not omitted); live data flow verified (`tally-api` receiving live data with both releases tracked, 100% crash-free; boot/startup event does not exist in the API code, wording corrected; `tally-spa` DSN configured, no events received).
+- [x] `visual.yml` dispatched on `main`; update-snapshot artifact `visual-snapshots-linux` downloaded and verified; confirming Linux run green.
+- [ ] Maintainer SR-01–05 / VC-07 / VC-08 / VC-09 / N-07 checks — **DEFERRED** at sign-off (owner: maintainer; to complete before v1.1.1 planning begins; L-5). Not ticked as pass.
+- [x] README pitch/screenshots/architecture/trade-offs/badges + CHANGELOG merged; docs index consistent; the checklist's branch-wording error corrected.
+- [x] `v1.1.0` tagged and pushed; GitHub release published; completion record + honest post-release backlog written.
 
 ---
 
@@ -423,3 +423,114 @@ Crop to the app viewport, no browser chrome; keep each ≤ ~300 kB. Prefer PNG f
 | WP6 Release close-out | 2 | Must |
 | GIF, incident card, extras | +2–3 | Should |
 | **Total** | **≈ 28–31 h** | (~3–4 focused days) |
+
+## Completion record (2026-12-18)
+
+**Status: COMPLETED 2026-12-18.** WP0–WP6 executed. v1.1.0 was deployed through
+the pipeline on 2026-12-17, tagged `v1.1.0` at `749e58a` (PR #47) and published
+as a [GitHub release](https://github.com/Hirushikanth/Tally/releases/tag/v1.1.0);
+sign-off is recorded in
+[RELEASE_CHECKLIST.md](../operations/RELEASE_CHECKLIST.md). Release bookkeeping
+lives on `Dev`; `main` @ `749e58a` remains the tagged release commit. Deferred
+items are listed below and in the checklist's "Exceptions / deferred at sign-off"
+block — they are not recorded as passes.
+
+### What shipped
+
+- **WP0 — Baseline and hygiene:**
+  [phase-5 manual-test artifacts](../testing/manual/phase-5/README.md) created;
+  local gates green on Node v24.22.1 (`pnpm install --frozen-lockfile`,
+  `pnpm lint`, backend 16 suites / 248 tests, frontend 54 files / 397 tests,
+  coverage 94.2/89.89/97.16/96.61, build, bundle 549.54 KiB raw / 103.4 kB gzip,
+  Playwright 128 passed / 16 skipped, migrate status 13 clean); local Docker
+  Compose smoke green with identical strict CSP; WP0 release-checklist backlog
+  recorded.
+- **WP1 — Cold-start notice (L-2):** dismissible slow-request notice after 8 s
+  in the frontend request interceptor + toast (`63b1bb9`), no warm-up
+  automation, limitation documented in `DEPLOYMENT.md`; tests added and gates
+  green, bundle stayed under the warn line.
+- **WP2 — Demo seed (L-3):** idempotent seed script and integration tests
+  (`71d07c8`), public [DEMO.md](../operations/DEMO.md), additive `--recreate`
+  reset; production seeded the archived read-only trip `Kandy Weekend — demo`
+  (`cmxrunn0k0008czg8jkyxzxii`) with public non-production credentials.
+- **WP3 — Merge, deploy, live verification:** release PR #37 (`ba149df`) deployed
+  in run 50113489192; live LQ-01–06, LQ-08–12 and LQ-14–16 PASS with the scope
+  notes in the [manual test report](../testing/manual/phase-5/MANUAL_TEST_REPORT.md).
+  Sentry enabled (L-1): `tally-api` receiving live data with both releases
+  tracked and 100% crash-free, `tally-spa` DSN configured (no events received);
+  the boot-event wording was corrected because no boot event exists. Visual
+  baselines were refreshed on the GitHub Linux runner (run 50124186318
+  `update_snapshots: true` → human-signed `9a7165b`; confirming run 50125397398
+  green). Screenshots captured from the live app; final deploy run 50134631637
+  on `749e58a` (PR #47) and CI run 50134631660 green.
+- **WP4 — Public operations drill:** production D1 role/grant check (Drill 1),
+  PITR `production` Free-plan 6-hour history window (Drill 2), manual snapshot
+  `weekly-2026-12-18` (Drill 3), restore drill branch
+  `restore-drill-2026-12-18` (Drill 4: `migrate deploy` no-op, `migrate status`
+  clean, read-only SQL smoke passed, grants matched D1; branch deleted) and
+  cleanup (Drill 5); Neon backup docs corrected to Free-plan reality
+  (`d52fad6`).
+- **WP5 — README and launch documentation:** launch README rewrite (`693e80f`)
+  with pitch, public demo credentials, static self-reported coverage badge
+  (L-4: 94.2/89.89/97.16/96.61, sourced from WP0 evidence with as-of date),
+  live screenshots, architecture diagram, trade-offs and lifecycle notes;
+  `CHANGELOG.md` v1.1.0 entry (`eb71af8`); phase-5 docs index/status updates.
+- **WP6 — Release close-out:** full `RELEASE_CHECKLIST.md` sign-off with
+  per-item evidence and an explicit exceptions block; tag `v1.1.0` @ `749e58a`
+  pushed and GitHub release published (2026-12-17); completion record and docs
+  status sweep (2026-12-18).
+
+### Launch defects found by our own verification and fixed
+
+- **F-1 / Finding 1 — refund advisory-lock migration:** production demo seeding
+  and live API refunds failed with `42501 permission denied for table
+  BusinessEvent` under restricted `app_runtime` because the refund trigger's
+  `SELECT ... FOR UPDATE` row lock required UPDATE privilege revoked by D1.
+  Fixed in `e09b6fe` (migration `20261218000000_refund_trigger_advisory_lock`
+  replaces the row lock with a transaction-scoped advisory lock) plus
+  `backend/tests/restricted-role-refund.integration-spec.ts`; deployed via PR
+  #39 (`ebffdc7`, deploy run 50121334056); live refund proof 201/201/400 with
+  over-cap 400. The D5 amendment is already recorded in
+  [`DECISIONS.md`](../DECISIONS.md) (D5 decision item 3 and Consequences).
+- **F-2 / Finding 2 — Vercel SPA fallback:** deep links/hard reloads on client
+  routes returned Vercel `404 NOT_FOUND` because `frontend/vercel.json` lacked
+  an SPA fallback rewrite. Fixed in `48d5405` (catch-all `/(.*)` → `/index.html`
+  after `/api/:path*`); deployed via PR #47 (`749e58a`, deploy run 50134631637);
+  curl routes return 200 SPA HTML and Edge deep-link reloads complete in place
+  (screenshot `deeplink-reload-archived-demo-2026-12-17.png`); LQ-08 PASS.
+
+See [FIX_PLAN.md](../testing/manual/phase-5/FIX_PLAN.md) for both findings.
+
+### Evidence
+
+- Phase 5 records: [README](../testing/manual/phase-5/README.md),
+  [MANUAL_TEST_REPORT.md](../testing/manual/phase-5/MANUAL_TEST_REPORT.md),
+  [FIX_PLAN.md](../testing/manual/phase-5/FIX_PLAN.md).
+- Release: [RELEASE_CHECKLIST.md](../operations/RELEASE_CHECKLIST.md), tag
+  `v1.1.0` @ `749e58a`, GitHub release
+  https://github.com/Hirushikanth/Tally/releases/tag/v1.1.0; deploy runs
+  50113489192 (release), 50121334056 (refund hotfix), 50134631637 (final
+  assembly); CI run 50134631660 green on `749e58a`.
+- Live verification: LQ-01..06 / LQ-08..12 / LQ-14..16 PASS (LQ-08 re-verified
+  after final deploy), Sentry dashboard live-data check (2026-12-17), WP4 ops
+  drills (2026-12-18), WP0 baseline local gates and Docker Compose smoke.
+
+### Deferred / not performed
+
+- **Maintainer human checks (L-5) — DEFERRED:** owner **maintainer**; complete
+  before v1.1.1 planning begins. SR-01–SR-05 real screen reader, VC-07/VC-09
+  real phone/iOS Safari, VC-08/N-07 real notched landscape/844×390
+  confirmation. Automated/emulated live checks passed (LQ-14/15/16), but these
+  human/device checks are not ticked as passes; optional VC-12 Windows
+  forced-colors was not run.
+- **Live manual pendings:** LQ-07 masked 5xx shape (genuine 5xx case not
+  triggered/fabricated), LQ-13 cold-start notice (not triggered naturally in
+  live passes; chain completed ~6.4 s < 8 s threshold), LQ-17 local-only
+  backend-stopped error states (not run).
+- **Accepted advisory exceptions:** `zod` (GHSA-mrhx-c7xc-m3w5),
+  `deepmerge-ts` (GHSA-ggr8-5vv4-36mx) and `effect` (GHSA-7589-6fvf-x4pw) —
+  non-runtime-reachable, deferred follow-ups recorded in
+  [FIX_PLAN.md](../testing/manual/phase-5/FIX_PLAN.md).
+- **Post-release backlog (non-blocking):** Phase 4 Tier 2 visual/axe expansion
+  (`ExpensesPage` aria-label check if added), README GIF (Should), cold-start
+  threshold feedback from real users, and earlier phase minor observations.

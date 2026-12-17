@@ -35,7 +35,17 @@ explicitly states it was run against the deployed stack.
   (no notice observed) and remains PENDING. See "Final deploy + deep-link
   re-verification (2026-12-17/18)" below.
 - **Maintainer human checks (WP3 Stage C / L-5):** SR-01–SR-05, VC-07/VC-09,
-  VC-08 and N-07 confirmation are pending on the deployed app.
+  VC-08 and N-07 confirmation are **DEFERRED at v1.1.0 sign-off** (owner:
+  maintainer; to complete before v1.1.1 planning begins), not ticked as passes.
+- **Release sign-off (2026-12-18):** v1.1.0 tagged `v1.1.0` @ `749e58a` and
+  [GitHub release](https://github.com/Hirushikanth/Tally/releases/tag/v1.1.0)
+  published (2026-12-17);
+  [RELEASE_CHECKLIST.md](../../../operations/RELEASE_CHECKLIST.md) signed off
+  2026-12-18 with the L-5 human checks **DEFERRED** (owner: maintainer;
+  before v1.1.1 planning), LQ-07/LQ-13/LQ-17 pending, and three accepted
+  advisory exceptions (`zod`, `deepmerge-ts`, `effect`). See the checklist's
+  "Exceptions / deferred at sign-off" block and the
+  [Phase 5 completion record](../../../planning/PHASE5_LAUNCH_READINESS_PLAN.md#completion-record-2026-12-18).
 
 ## Baseline (2026-12-17)
 
@@ -690,6 +700,12 @@ never written or reconfigured.
 - **Result:** Finding 2 FIXED + VERIFIED LIVE; LQ-08 → **PASS**.
 
 ## Release checklist backlog (unchecked live items)
+
+> **Historical WP0 snapshot (2026-12-17).** Superseded by the 2026-12-18
+> sign-off in [RELEASE_CHECKLIST.md](../../../operations/RELEASE_CHECKLIST.md):
+> the checked items and the explicit "Exceptions / deferred at sign-off" block
+> there are authoritative. The list below is retained as written for the WP0
+> record.
 
 Tracking backlog from `docs/operations/RELEASE_CHECKLIST.md` at WP0
 (2026-12-17). All remain unchecked until verified against the deployed v1.1.0
