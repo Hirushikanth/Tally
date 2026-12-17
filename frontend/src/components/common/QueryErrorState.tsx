@@ -1,4 +1,6 @@
 import { Button } from './Button';
+import { StateMessage } from './StateMessage';
+import { AlertTriangleIcon } from './icons';
 
 interface QueryErrorStateProps {
   message?: string;
@@ -11,21 +13,23 @@ interface QueryErrorStateProps {
  */
 export function QueryErrorState({ message, onRetry }: QueryErrorStateProps) {
   return (
-    <div
-      className="empty-state glass"
+    <StateMessage
+      tone="error"
       role="alert"
-      style={{ margin: '40px 0', borderRadius: 16, padding: '48px 40px' }}
-    >
-      <div className="empty-state-icon">⚠️</div>
-      <div className="empty-state-title">Something went wrong</div>
-      <div className="empty-state-desc">
-        {message ?? 'We could not load this data. Check your connection and try again.'}
-      </div>
-      {onRetry && (
-        <Button variant="primary" onClick={onRetry}>
-          Retry
-        </Button>
-      )}
-    </div>
+      className="glass query-error-state"
+      icon={<AlertTriangleIcon size={24} />}
+      title="Something went wrong"
+      description={
+        message ??
+        'We could not load this data. Check your connection and try again.'
+      }
+      action={
+        onRetry ? (
+          <Button variant="primary" onClick={onRetry}>
+            Retry
+          </Button>
+        ) : undefined
+      }
+    />
   );
 }

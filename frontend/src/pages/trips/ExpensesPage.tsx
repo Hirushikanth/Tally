@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { useParams, Navigate } from 'react-router';
 import { useInfiniteEvents } from '@/hooks/useEvents';
@@ -6,10 +6,15 @@ import { useTrip } from '@/hooks/useTrips';
 import { MonoAmount } from '@/components/common/MonoAmount';
 import { GlassCard } from '@/components/common/GlassCard';
 import { Button } from '@/components/common/Button';
+import { ActionMenu } from '@/components/common/ActionMenu';
+import type { ActionMenuItem } from '@/components/common/ActionMenu';
 import { QueryErrorState } from '@/components/common/QueryErrorState';
+import { StateMessage } from '@/components/common/StateMessage';
+import { LoadingState, Skeleton } from '@/components/common/Skeleton';
+import { ReceiptIcon } from '@/components/common/icons';
 import { EventDetailsModal } from '@/components/events/EventDetailsModal';
 import { useUIStore } from '@/store/ui.store';
-import { eventTypeLabel, formatDate } from '@/lib/utils';
+import { eventTypeLabel, formatAmount, formatDate } from '@/lib/utils';
 import { categoryColor, normalizeCategoryLabel } from '@/lib/categories';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import type { BusinessEvent } from '@/api/types';
@@ -29,6 +34,8 @@ export function ExpensesPage() {
   const user = useAuthStore((s) => s.user);
   const [selectedEvent, setSelectedEvent] = useState<BusinessEvent | null>(null);
   const [refundTarget, setRefundTarget] = useState<BusinessEvent | null>(null);
+  const detailsTriggerRef = useRef<HTMLElement | null>(null);
+  const actionsTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [adjustModalOpen, setAdjustModalOpen] = useState(false);
   const { data: trip } = useTrip(tripId ?? null);
   const {
@@ -53,6 +60,29 @@ export function ExpensesPage() {
   const canWrite = canWriteEvents(trip, myMember);
   const canAdjust = canAdjustBalances(trip, myMember);
 
+  const moreActions: ActionMenuItem[] = [];
+  if (canWrite) {
+    moreActions.push(
+      {
+        id: 'add-loan',
+        label: 'Loan',
+        onSelect: () => setAddLoanModalOpen(true),
+      },
+      {
+        id: 'record-payment',
+        label: 'Record payment',
+        onSelect: () => setAddCashMovementModalOpen(true),
+      },
+    );
+  }
+  if (canAdjust) {
+    moreActions.push({
+      id: 'adjust-balances',
+      label: 'Adjust balances',
+      onSelect: () => setAdjustModalOpen(true),
+    });
+  }
+
   const events = eventsData?.pages.flatMap((page) => page.items) ?? [];
   const totalEvents = eventsData?.pages[0]?.total ?? 0;
 
@@ -69,25 +99,21 @@ export function ExpensesPage() {
             {totalEvents} expense{totalEvents !== 1 ? 's' : ''} in {trip?.name ?? '…'}
           </p>
         </div>
-        {(canWrite || canAdjust) && (
+        {(canWrite || moreActions.length > 0) && (
           <div className="expenses-actions">
             {canWrite && (
-              <>
-                <Button onClick={() => setAddLoanModalOpen(true)}>Loan</Button>
-                <Button onClick={() => setAddCashMovementModalOpen(true)}>
-                  Record payment
-                </Button>
-              </>
-            )}
-            {canAdjust && (
-              <Button onClick={() => setAdjustModalOpen(true)}>
-                Adjust balances
-              </Button>
-            )}
-            {canWrite && (
-              <Button variant="primary" onClick={() => setAddExpenseModalOpen(true)}>
+              <Button
+                variant="primary"
+                onClick={() => setAddExpenseModalOpen(true)}
+              >
                 Add expense
               </Button>
+            )}
+            {moreActions.length > 0 && (
+              <ActionMenu
+                items={moreActions}
+                triggerRef={actionsTriggerRef}
+              />
             )}
           </div>
         )}
@@ -97,28 +123,44 @@ export function ExpensesPage() {
 
       <GlassCard className="expenses-list">
         {isLoading ? (
-          <div className="expenses-loading" role="status">
-            <div className="spinner" aria-hidden="true" />
-            <span className="sr-only">Loading expenses…</span>
-          </div>
+          <LoadingState className="expenses-loading" label="Loading expenses…">
+            {[0, 1, 2, 3, 4].map((index) => (
+              <div
+                key={index}
+                className="expenses-row expenses-row--skeleton"
+                aria-hidden="true"
+              >
+                <Skeleton className="expenses-skeleton-dot" />
+                <span className="expenses-main">
+                  <Skeleton className="skeleton-line expenses-skeleton-title" />
+                  <Skeleton className="skeleton-line expenses-skeleton-meta" />
+                </span>
+                <Skeleton className="skeleton-line expenses-skeleton-amount" />
+              </div>
+            ))}
+          </LoadingState>
         ) : isError ? (
           <QueryErrorState
             message="We could not load expenses for this trip."
             onRetry={() => refetch()}
           />
         ) : sortedEvents.length === 0 ? (
-          <div className="empty-state expenses-empty">
-            <div className="empty-state-icon" aria-hidden="true">🧾</div>
-            <div className="empty-state-title">No expenses yet</div>
-            <div className="empty-state-desc">
-              Add your first expense to start tracking this trip's spending.
-            </div>
-            {canWrite && (
-              <Button variant="primary" onClick={() => setAddExpenseModalOpen(true)}>
-                Add expense
-              </Button>
-            )}
-          </div>
+          <StateMessage
+            className="expenses-empty"
+            icon={<ReceiptIcon size={24} />}
+            title="No expenses yet"
+            description="Add your first expense to start tracking this trip's spending."
+            action={
+              canWrite ? (
+                <Button
+                  variant="primary"
+                  onClick={() => setAddExpenseModalOpen(true)}
+                >
+                  Add expense
+                </Button>
+              ) : undefined
+            }
+          />
         ) : (
           <>
             {sortedEvents.map((event) => (
@@ -126,7 +168,10 @@ export function ExpensesPage() {
                 key={event.id}
                 event={event}
                 currency={trip?.currency ?? 'LKR'}
-                onSelect={() => setSelectedEvent(event)}
+                onSelect={(trigger) => {
+                  detailsTriggerRef.current = trigger;
+                  setSelectedEvent(event);
+                }}
               />
             ))}
             {hasNextPage && (
@@ -178,6 +223,7 @@ export function ExpensesPage() {
         event={refundTarget}
         currency={trip?.currency ?? 'LKR'}
         onClose={() => setRefundTarget(null)}
+        returnFocusTo={detailsTriggerRef.current}
       />
 
       <AdjustBalancesModal
@@ -211,7 +257,7 @@ function EventRow({
 }: {
   event: BusinessEvent;
   currency: string;
-  onSelect: () => void;
+  onSelect: (trigger: HTMLElement) => void;
 }) {
   const title = event.notes?.trim() || eventTypeLabel(event.type);
   const category = event.category?.trim()
@@ -219,20 +265,34 @@ function EventRow({
     : null;
   const typeLabel = eventTypeLabel(event.type);
   const creator = event.createdBy?.name ?? 'Unknown';
+  const descriptionId = `expense-row-summary-${event.id}`;
+  const summary = [
+    typeLabel,
+    category,
+    event.createdBy?.name ? `recorded by ${event.createdBy.name}` : null,
+    formatDate(event.createdAt),
+    formatAmount(event.amount, currency),
+  ]
+    .filter((part): part is string => Boolean(part))
+    .join(', ');
 
   return (
     <button
       type="button"
       className="expenses-row"
       aria-label={`View details for ${title}`}
-      onClick={onSelect}
+      aria-describedby={descriptionId}
+      onClick={(event) => onSelect(event.currentTarget)}
     >
+      <span id={descriptionId} className="sr-only">
+        {summary}
+      </span>
       <span
         className="category-dot expenses-dot"
         style={{ '--c': categoryColor(event.category) } as CSSProperties}
         aria-hidden="true"
       />
-      <span className="expenses-main">
+      <span className="expenses-main" aria-hidden="true">
         <span className="expenses-row-title">{title}</span>
         <span className="expenses-row-meta">
           {category && (
@@ -248,7 +308,7 @@ function EventRow({
           <span>{formatDate(event.createdAt)}</span>
         </span>
       </span>
-      <span className="expenses-row-amount">
+      <span className="expenses-row-amount" aria-hidden="true">
         <MonoAmount value={event.amount} currency={currency} />
       </span>
     </button>

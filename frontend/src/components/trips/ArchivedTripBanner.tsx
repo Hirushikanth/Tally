@@ -1,4 +1,5 @@
 import type { TripStatus } from '@/api/types';
+import { LockIcon } from '@/components/common/icons';
 import './ArchivedTripBanner.css';
 
 interface Props {
@@ -15,7 +16,7 @@ export function ArchivedTripBanner({ status }: Props) {
   return (
     <div className="archived-trip-banner" role="status">
       <span className="archived-trip-banner-icon" aria-hidden="true">
-        🔒
+        <LockIcon size={18} />
       </span>
       <div className="archived-trip-banner-body">
         <p className="archived-trip-banner-title">

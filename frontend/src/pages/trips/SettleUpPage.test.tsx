@@ -102,7 +102,11 @@ describe('SettleUpPage', () => {
     expect(within(card).getByText('Alice')).toBeInTheDocument();
     expect(within(card).getByText('Rs 500')).toBeInTheDocument();
 
-    await user.click(within(card).getByRole('button', { name: 'Record payment' }));
+    await user.click(
+      within(card).getByRole('button', {
+        name: 'Record payment from Bob to Alice (Rs 500)',
+      }),
+    );
 
     await waitFor(() => {
       expect(mutateAsync).toHaveBeenCalledWith({
@@ -138,10 +142,10 @@ describe('SettleUpPage', () => {
     const bobCard = screen.getByRole('region', { name: 'Bob pays Alice' });
     const carolCard = screen.getByRole('region', { name: 'Carol pays Alice' });
     const bobButton = within(bobCard).getByRole('button', {
-      name: 'Record payment',
+      name: 'Record payment from Bob to Alice (Rs 500)',
     });
     const carolButton = within(carolCard).getByRole('button', {
-      name: 'Record payment',
+      name: 'Record payment from Carol to Alice (Rs 250)',
     });
 
     await user.click(bobButton);
@@ -192,7 +196,7 @@ describe('SettleUpPage', () => {
 
     const card = screen.getByRole('region', { name: 'Bob pays Alice' });
     const button = within(card).getByRole('button', {
-      name: 'Record payment',
+      name: 'Record payment from Bob to Alice (Rs 500)',
     });
     await user.click(button);
 
@@ -228,7 +232,9 @@ describe('SettleUpPage', () => {
       'href',
       '/trips/t1',
     );
-    expect(screen.queryByRole('button', { name: 'Record payment' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /^Record payment/ }),
+    ).toBeNull();
   });
 
   it('shows loading and error/retry states for suggestions', async () => {
@@ -274,7 +280,9 @@ describe('SettleUpPage', () => {
 
     expect(screen.getByText('Bob')).toBeInTheDocument();
     expect(screen.getByText('Rs 500')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Record payment' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /^Record payment/ }),
+    ).not.toBeInTheDocument();
     expect(screen.queryByText('This trip is archived and read-only')).not.toBeInTheDocument();
     unmount();
 
@@ -296,7 +304,29 @@ describe('SettleUpPage', () => {
 
     expect(screen.getByText('This trip is archived and read-only')).toBeInTheDocument();
     expect(screen.getByText('Bob')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Record payment' })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /^Record payment/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('gives each payment action a unique name with payer, payee, and amount', () => {
+    renderSettlePage();
+
+    const expectedNames = [
+      'Record payment from Bob to Alice (Rs 500)',
+      'Record payment from Carol to Alice (Rs 250)',
+    ];
+
+    const buttons = screen.getAllByRole('button', {
+      name: /^Record payment from /,
+    });
+    expect(buttons).toHaveLength(2);
+
+    for (const name of expectedNames) {
+      const button = screen.getByRole('button', { name });
+      expect(button).toHaveTextContent('Record payment');
+    }
+    expect(new Set(expectedNames).size).toBe(expectedNames.length);
   });
 
   it('handles trip loading and trip error states', async () => {

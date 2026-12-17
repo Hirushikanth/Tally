@@ -179,7 +179,7 @@ export function AdjustBalancesModal({
         >
           Signed total: {formatSignedAmount(signedTotal, currency)} ·{' '}
           {balanced
-            ? 'Balanced ✓'
+            ? 'Balanced'
             : hasAllocation || hasInvalidEntry
               ? 'Not balanced yet'
               : 'No amounts entered'}

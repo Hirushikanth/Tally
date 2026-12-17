@@ -6,6 +6,9 @@ import { useAuthStore } from '@/store/auth.store';
 import { GlassCard } from '@/components/common/GlassCard';
 import { Avatar } from '@/components/common/Avatar';
 import { QueryErrorState } from '@/components/common/QueryErrorState';
+import { StateMessage } from '@/components/common/StateMessage';
+import { LoadingState, Skeleton } from '@/components/common/Skeleton';
+import { BookOpenIcon, CheckIcon } from '@/components/common/icons';
 import { ArchivedTripBanner } from '@/components/trips/ArchivedTripBanner';
 import {
   formatDate,
@@ -48,10 +51,48 @@ export function LedgerPage() {
 
   if (tripLoading) {
     return (
-      <div className="ledger-state" role="status">
-        <div className="spinner spinner-lg" aria-hidden="true" />
-        <span className="sr-only">Loading trip…</span>
-      </div>
+      <LoadingState
+        className="ledger-page ledger-loading"
+        label="Loading trip…"
+      >
+        <div className="ledger-header" aria-hidden="true">
+          <div className="ledger-heading">
+            <Skeleton className="skeleton-line ledger-skeleton-page-title" />
+            <Skeleton className="skeleton-line ledger-skeleton-page-sub" />
+          </div>
+        </div>
+        <div className="ledger-members" aria-hidden="true">
+          {[0, 1, 2].map((index) => (
+            <Skeleton
+              key={index}
+              className="skeleton-pill ledger-skeleton-chip"
+            />
+          ))}
+        </div>
+        <div className="ledger-summary" aria-hidden="true">
+          {[0, 1].map((index) => (
+            <Skeleton
+              key={index}
+              className="ledger-skeleton-summary"
+            />
+          ))}
+        </div>
+        <div className="glass ledger-list" aria-hidden="true">
+          {[0, 1, 2, 3].map((index) => (
+            <div key={index} className="ledger-row ledger-row--skeleton">
+              <Skeleton className="ledger-skeleton-dot" />
+              <div className="ledger-main">
+                <Skeleton className="skeleton-line ledger-skeleton-title" />
+                <Skeleton className="skeleton-line ledger-skeleton-meta" />
+              </div>
+              <div className="ledger-amounts">
+                <Skeleton className="skeleton-line ledger-skeleton-amount" />
+                <Skeleton className="skeleton-line ledger-skeleton-running" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </LoadingState>
     );
   }
 
@@ -104,7 +145,7 @@ export function LedgerPage() {
               <span className="ledger-member-name">{m.user.name}</span>
               {isActive && (
                 <span className="ledger-member-check" aria-hidden="true">
-                  ✓
+                  <CheckIcon size={14} />
                 </span>
               )}
             </button>
@@ -143,27 +184,44 @@ export function LedgerPage() {
       {/* Entries */}
       <GlassCard className="ledger-list">
         {isLoading ? (
-          <div className="ledger-list-state" role="status">
-            <div className="spinner" aria-hidden="true" />
-            <span className="sr-only">Loading member ledger…</span>
-          </div>
+          <LoadingState
+            className="ledger-list-state"
+            label="Loading member ledger…"
+          >
+            {[0, 1, 2, 3, 4].map((index) => (
+              <div
+                key={index}
+                className="ledger-row ledger-row--skeleton"
+                aria-hidden="true"
+              >
+                <Skeleton className="ledger-skeleton-dot" />
+                <div className="ledger-main">
+                  <Skeleton className="skeleton-line ledger-skeleton-title" />
+                  <Skeleton className="skeleton-line ledger-skeleton-meta" />
+                </div>
+                <div className="ledger-amounts">
+                  <Skeleton className="skeleton-line ledger-skeleton-amount" />
+                  <Skeleton className="skeleton-line ledger-skeleton-running" />
+                </div>
+              </div>
+            ))}
+          </LoadingState>
         ) : isError ? (
           <QueryErrorState
             message="We could not load this member's ledger."
             onRetry={() => refetch()}
           />
         ) : !ledger || ledger.items.length === 0 ? (
-          <div className="empty-state ledger-empty">
-            <div className="empty-state-icon" aria-hidden="true">
-              🪙
-            </div>
-            <div className="empty-state-title">No activity yet</div>
-            <div className="empty-state-desc">
-              {activeMember
+          <StateMessage
+            className="ledger-empty"
+            icon={<BookOpenIcon size={24} />}
+            title="No activity yet"
+            description={
+              activeMember
                 ? `${activeMember.user.name} hasn't been part of any money movement yet.`
-                : 'This member has no history yet.'}
-            </div>
-          </div>
+                : 'This member has no history yet.'
+            }
+          />
         ) : (
           ledger.items.map((entry, idx) => (
             <LedgerRow

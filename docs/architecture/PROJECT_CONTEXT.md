@@ -366,9 +366,13 @@ backend/
 
 ```
 frontend/
-├── index.html          (loads external same-origin /theme-init.js before first paint)
-├── public/             (favicon.svg, icons.svg, theme-init.js)
+├── index.html          (loads external same-origin /theme-init.js before first paint;
+│                        viewport-fit=cover, single theme-color meta)
+├── public/             (favicon.svg, theme-init.js)
 ├── nginx/default.conf.template, vercel.json
+├── e2e/                (playwright.config.ts, tsconfig.json, visual.spec.ts,
+│                        a11y.spec.ts, fixtures/{api,data,session,test,views}.ts,
+│                        __screenshots__/{linux,darwin}/ for per-platform baselines)
 ├── src/
 │   ├── main.tsx, App.tsx, index.css   (semantic design tokens — Paper & Copper / Night Teal)
 │   ├── a11y/axe.test.tsx
@@ -376,16 +380,19 @@ frontend/
 │   │                    refresh, auth-exempt endpoints; auth.ts, errors.ts, events.ts +
 │   │                    events.test.ts, ledger.ts, members.ts, settlements.ts, trips.ts, types.ts)
 │   ├── components/
-│   │   ├── common/     (Avatar, BrandMark, Button, ErrorBoundary, GlassCard, Modal, MonoAmount,
-│   │   │                PasswordInput, QueryErrorState + component tests)
+│   │   ├── common/     (ActionMenu, Avatar, BrandMark, Button, ErrorBoundary, GlassCard,
+│   │   │                Modal, MonoAmount, PasswordInput, QueryErrorState, Skeleton,
+│   │   │                StateMessage, icons/ + component tests)
 │   │   ├── events/     (EventDetailsModal.tsx, .css, .test.tsx)
 │   │   ├── layout/     (AppShell, Sidebar, ToastContainer + .css/.tests)
 │   │   ├── ledger/     (BalanceChart.tsx, .css, .test.tsx)
 │   │   └── trips/      (ArchivedTripBanner.tsx, .css, .test.tsx)
-│   ├── hooks/          (useDocumentTitle, useEvents + test, useLedger, useMembers + test,
-│   │                    useSettlements, useTrips + test — TanStack Query server-state hooks)
-│   ├── lib/            (balanceChart, categories + test, csp.test, eventBreakdown, password,
-│   │                    permissions + test, shareResolution.vectors.test, utils + test)
+│   ├── hooks/          (useDialog, useDocumentTitle, useEvents + test, useLedger,
+│   │                    useMembers + test, useSettlements, useTrips + test — shared dialog
+│   │                    behaviour + TanStack Query server-state hooks)
+│   ├── lib/            (balanceChart, backgroundInert, categories + test, csp.test,
+│   │                    eventBreakdown, password, permissions + test,
+│   │                    shareResolution.vectors.test, utils + test)
 │   ├── pages/
 │   │   ├── auth/       (AuthLayout, AuthPages.css, LoginPage, RegisterPage,
 │   │   │                ForgotPasswordPage, securityQuestions + tests)
@@ -405,7 +412,7 @@ Routes: `/login`, `/register`, `/forgot-password`, `/settings`, `/trips`,
 `/trips/:tripId` (overview), `/trips/:tripId/expenses`, `/trips/:tripId/balances`,
 `/trips/:tripId/ledger`, `/trips/:tripId/settle`.
 
-**State split rule:** Zustand owns `auth.store` (session/user/tokens, persisted in `localStorage` under `tally-auth` as a documented trade-off in [`SECURITY.md`](../../SECURITY.md)), `theme.store` (theme preference `tally-theme`), and client-only UI state (`ui.store`: active trip, open modals, toasts). TanStack Query owns everything from the API (trips, events, balances, ledger entries, members, trip summary, settlement suggestions) through the hooks in `hooks/`, including caching/invalidation. The dashboard uses `useTripSummary` (`['trips', tripId, 'summary']`) instead of fetching all event pages; event mutations (including refund and adjustment) invalidate the summary key, and archive/leave/member hooks invalidate `['trips']` prefixes. Never store fetched server data in Zustand — that reintroduces manual cache-sync bugs.
+**State split rule:** Zustand owns `auth.store` (session/user/tokens, persisted in `localStorage` under `tally-auth` as a documented trade-off in [`SECURITY.md`](../../SECURITY.md)), `theme.store` (preference `tally-theme`: `light`/`dark`/`system`, resolved theme, and `theme-color` sync), and client-only UI state (`ui.store`: active trip, open modals, toasts). TanStack Query owns everything from the API (trips, events, balances, ledger entries, members, trip summary, settlement suggestions) through the hooks in `hooks/`, including caching/invalidation. The dashboard uses `useTripSummary` (`['trips', tripId, 'summary']`) instead of fetching all event pages; event mutations (including refund and adjustment) invalidate the summary key, and archive/leave/member hooks invalidate `['trips']` prefixes. Never store fetched server data in Zustand — that reintroduces manual cache-sync bugs.
 
 **Vocabulary rule:** no frontend code ever references "debit," "credit," "posting," or "journal entry." UI vocabulary is strictly: paid, owes, is owed, lent, borrowed, refunded, settled.
 
@@ -440,7 +447,8 @@ included in logs/Sentry context.
 | Repository / DB integration | `tests/events.repository.integration-spec.ts`, `tests/refund-integrity.integration-spec.ts`, `tests/conditional-revoke-migration.integration-spec.ts`, `tests/trips-members.integration-spec.ts` | Real (test) Postgres (`DATABASE_URL`); raw SQL proves append-only triggers, zero-sum/≥1-posting, refund/cross-trip/leave-zero guards, conditional `app_runtime` revoke present/absent/idempotent, auth/trips/members/roles. Must NOT mock Prisma |
 | Backend E2E | `tests/events.e2e-spec.ts`, `tests/read-path-and-journey.e2e-spec.ts`, `tests/health.e2e-spec.ts`, `tests/throttling.e2e-spec.ts`, plus `test/app.e2e-spec.ts` | Supertest against Nest app + test DB; full event HTTP round trips and rejection paths, full user journey, health liveness/readiness, production vs non-production throttling |
 | Frontend unit/component | Vitest + Testing Library + jsdom (`frontend/vitest.config.ts`), colocated `*.test.ts(x)` | API client auth/refresh/exempt endpoints, stores/theme, pages, modals (including archive/leave/refund/adjustment), permissions, trip summary dashboard, shared share vectors, components, lib/csp; coverage thresholds configured for `lib/` and `components/common/` (`pnpm --filter frontend test`, `test:coverage`) |
-| Frontend accessibility | `frontend/src/a11y/axe.test.tsx` | axe-core wcag2a/wcag2aa scans failing on critical/serious violations for login, trips list, trip overview, expenses, balances, settle up, ledger, archived banner, and add-expense/archive/leave/refund/adjustment dialogs |
+| Frontend accessibility | `frontend/src/a11y/axe.test.tsx` | axe-core wcag2a/wcag2aa scans failing on critical/serious violations for login, trips list (incl. empty/error), trip overview, expenses, balances, settle up, ledger, settings (incl. System theme), register, every forgot-password step, archived banners, action menus, mobile More sheet, and add-expense/archive/leave/refund/adjustment/new-trip/loan/record-payment/add-member/event-details dialogs |
+| Frontend visual/a11y E2E | `frontend/e2e/visual.spec.ts`, `frontend/e2e/a11y.spec.ts`, `frontend/e2e/fixtures/` | Playwright Chromium against the API-mocked production build (`vite preview`); Tier 1 matrix = 3 widths (390/820/1440) × 2 themes covering 9 pages, 2 modals, mobile More sheet (64 view states); per-platform baselines in `e2e/__screenshots__/{linux,darwin}`; real-browser `@axe-core/playwright` (wcag2a/2aa/21a/21aa/22aa, no disabled rules) passes with 0 critical/serious. Run with `pnpm --filter frontend e2e`; manual-only `.github/workflows/visual.yml` (D8) |
 
 Backend `pnpm test` runs the unit config (`test:posting-engine`),
 `test:integration`, and `test:e2e`. CI runs these against a Postgres 16 service
@@ -499,12 +507,14 @@ The shipped frontend uses two themes built from one custom CSS design system:
 `:root[data-theme='dark']`). Semantic CSS variables in `frontend/src/index.css`
 cover surfaces, ink, glass panels, copper accent, owe/owed status colours,
 chart/category colours, radii, typography, focus rings, scrollbars, and native
-`color-scheme`. The active theme is applied as `data-theme` on `<html>`; an
-explicit choice is stored in `localStorage` under `tally-theme`, while first
-visits follow the OS `prefers-color-scheme`. A blocking same-origin external
+`color-scheme`. The active theme is applied as `data-theme` on `<html>`; the
+saved preference in `localStorage` under `tally-theme` is `light`, `dark`, or
+`system` (first visits/missing values and `system` follow the OS, with live OS
+changes followed while `system` is selected). A blocking same-origin external
 `/theme-init.js` loaded in `frontend/index.html` applies the saved/OS theme
 before first paint so there is no flash while the CSP forbids inline scripts;
-`theme.store.ts` keeps later toggles in sync.
+`theme.store.ts` keeps later toggles and the single `theme-color` meta in sync.
+A branded SVG favicon matches the BrandMark geometry.
 
 Typography is self-hosted through `@fontsource/bricolage-grotesque` for UI copy
 and `@fontsource/spline-sans-mono` for tabular amounts (imported in
@@ -512,17 +522,31 @@ and `@fontsource/spline-sans-mono` for tabular amounts (imported in
 **owes** and teal means **is owed** (positive balance = is owed, negative =
 owes), including the reusable `BalanceChart` with screen-reader sentences and
 reduced-motion support. Motion is CSS keyframes/transitions only (no JS
-animation library), with a global `prefers-reduced-motion` rule collapsing animation and
-transition durations while keeping loading spinners turning. Accessibility
-includes a skip link, visible focus rings, labelled dialogs with focus
-trap/Escape/focus restore, focus-managed mobile More sheet, `aria-pressed`
-chips/tabs, a toast live region, and axe-core scans in Vitest. The design
-applies consistently across auth, trips, dashboard, expenses, balances, settle
-up, ledger, and settings. See
+animation library), with a global `prefers-reduced-motion` rule collapsing
+animation and transition durations while keeping loading spinners turning.
+`viewport-fit=cover` plus `env(safe-area-inset-*)` covers notched-device
+landscape edges on the app main area, bottom nav, More sheet, modals, and
+toasts.
+
+Shared UI primitives keep presentation consistent: `useDialog` (also used by
+`Modal` and the Sidebar More sheet) handles focus trap, topmost-dialog Escape,
+body scroll lock, drag-safe overlay dismissal, background `inert`, and focus
+restore; `StateMessage` + a small inline-SVG icon set handle empty/error states
+without functional emoji; `Skeleton`/`LoadingState` cover initial loading;
+`ActionMenu` groups secondary trip actions behind an accessible **More actions**
+menu with danger separation (`Add expense` remains the sole primary action).
+Accessibility also includes a skip link with focusable target, route-change
+focus/heading management, visible focus rings, labelled dialogs/sheets,
+`aria-pressed` chips/tabs, pausable toast live regions, and expanded axe-core
+scans in Vitest. Playwright E2E locks the result with API-mocked Chromium
+visual snapshots and real-browser axe scans (WCAG 2 A/AA, both themes, 64 Tier 1
+view states, 0 critical/serious), using per-platform baselines (`linux/` CI,
+`darwin/` local). The design applies consistently across auth, trips,
+dashboard, expenses, balances, settle up, ledger, and settings. See
 [Frontend Redesign](../planning/FRONTEND_REDESIGN.md) for the full record and
-follow-up backlog (visual regression screenshots, manual contrast checks, and
-PWA/installed-experience notes). Visual polish is layered onto proven
-components rather than built simultaneously with accounting behavior.
+remaining backlog (Tier 2 snapshots, optional trip-list summary, PWA notes).
+Visual polish is layered onto proven components rather than built
+simultaneously with accounting behavior.
 
 ---
 

@@ -16,6 +16,8 @@ interface Props {
   event: BusinessEvent | null;
   currency: string;
   onClose: () => void;
+  /** Optional element to focus when the refund dialog closes. */
+  returnFocusTo?: HTMLElement | null;
 }
 
 interface AmountValidation {
@@ -49,7 +51,14 @@ function validateAmount(
   return { minor, error: null };
 }
 
-export function RefundModal({ open, tripId, event, currency, onClose }: Props) {
+export function RefundModal({
+  open,
+  tripId,
+  event,
+  currency,
+  onClose,
+  returnFocusTo,
+}: Props) {
   const createRefund = useCreateRefund(tripId);
   const addToast = useUIStore((s) => s.addToast);
 
@@ -113,7 +122,12 @@ export function RefundModal({ open, tripId, event, currency, onClose }: Props) {
   };
 
   return (
-    <Modal open={open} onClose={handleClose} title="Record a refund">
+    <Modal
+      open={open}
+      onClose={handleClose}
+      title="Record a refund"
+      returnFocusTo={returnFocusTo}
+    >
       {event && (
         <form className="modal-form" onSubmit={handleSubmit} noValidate>
           <div className="modal-summary" aria-label="Original event summary">
@@ -205,12 +219,12 @@ export function RefundModal({ open, tripId, event, currency, onClose }: Props) {
                   onChange={(e) => setCategory(e.target.value)}
                 >
                   <option value="">Same as the original</option>
-                  <option value="Food">🍽 Food</option>
-                  <option value="Transport">🚕 Transport</option>
-                  <option value="Stay">🏨 Stay</option>
-                  <option value="Activities">🎯 Activities</option>
-                  <option value="Shopping">🛒 Shopping</option>
-                  <option value="Misc">📌 Misc</option>
+                  <option value="Food">Food</option>
+                  <option value="Transport">Transport</option>
+                  <option value="Stay">Stay</option>
+                  <option value="Activities">Activities</option>
+                  <option value="Shopping">Shopping</option>
+                  <option value="Misc">Misc</option>
                 </select>
               </div>
             </>

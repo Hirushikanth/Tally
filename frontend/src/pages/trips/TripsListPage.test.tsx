@@ -55,6 +55,25 @@ describe('TripsListPage', () => {
     expect(activeLink).toHaveTextContent('0 expenses');
   });
 
+  it('shows an accessible skeleton grid while trips load', () => {
+    mockedUseTrips.mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    const { container } = renderWithProviders(<TripsListPage />);
+
+    const status = screen.getByRole('status');
+    expect(status).toHaveTextContent('Loading trips…');
+    const skeletons = container.querySelectorAll('.skeleton');
+    expect(skeletons.length).toBeGreaterThan(0);
+    for (const shape of skeletons) {
+      expect(shape).toHaveAttribute('aria-hidden', 'true');
+    }
+    expect(container.querySelectorAll('.trip-card--skeleton')).toHaveLength(3);
+  });
+
   it('shows the empty state when there are no trips', () => {
     mockedUseTrips.mockReturnValue({
       data: [],

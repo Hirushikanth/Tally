@@ -2,7 +2,7 @@
 
 Run through every item before a production release. Anything unchecked is a
 blocker. Companion to `docs/operations/DEPLOYMENT.md` (runbook),
-`docs/DECISIONS.md` (D1–D7 decisions), and `SECURITY.md` (security posture and
+`docs/DECISIONS.md` (D1–D8 decisions), and `SECURITY.md` (security posture and
 accepted trade-offs).
 
 ## Previous release (v1.0.0)
@@ -228,6 +228,59 @@ accepted trade-offs).
       dashboard adoption, index migration, and new UI flows verified on the
       deployed v1.1.0 environment. **Not performed — remains unchecked.**
 
+### Phase 4 frontend finish (v1.1.0)
+
+> **Local evidence only (2026-12-17, `feat/phase4-frontend-finish` @ `eac917f`
+> plus WP6 docs commit — not a v1.1.0 release/live verification):**
+> `pnpm lint` pass; frontend **53 files / 391 tests** pass; coverage **94.19%
+> statements / 89.82% branches / 97.16% functions / 96.6% lines** (thresholds
+> 40/40/40/30); `pnpm --filter frontend build` pass; `check:bundle` pass —
+> **549 kB raw / 103.4 kB gzip** (warn 550/130, fail 700/160); `pnpm install
+> --frozen-lockfile` pass. Automated manual-plan execution: **28/29 cases PASS,
+> 0 FAIL, 0 PARTIAL** (automated/emulated); 86 real-browser axe scans 0
+> violations. WP5 Tier 1 Playwright: **64 view states** (3 widths × 2 themes:
+> 9 pages, 2 modals, mobile More sheet) with **0 critical/serious**
+> real-browser axe violations in both themes, and `pnpm --filter frontend e2e`
+> **128 passed / 16 skipped** on macOS and inside the Playwright v1.66.0 Linux
+> container, using committed per-platform baselines (64 PNGs Linux + 64 PNGs
+> macOS, ~18 MB). `.github/workflows/visual.yml` is manual-only and has not
+> been dispatched on GitHub (workflow requires existence on `main`). Details:
+> [MANUAL_TEST_REPORT.md](../testing/manual/phase-4/MANUAL_TEST_REPORT.md),
+> [FIX_PLAN.md](../testing/manual/phase-4/FIX_PLAN.md), D8 in
+> [DECISIONS.md](../DECISIONS.md). A post-close-out real-user walkthrough on
+> 2026-12-17 logged defects N-09 (Add expense modal stale member/draft state)
+> and N-10 (`1 people` copy); both since **fixed + re-tested** locally on this
+> branch (`b9d04ee`, `a98cf09`) — full frontend suite 397 tests pass, lint and
+> `tsc -b` clean; see FIX_PLAN.md. Deployed/live checks and maintainer
+> real-device/screen-reader checks were **not** performed.
+
+- [ ] Release-commit automated gate (Phase 4): rerun lint, frontend tests +
+  coverage, build, bundle check, and Playwright `e2e` on the v1.1.0 release
+  commit. Passed locally on 2026-12-17 as noted above; still unchecked for the
+  release commit.
+- [ ] Dispatched `.github/workflows/visual.yml` verification on GitHub:
+  workflow must exist on the default branch (`main`) before dispatch is
+  accepted; confirm a normal run uploads report/diff artifacts and an
+  `update_snapshots: true` run uploads `visual-snapshots-linux`. Not performed
+  (baselines were generated/verified locally in
+  `mcr.microsoft.com/playwright:v1.66.0-noble`). **Remains unchecked.**
+- [ ] Phase 4 maintainer manual verification: real screen-reader run
+  (SR-01–SR-05), real phone touch targets (VC-07), real notched landscape
+  device (VC-08 / F-09), real iOS Safari (VC-09), optional Windows
+  forced-colors (VC-12); confirm N-07 (844×390 desktop rail) on the real
+  device. Automated/emulated evidence passed; **human/device checks remain
+  pending.**
+- [ ] Phase 4 live stack check (Neon/Render/Vercel): verified manual/axe
+  pass and Playwright suite against the deployed v1.1.0 build, with CSP/header
+  behaviour unchanged. **Not performed — remains unchecked.**
+- [x] Resolve walkthrough findings N-09 (Add expense modal stale member/draft
+  state) and N-10 (`1 people` copy), logged 2026-12-17 in
+  [FIX_PLAN.md](../testing/manual/phase-4/FIX_PLAN.md); fixed + re-tested
+  locally on 2026-12-17 in `b9d04ee` (N-09: reset on open, participant sync,
+  removed-member pruning, regression tests) and `a98cf09` (N-10: singular
+  copy, 3 tests) — full frontend suite 397 tests pass, lint and `tsc -b`
+  clean. Live-stack re-run not performed.
+
 ## 6. Manual QA
 
 > **Prior local evidence (not a v1.1 live verification):** Phase 1 local
@@ -303,5 +356,6 @@ pnpm --filter frontend test                # frontend unit + a11y suites
 pnpm --filter frontend test:coverage       # coverage thresholds
 pnpm --filter frontend build
 pnpm --filter frontend check:bundle
+pnpm --filter frontend e2e                   # Playwright visual + real-browser axe (API-mocked)
 pnpm --filter backend exec prisma migrate status
 ```

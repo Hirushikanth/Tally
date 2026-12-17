@@ -1,6 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { MODAL_BACKGROUND_SELECTORS } from '@/lib/backgroundInert';
+import { CloseIcon } from '@/components/common/icons';
+import { useDialog } from '@/hooks/useDialog';
 
 interface ModalProps {
   open: boolean;
@@ -11,16 +14,9 @@ interface ModalProps {
   description?: string;
   children: ReactNode;
   panelStyle?: React.CSSProperties;
+  /** Optional element to focus when this dialog closes (overrides the trigger captured on open). */
+  returnFocusTo?: HTMLElement | null;
 }
-
-const FOCUSABLE_SELECTOR = [
-  'a[href]',
-  'button:not([disabled])',
-  'input:not([disabled])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])',
-].join(',');
 
 /** Must match the .modal transition-duration in index.css. */
 const EXIT_MS = 280;
@@ -32,9 +28,14 @@ export function Modal({
   description,
   children,
   panelStyle,
+  returnFocusTo,
 }: ModalProps) {
-  const panelRef = useRef<HTMLDivElement>(null);
-  const lastFocusedRef = useRef<Element | null>(null);
+  const { panelRef, overlayHandlers } = useDialog({
+    open,
+    onClose,
+    inertSelectors: MODAL_BACKGROUND_SELECTORS,
+    returnFocusTo,
+  });
   const exitTimerRef = useRef<number | null>(null);
   const [mounted, setMounted] = useState(open);
   const [leaving, setLeaving] = useState(false);
@@ -49,11 +50,9 @@ export function Modal({
         window.clearTimeout(exitTimerRef.current);
         exitTimerRef.current = null;
       }
-      lastFocusedRef.current = document.activeElement;
       setMounted(true);
       setLeaving(false);
-      const id = window.setTimeout(() => panelRef.current?.focus(), 0);
-      return () => window.clearTimeout(id);
+      return;
     }
     setLeaving(true);
     exitTimerRef.current = window.setTimeout(() => {
@@ -69,41 +68,6 @@ export function Modal({
     };
   }, [open]);
 
-  // Restore focus to the trigger as soon as the dialog starts closing.
-  useEffect(() => {
-    if (!open && lastFocusedRef.current) {
-      const toRestore = lastFocusedRef.current;
-      lastFocusedRef.current = null;
-      if (toRestore instanceof HTMLElement) {
-        toRestore.focus();
-      }
-    }
-  }, [open]);
-
-  const trapFocus = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === 'Escape') {
-      e.stopPropagation();
-      onClose();
-      return;
-    }
-    if (e.key !== 'Tab') return;
-    const panel = panelRef.current;
-    if (!panel) return;
-
-    const focusables = panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR);
-    if (focusables.length === 0) return;
-    const first = focusables[0]!;
-    const last = focusables[focusables.length - 1]!;
-
-    if (e.shiftKey && document.activeElement === first) {
-      e.preventDefault();
-      last.focus();
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault();
-      first.focus();
-    }
-  };
-
   if (!mounted) return null;
 
   // Portal to <body> so the fixed overlay is positioned against the viewport.
@@ -112,7 +76,7 @@ export function Modal({
   return createPortal(
     <div
       className={`modal-overlay${leaving ? ' modal-overlay-leaving' : ''}`}
-      onClick={onClose}
+      {...overlayHandlers}
     >
       <div
         ref={panelRef}
@@ -124,7 +88,6 @@ export function Modal({
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
-        onKeyDown={trapFocus}
       >
         <div className="modal-header">
           <h2 id={titleId} className="modal-title">
@@ -136,7 +99,7 @@ export function Modal({
             onClick={onClose}
             aria-label="Close"
           >
-            <span aria-hidden="true">✕</span>
+            <CloseIcon size={16} />
           </button>
         </div>
         {description && (

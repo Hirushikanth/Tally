@@ -363,7 +363,8 @@ Role hierarchy is ascending privilege: **VIEWER < MEMBER < ADMIN < OWNER**. `@Re
 | Repository / database integration | Atomic event + posting save; DB trigger/constraint rejection of non-zero-sum, zero-posting, append-only update/delete, non-zero-balance leave; raw SQL refund source/cumulative cap and cross-trip guards; conditional revoke migration with role absent/present; auth recovery, refresh rotation/reuse/grace, trips/members and archived read-only policy | `tests/*-spec.ts` against real test Postgres (`test/jest-integration.json`, `maxWorkers: 1`); these must not mock Prisma because the point is confirming database enforcement |
 | E2E HTTP | Full event APIs, full journey/read-path/pagination, health liveness/readiness, production-vs-test throttling, auth/trip/member endpoints and rejection paths | Supertest against Nest app + test DB (`test/jest-e2e.json`; `setup-e2e.ts` sets `NODE_ENV=test`), including `tests/events.e2e-spec.ts`, `tests/read-path-and-journey.e2e-spec.ts`, `tests/health.e2e-spec.ts`, `tests/throttling.e2e-spec.ts` |
 | Frontend unit/component/page | API client refresh/error behavior, hooks, stores, common components (incl. Modal focus trap/Escape/restore), pages, lib helpers, CSP parity across Vercel/nginx/theme-init | Vitest + jsdom (`frontend/vitest.config.ts`) over `frontend/src/**/*.test.{ts,tsx}`; coverage thresholds via `pnpm --filter frontend test:coverage` |
-| Frontend accessibility | axe-core WCAG 2 A/AA scans (critical/serious only) on login, trips list, dashboard, expenses, balances, settle up, ledger, archived banner, and open add-expense/archive/leave/refund/adjust dialogs | `frontend/src/a11y/axe.test.tsx` |
+| Frontend accessibility | axe-core WCAG 2 A/AA scans (critical/serious only) on login, trips list (incl. empty/error), dashboard, expenses, balances, settle up, ledger, settings (incl. System theme), register, every forgot-password step, archived banners, action menus, mobile More sheet, and open add-expense/archive/leave/refund/adjustment/new-trip/loan/record-payment/add-member/event-details dialogs | `frontend/src/a11y/axe.test.tsx` |
+| Frontend visual/a11y E2E | Tier 1 Playwright Chromium visual snapshots + real-browser `@axe-core/playwright` scans (WCAG 2 A/AA, no disabled rules, 0 critical/serious) on API-mocked production build in both themes; 64 view states | `frontend/e2e/` (`playwright.config.ts`, `visual.spec.ts`, `a11y.spec.ts`, `fixtures/`); per-platform baselines in `e2e/__screenshots__/{linux,darwin}`; run via `pnpm --filter frontend e2e`; manual-only `.github/workflows/visual.yml` (D8) |
 | Build/CI guards | Production API refuses to boot without `JWT_SECRET`; frontend production build with dummy `VITE_SENTRY_DSN`; JS bundle budgets | `.github/workflows/ci.yml`; `pnpm --filter frontend check:bundle` (`frontend/scripts/check-bundle-size.mjs`) |
 
 Rule of thumb: **if a test needs to mock Prisma to test the Posting Engine, the Posting Engine has a dependency it shouldn't have.** This is the practical enforcement of the pure-function requirement in §3.3.
@@ -372,13 +373,21 @@ Rule of thumb: **if a test needs to mock Prisma to test the Posting Engine, the 
 
 ## 9. Frontend Architecture
 
-**Design system:** the SPA uses a custom CSS system with two themes — **Paper & Copper** (light) and **Night Teal** (dark) — applied through `document.documentElement.dataset.theme` and `localStorage` key `tally-theme`, with the saved/OS preference applied before first paint by the external same-origin script `frontend/public/theme-init.js` (CSP forbids inline scripts). Semantic tokens live in `frontend/src/index.css`; typography uses self-hosted `@fontsource/bricolage-grotesque` (UI) and `@fontsource/spline-sans-mono` (amounts); copper means owes, teal means is owed. Motion is CSS keyframe animation that respects `prefers-reduced-motion`, with no Tailwind and no Framer Motion. Accessibility includes skip link, visible focus rings, modal focus trap + Escape + focus restore, ARIA labels/live regions, and axe scans. See [`docs/planning/FRONTEND_REDESIGN.md`](../planning/FRONTEND_REDESIGN.md) for the design record and backlog.
+**Design system:** the SPA uses a custom CSS system with two themes — **Paper & Copper** (light) and **Night Teal** (dark) — applied through `document.documentElement.dataset.theme` and `localStorage` key `tally-theme` (`light` / `dark` / `system`; missing or `system` follows the OS, including live OS changes), with the saved/OS preference applied before first paint by the external same-origin script `frontend/public/theme-init.js` (CSP forbids inline scripts) and the single `theme-color` meta kept in sync with the resolved app theme. Semantic tokens live in `frontend/src/index.css`; typography uses self-hosted `@fontsource/bricolage-grotesque` (UI) and `@fontsource/spline-sans-mono` (amounts); copper means owes, teal means is owed. Motion is CSS keyframe animation that respects `prefers-reduced-motion`, with no Tailwind and no Framer Motion. Shared primitives include `useDialog` (focus trap, topmost dialog Escape, scroll lock, drag-safe overlay close, background `inert`, focus restore) used by `Modal` and the mobile More sheet; `StateMessage` + inline SVG icons (`components/common/icons/`) for empty/error states; `Skeleton`/`LoadingState`; and `ActionMenu` for the accessible **More actions** menus. Accessibility also includes skip link with focusable target, route-change focus/heading management, visible focus rings, ARIA labels/live regions, expanded jsdom axe scans, and Playwright visual regression + real-browser axe (per-platform baselines, D8). See [`docs/planning/FRONTEND_REDESIGN.md`](../planning/FRONTEND_REDESIGN.md) for the design record and remaining backlog.
 
 ```
 frontend/
-├── index.html                         # loads /theme-init.js before main bundle
+├── index.html                         # loads /theme-init.js before main bundle; viewport-fit=cover
 ├── public/
+│   ├── favicon.svg                    # BrandMark geometry
 │   └── theme-init.js                  # prepaint theme script (CSP-safe, external)
+├── e2e/
+│   ├── tsconfig.json                  # separate from app tsconfig
+│   ├── playwright.config.ts           # vite preview :4173; {theme}-{width} projects
+│   ├── visual.spec.ts                 # Tier 1 toHaveScreenshot matrix (64 view states)
+│   ├── a11y.spec.ts                   # real-browser axe (WCAG 2 A/AA)
+│   ├── fixtures/                      # API mocks, deterministic data, session, views, test
+│   └── __screenshots__/{linux,darwin}/ # per-platform baselines
 ├── nginx/
 │   └── default.conf.template          # SPA + /api proxy + CSP headers (self-host)
 ├── vercel.json                        # /api rewrite + CSP headers
@@ -394,7 +403,7 @@ frontend/
 │   ├── index.css                      # design tokens, primitives, keyframes, reduced motion
 │   │
 │   ├── a11y/
-│   │   └── axe.test.tsx               # axe-core scans for pages and open dialog
+│   │   └── axe.test.tsx               # expanded jsdom axe-core scans (37 cases)
 │   │
 │   ├── api/                           # Axios instance + typed API functions
 │   │   ├── client.ts                  # Bearer injection; single-flight 401 refresh;
@@ -411,9 +420,10 @@ frontend/
 │   │   └── types.ts
 │   │
 │   ├── components/
-│   │   ├── common/                    # Avatar, BrandMark, Button, ErrorBoundary,
+│   │   ├── common/                    # ActionMenu, Avatar, BrandMark, Button, ErrorBoundary,
 │   │   │                              # GlassCard, Modal, MonoAmount, PasswordInput,
-│   │   │                              # QueryErrorState (+ tests)
+│   │   │                              # QueryErrorState, Skeleton, StateMessage, icons/
+│   │   │                              # (+ CSS/tests)
 │   │   ├── events/
 │   │   │   ├── EventDetailsModal.tsx
 │   │   │   ├── EventDetailsModal.css
@@ -422,7 +432,8 @@ frontend/
 │   │   ├── ledger/                    # BalanceChart (+ CSS/test)
 │   │   └── trips/                     # ArchivedTripBanner (+ CSS/test)
 │   │
-│   ├── hooks/                         # TanStack Query server-state hooks
+│   ├── hooks/                         # shared dialog hook + TanStack Query hooks
+│   │   ├── useDialog.ts               # focus trap/Escape/scroll lock/inert/overlay
 │   │   ├── useDocumentTitle.ts
 │   │   ├── useEvents.ts
 │   │   ├── useEvents.test.ts
@@ -432,6 +443,7 @@ frontend/
 │   │   └── useTrips.ts
 │   │
 │   ├── lib/
+│   │   ├── backgroundInert.ts
 │   │   ├── balanceChart.ts
 │   │   ├── categories.ts
 │   │   ├── csp.test.ts                # verifies vercel/nginx CSP parity + theme-init
@@ -461,7 +473,7 @@ frontend/
 │   ├── store/                         # Zustand client state
 │   │   ├── auth.store.ts              # user + access/refresh tokens (persisted)
 │   │   ├── auth.store.test.ts
-│   │   ├── theme.store.ts             # theme resolution/persistence + OS follow
+│   │   ├── theme.store.ts             # light/dark/system preference, OS follow, meta sync
 │   │   ├── theme.store.test.ts
 │   │   └── ui.store.ts                # modal flags, activeTripId, toasts
 │   │
@@ -497,7 +509,7 @@ frontend/
 - **Neon** provides PostgreSQL: the runtime `DATABASE_URL` is the pooled connection using the restricted `app_runtime` role; migrations use the direct owner connection (`DATABASE_URL_OWNER`). Append-only triggers are the guaranteed guard for every connection, with the conditional `app_runtime` privilege revoke as defense in depth (D1); `/health/ready` reports DB readiness. Neon PITR/snapshots cover database backups.
 - **Environment validation:** `ConfigModule` validates env with zod (`backend/src/config/env.validation.ts`) and fails fast. Production requires `JWT_SECRET` ≥ 32 characters; `NODE_ENV=production` enables the auth-specific throttler; `REFRESH_REPLAY_GRACE_MS` defaults to `10000`. Node 24 is used by Docker images, CI, deploy workflow, and root `engines.node`.
 - **Migrations in deploy order:** `.github/workflows/deploy.yml` runs on pushes to `main` and `workflow_dispatch`. When required secrets are configured, it applies migrations first with the owner connection (`prisma migrate deploy` using `DATABASE_URL_OWNER`), then triggers a Render deploy via API and waits for it to become live and `/health` to respond, then deploys the SPA to Vercel (`vercel --prod`), then runs a live smoke journey (register → login → create trip → shared expense → balances). If deploy secrets are absent, the workflow cleanly skips deploy steps.
-- **CI:** `.github/workflows/ci.yml` runs on pushes to `main` and `workflow_dispatch` with a PostgreSQL 16 service container (`prisma generate`, `prisma migrate deploy`, lint, backend build, frontend build with dummy `VITE_SENTRY_DSN`, bundle-budget check, frontend tests + coverage gates, production missing-`JWT_SECRET` boot rejection, and the backend test suites).
+- **CI:** `.github/workflows/ci.yml` runs on pushes to `main` and `workflow_dispatch` with a PostgreSQL 16 service container (`prisma generate`, `prisma migrate deploy`, lint, backend build, frontend build with dummy `VITE_SENTRY_DSN`, bundle-budget check, frontend tests + coverage gates, production missing-`JWT_SECRET` boot rejection, and the backend test suites). A separate manual-only `.github/workflows/visual.yml` (`workflow_dispatch` with optional `update_snapshots`) runs the API-mocked Playwright visual + real-browser axe suite and uploads artifacts; it never commits snapshots and is non-blocking (D8).
 - **Self-hosted alternative:** `docker-compose.yml` runs the full stack in containers: `db` (`postgres:16-alpine`, host port 5433), a one-shot `migrate` service running `prisma migrate deploy` from the backend image before the API starts, `backend` (`node:24-alpine` production image built from `backend/Dockerfile`, health check `/health`), and `frontend` (`nginx:1.27-alpine` serving the SPA on port 8080 and proxying `/api/*` to the API on the same origin with matching CSP headers). This mirrors the same migrate-before-API ordering as CI/CD.
 - **Cold starts are a known, accepted limitation** on Render's free tier — documented explicitly rather than hidden, including in the FYP write-up's Limitations section.
 

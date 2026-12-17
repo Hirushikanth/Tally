@@ -144,7 +144,7 @@ describe('AdjustBalancesModal', () => {
     await user.type(screen.getByLabelText('Bob'), '-50');
 
     expect(screen.getByRole('status')).toHaveTextContent('Signed total: Rs 0');
-    expect(screen.getByRole('status')).toHaveTextContent('Balanced ✓');
+    expect(screen.getByRole('status')).toHaveTextContent('Balanced');
     expect(submit).toBeEnabled();
   });
 
@@ -186,7 +186,7 @@ describe('AdjustBalancesModal', () => {
 
     await user.type(screen.getByLabelText('Alice'), '33.33');
     await user.type(screen.getByLabelText('Bob'), '-33.33');
-    expect(screen.getByRole('status')).toHaveTextContent('Balanced ✓');
+    expect(screen.getByRole('status')).toHaveTextContent('Balanced');
     expect(screen.getByText('Adjustment amount').closest('.modal-summary')).toHaveTextContent(
       'Rs 33.33',
     );

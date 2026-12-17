@@ -1,7 +1,7 @@
 .archived-trip-banner {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
+  gap: var(--space-3);
   min-width: 0;
   padding: 14px 18px;
   border: 1px solid var(--line);
@@ -12,9 +12,12 @@
 }
 
 .archived-trip-banner-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
-  font-size: 18px;
-  line-height: 1.4;
+  margin-top: 1px;
+  color: var(--acc-text);
 }
 
 .archived-trip-banner-body {
@@ -26,7 +29,7 @@
 
 .archived-trip-banner-title {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--text-ui);
   font-weight: 600;
   line-height: 1.4;
   color: var(--tx);
@@ -34,7 +37,7 @@
 
 .archived-trip-banner-text {
   margin: 0;
-  font-size: 13px;
+  font-size: var(--text-sm);
   line-height: 1.45;
   color: var(--tx2);
   overflow-wrap: anywhere;

@@ -7,6 +7,9 @@ import { useUIStore } from '@/store/ui.store';
 import { Button } from '@/components/common/Button';
 import { Modal } from '@/components/common/Modal';
 import { QueryErrorState } from '@/components/common/QueryErrorState';
+import { StateMessage } from '@/components/common/StateMessage';
+import { LoadingState, Skeleton } from '@/components/common/Skeleton';
+import { MapIcon } from '@/components/common/icons';
 import { getApiErrorMessage } from '@/api/errors';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import type { Trip, TripStatus } from '@/api/types';
@@ -77,26 +80,44 @@ export function TripsListPage() {
       </div>
 
       {isLoading ? (
-        <div className="trips-list-loading">
-          <div className="spinner spinner-lg" aria-hidden="true" />
-          <span className="sr-only">Loading trips…</span>
-        </div>
+        <LoadingState className="trips-list-loading" label="Loading trips…">
+          <div className="trips-grid">
+            {[0, 1, 2].map((index) => (
+              <div
+                key={index}
+                className="glass trip-card trip-card--skeleton"
+                aria-hidden="true"
+              >
+                <div className="trip-card-top">
+                  <Skeleton className="skeleton-pill trip-skeleton-status" />
+                  <Skeleton className="skeleton-line trip-skeleton-currency" />
+                </div>
+                <Skeleton className="skeleton-line trip-skeleton-title" />
+                <Skeleton className="skeleton-line trip-skeleton-desc" />
+                <div className="trip-card-meta trip-card-meta--skeleton">
+                  <Skeleton className="skeleton-line trip-skeleton-meta" />
+                </div>
+              </div>
+            ))}
+          </div>
+        </LoadingState>
       ) : isError ? (
         <QueryErrorState
           message="We could not load your trips. Check your connection and try again."
           onRetry={() => refetch()}
         />
       ) : activeTrips.length === 0 && archivedTrips.length === 0 ? (
-        <div className="empty-state glass trips-empty">
-          <div className="empty-state-icon" aria-hidden="true">🗺️</div>
-          <div className="empty-state-title">No trips yet</div>
-          <div className="empty-state-desc">
-            Create your first trip to start tracking group expenses together.
-          </div>
-          <Button variant="primary" onClick={() => setNewTripModalOpen(true)}>
-            <span aria-hidden="true">+</span> Create your first trip
-          </Button>
-        </div>
+        <StateMessage
+          className="glass trips-empty"
+          icon={<MapIcon size={24} />}
+          title="No trips yet"
+          description="Create your first trip to start tracking group expenses together."
+          action={
+            <Button variant="primary" onClick={() => setNewTripModalOpen(true)}>
+              <span aria-hidden="true">+</span> Create your first trip
+            </Button>
+          }
+        />
       ) : (
         <div>
           {activeTrips.length > 0 && (

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react';
-import type { SVGProps } from 'react';
 import { NavLink, useLocation, useNavigate, useParams } from 'react-router';
 import { useTrips } from '@/hooks/useTrips';
 import { authApi } from '@/api/auth';
@@ -8,6 +7,15 @@ import { useUIStore } from '@/store/ui.store';
 import { useThemeStore } from '@/store/theme.store';
 import { Avatar } from '@/components/common/Avatar';
 import { BrandMark } from '@/components/common/BrandMark';
+import {
+  CloseIcon,
+  MoonIcon,
+  SettingsIcon,
+  SignOutIcon,
+  SunIcon,
+} from '@/components/common/icons';
+import { MORE_SHEET_BACKGROUND_SELECTORS } from '@/lib/backgroundInert';
+import { useDialog } from '@/hooks/useDialog';
 import './Sidebar.css';
 
 const TRIP_NAV_ITEMS = [
@@ -18,72 +26,6 @@ const TRIP_NAV_ITEMS = [
   { label: 'Ledger', path: 'ledger', end: true },
 ];
 
-const FOCUSABLE_SELECTOR = [
-  'a[href]',
-  'button:not([disabled])',
-  'input:not([disabled])',
-  'select:not([disabled])',
-  'textarea:not([disabled])',
-  '[tabindex]:not([tabindex="-1"])',
-].join(',');
-
-function IconBase({ children, ...props }: SVGProps<SVGSVGElement>) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="18"
-      height="18"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      focusable="false"
-      {...props}
-    >
-      {children}
-    </svg>
-  );
-}
-
-function SunIcon() {
-  return (
-    <IconBase>
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
-    </IconBase>
-  );
-}
-
-function MoonIcon() {
-  return (
-    <IconBase>
-      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" />
-    </IconBase>
-  );
-}
-
-function SettingsIcon() {
-  return (
-    <IconBase>
-      <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
-      <circle cx="16" cy="7" r="2" />
-      <circle cx="8" cy="17" r="2" />
-    </IconBase>
-  );
-}
-
-function SignOutIcon() {
-  return (
-    <IconBase>
-      <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-      <polyline points="16 17 21 12 16 7" />
-      <line x1="21" y1="12" x2="9" y2="12" />
-    </IconBase>
-  );
-}
-
 export function Sidebar() {
   const { tripId } = useParams<{ tripId: string }>();
   const location = useLocation();
@@ -92,84 +34,30 @@ export function Sidebar() {
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
   const setNewTripModalOpen = useUIStore((s) => s.setNewTripModalOpen);
-  const theme = useThemeStore((s) => s.theme);
+  const resolvedTheme = useThemeStore((s) => s.resolvedTheme);
   const toggleTheme = useThemeStore((s) => s.toggleTheme);
 
   const [moreOpen, setMoreOpen] = useState(false);
   const moreButtonRef = useRef<HTMLButtonElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const sheetRef = useRef<HTMLDivElement>(null);
-  const wasMoreOpenRef = useRef(false);
 
-  const themeToggleLabel =
-    theme === 'dark'
-      ? 'Switch to Paper & Copper (light theme)'
-      : 'Switch to Night Teal (dark theme)';
+  const isDark = resolvedTheme === 'dark';
+  const themeToggleLabel = isDark
+    ? 'Switch to Paper & Copper (light theme)'
+    : 'Switch to Night Teal (dark theme)';
+
+  const { panelRef: sheetRef, overlayHandlers } = useDialog({
+    open: moreOpen,
+    onClose: () => setMoreOpen(false),
+    inertSelectors: MORE_SHEET_BACKGROUND_SELECTORS,
+    initialFocusRef: closeButtonRef,
+    returnFocusRef: moreButtonRef,
+  });
 
   // Close the mobile sheet whenever navigation happens.
   useEffect(() => {
     setMoreOpen(false);
   }, [location.pathname]);
-
-  // Move focus into the sheet on open, and restore it to the trigger on close.
-  useEffect(() => {
-    if (moreOpen) {
-      wasMoreOpenRef.current = true;
-      closeButtonRef.current?.focus();
-      return;
-    }
-    if (wasMoreOpenRef.current) {
-      wasMoreOpenRef.current = false;
-      moreButtonRef.current?.focus();
-    }
-  }, [moreOpen]);
-
-  // Lock body scroll and handle Escape / focus trapping while the sheet is open.
-  useEffect(() => {
-    if (!moreOpen) return;
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        setMoreOpen(false);
-        return;
-      }
-      if (event.key !== 'Tab') return;
-
-      const sheet = sheetRef.current;
-      if (!sheet) return;
-      const focusables = Array.from(
-        sheet.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-      );
-      if (focusables.length === 0) return;
-
-      const first = focusables[0]!;
-      const last = focusables[focusables.length - 1]!;
-      const active = document.activeElement;
-
-      if (!sheet.contains(active)) {
-        event.preventDefault();
-        first.focus();
-        return;
-      }
-      if (event.shiftKey && active === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && active === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [moreOpen]);
 
   const handleLogout = async () => {
     const refreshToken = useAuthStore.getState().refreshToken;
@@ -297,7 +185,7 @@ export function Sidebar() {
               aria-label={themeToggleLabel}
               title={themeToggleLabel}
             >
-              {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
+              {isDark ? <SunIcon /> : <MoonIcon />}
             </button>
             <NavLink
               to="/settings"
@@ -396,7 +284,7 @@ export function Sidebar() {
           <div
             className="more-backdrop backdrop-enter"
             aria-hidden="true"
-            onClick={() => setMoreOpen(false)}
+            {...overlayHandlers}
           />
           <div
             ref={sheetRef}
@@ -421,7 +309,9 @@ export function Sidebar() {
                 onClick={() => setMoreOpen(false)}
                 aria-label="Close menu"
               >
-                <span aria-hidden="true">✕</span>
+                <span aria-hidden="true">
+                  <CloseIcon size={18} />
+                </span>
               </button>
             </div>
 
@@ -480,9 +370,9 @@ export function Sidebar() {
                 onClick={toggleTheme}
                 aria-label={themeToggleLabel}
               >
-                {theme === 'dark' ? <SunIcon /> : <MoonIcon />}
+                {isDark ? <SunIcon /> : <MoonIcon />}
                 <span>
-                  {theme === 'dark'
+                  {isDark
                     ? 'Switch to Paper & Copper'
                     : 'Switch to Night Teal'}
                 </span>
