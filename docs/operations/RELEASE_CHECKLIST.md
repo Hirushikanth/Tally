@@ -21,13 +21,14 @@ accepted trade-offs).
 
 ## Release checklist — v1.1.0
 
-> **Status for the v1.1.0 release:** **Not yet released.** Re-baselined to
-> v1.1.0 on 2026-12-16 from `main` at `45bfe53` (merge of PR #31,
-> `feat/v1.1-phase1-remediation`). Nothing below is checked until verified
-> against the v1.1.0 build and the deployed live stack. In particular, live
-> deployment, the production Neon role/grant check (`\du`/`\dp`), the backup
-> restore drill, and live manual browser QA have **not** been performed for
-> v1.1.0.
+> **Status for the v1.1.0 release:** **Not yet tagged.** Re-baselined to
+> v1.1.0 on 2026-12-16; the Phase 1 remediation merge `45bfe53` (PR #31,
+> `feat/v1.1-phase1-remediation`) landed on `Dev`, not `main` (`main` was still
+> at v1.0.0-era `74f96f4`). The v1.1.0 release merged `Dev` → `main` as
+> `ba149df` (PR #37, deployed 2026-12-17) and the refund advisory-lock hotfix
+> landed on `main` as `ebffdc7` (PR #39). Nothing below is checked until
+> sign-off is recorded with evidence against the v1.1.0 build and the deployed
+> live stack; do not pre-check.
 
 ## 1. Configuration & secrets
 
