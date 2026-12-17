@@ -1,13 +1,22 @@
-import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ToastContainer } from '@/components/layout/ToastContainer';
-import { useUIStore } from '@/store/ui.store';
+import { TOAST_DURATION_MS, useUIStore } from '@/store/ui.store';
 
-function renderWithToasts(toasts: Array<{ id: string; message: string; type: 'success' | 'error' | 'info' }>) {
+function renderWithToasts(
+  toasts: Array<{ id: string; message: string; type: 'success' | 'error' | 'info' }>,
+) {
   useUIStore.setState({ toasts });
   return render(<ToastContainer />);
 }
+
+afterEach(() => {
+  for (const toast of useUIStore.getState().toasts) {
+    useUIStore.getState().removeToast(toast.id);
+  }
+  vi.useRealTimers();
+});
 
 describe('ToastContainer', () => {
   it('renders nothing when there are no toasts', () => {
@@ -15,27 +24,81 @@ describe('ToastContainer', () => {
     expect(document.querySelector('.toast-container')).toBeEmptyDOMElement();
   });
 
-  it('renders each toast with its message in a live region', () => {
+  it('announces success/info politely and errors as alerts', () => {
     renderWithToasts([
       { id: '1', message: 'Trip created', type: 'success' },
       { id: '2', message: 'Something broke', type: 'error' },
     ]);
-    expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite');
-    expect(screen.getByText('Trip created')).toBeInTheDocument();
-    expect(screen.getByText('Something broke')).toBeInTheDocument();
+    expect(document.querySelector('.toast-container')).not.toHaveAttribute('role');
+    expect(screen.getByText('Trip created').closest('.toast')).toHaveAttribute(
+      'role',
+      'status',
+    );
+    expect(screen.getByText('Something broke').closest('.toast')).toHaveAttribute(
+      'role',
+      'alert',
+    );
   });
 
   it('applies the toast type class', () => {
     renderWithToasts([{ id: '1', message: 'Broke', type: 'error' }]);
-    expect(screen.getByText('Broke').className).toContain('toast');
-    expect(screen.getByText('Broke').className).toContain('error');
+    const toast = screen.getByText('Broke').closest('.toast');
+    expect(toast?.className).toContain('toast');
+    expect(toast?.className).toContain('error');
   });
 
-  it('removes a toast when clicked', async () => {
+  it('removes a toast when its body is clicked', async () => {
     const user = userEvent.setup();
     renderWithToasts([{ id: '1', message: 'Dismiss me', type: 'info' }]);
     await user.click(screen.getByText('Dismiss me'));
     expect(useUIStore.getState().toasts).toEqual([]);
     expect(screen.queryByText('Dismiss me')).not.toBeInTheDocument();
+  });
+
+  it('offers an explicit dismiss button with an accessible name', async () => {
+    const user = userEvent.setup();
+    renderWithToasts([{ id: '1', message: 'Dismiss me', type: 'info' }]);
+    await user.click(
+      screen.getByRole('button', { name: 'Dismiss notification: Dismiss me' }),
+    );
+    expect(useUIStore.getState().toasts).toEqual([]);
+  });
+
+  it('pauses the auto-dismiss timer while hovered and resumes on leave', () => {
+    vi.useFakeTimers();
+    render(<ToastContainer />);
+    act(() => {
+      useUIStore.getState().addToast({ message: 'Error text', type: 'error' });
+    });
+    const toast = screen.getByText('Error text').closest('.toast')!;
+
+    fireEvent.mouseEnter(toast);
+    act(() => vi.advanceTimersByTime(TOAST_DURATION_MS.error + 1000));
+    expect(screen.getByText('Error text')).toBeInTheDocument();
+
+    fireEvent.mouseLeave(toast);
+    act(() => vi.advanceTimersByTime(TOAST_DURATION_MS.error - 1));
+    expect(screen.getByText('Error text')).toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.queryByText('Error text')).not.toBeInTheDocument();
+  });
+
+  it('pauses the auto-dismiss timer while the dismiss button has focus', () => {
+    vi.useFakeTimers();
+    render(<ToastContainer />);
+    act(() => {
+      useUIStore.getState().addToast({ message: 'Read me', type: 'error' });
+    });
+    const dismiss = screen.getByRole('button', {
+      name: 'Dismiss notification: Read me',
+    });
+
+    fireEvent.focus(dismiss);
+    act(() => vi.advanceTimersByTime(TOAST_DURATION_MS.error + 1000));
+    expect(screen.getByText('Read me')).toBeInTheDocument();
+
+    fireEvent.blur(dismiss);
+    act(() => vi.advanceTimersByTime(TOAST_DURATION_MS.error));
+    expect(screen.queryByText('Read me')).not.toBeInTheDocument();
   });
 });

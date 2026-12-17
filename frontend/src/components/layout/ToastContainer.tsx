@@ -3,22 +3,42 @@ import { useUIStore } from '@/store/ui.store';
 export function ToastContainer() {
   const toasts = useUIStore((s) => s.toasts);
   const removeToast = useUIStore((s) => s.removeToast);
+  const pauseToast = useUIStore((s) => s.pauseToast);
+  const resumeToast = useUIStore((s) => s.resumeToast);
 
   return (
-    <div className="toast-container" role="status" aria-live="polite">
-      {toasts.map((toast) => (
-        <button
-          key={toast.id}
-          type="button"
-          className={`toast ${toast.type} toast-enter`}
-          onClick={() => removeToast(toast.id)}
-        >
-          <span aria-hidden="true">
-            {toast.type === 'success' ? '✓' : toast.type === 'error' ? '✕' : 'ℹ'}
-          </span>
-          {toast.message}
-        </button>
-      ))}
+    <div className="toast-container">
+      {toasts.map((toast) => {
+        const isError = toast.type === 'error';
+        return (
+          <div
+            key={toast.id}
+            className={`toast ${toast.type} toast-enter`}
+            role={isError ? 'alert' : 'status'}
+            onClick={() => removeToast(toast.id)}
+            onMouseEnter={() => pauseToast(toast.id)}
+            onMouseLeave={() => resumeToast(toast.id)}
+            onFocus={() => pauseToast(toast.id)}
+            onBlur={() => resumeToast(toast.id)}
+          >
+            <span aria-hidden="true">
+              {toast.type === 'success' ? '✓' : isError ? '✕' : 'ℹ'}
+            </span>
+            <span className="toast-message">{toast.message}</span>
+            <button
+              type="button"
+              className="toast-dismiss"
+              aria-label={`Dismiss notification: ${toast.message}`}
+              onClick={(event) => {
+                event.stopPropagation();
+                removeToast(toast.id);
+              }}
+            >
+              <span aria-hidden="true">✕</span>
+            </button>
+          </div>
+        );
+      })}
     </div>
   );
 }

@@ -980,7 +980,8 @@ textarea {
   color: var(--bg);
   border: 1px solid transparent;
   border-radius: var(--radius-full);
-  padding: 12px 20px;
+  padding: 6px 6px 6px 18px;
+  min-height: 48px;
   font-family: var(--font-sans);
   font-size: 14px;
   font-weight: 500;
@@ -991,6 +992,35 @@ textarea {
   box-shadow: var(--sh);
   pointer-events: auto;
   cursor: pointer;
+}
+
+.toast-message {
+  min-width: 0;
+  padding: 6px 0;
+  overflow-wrap: anywhere;
+}
+
+.toast-dismiss {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-full);
+  color: inherit;
+  font-size: 12px;
+  line-height: 1;
+  opacity: 0.75;
+  transition: opacity var(--transition-fast);
+}
+
+.toast-dismiss:hover {
+  opacity: 1;
+}
+
+.toast-dismiss:focus-visible {
+  outline-color: var(--bg);
 }
 
 .toast.success {
