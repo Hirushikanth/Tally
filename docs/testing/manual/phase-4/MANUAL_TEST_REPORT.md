@@ -164,4 +164,25 @@ progress.
 
 ## Re-test log
 
-*(append dated entries here; do not overwrite earlier results)*
+### 2026-12-17 — WP2 fixes (branch `feat/phase4-frontend-finish`, code `41bbbcc`)
+
+Re-ran the failing automated cases in Playwright Chromium + axe-core, plus the
+full gates under Node 24: `pnpm lint` pass; frontend **46 files / 289 tests**
+pass; coverage **94.8% stmts / 90.7% branch / 95.77% funcs / 96.86% lines**
+(thresholds: statements 40, functions 40, lines 40, branches 30);
+build pass; bundle **536 kB raw / 103.4 kB gzip** (within budget).
+
+| ID | Re-test result | Evidence |
+|---|---|---|
+| KB-01 | **PASS** | On `/trips` first Tab focuses `.skip-link`, visible at `top: 12px` after transition; Enter moves focus to `main#main-content` (`tabindex="-1"`). |
+| KB-05 | **PASS** | Event details → Refund → Escape: focus returns to the originating `View details for Phase 4 hotel` row button (connected), not `<body>`, in both themes; covered by `ExpensesPage.test.tsx` and `Modal.test.tsx`. |
+| KB-10 | **PASS** | Error toast is a `role="alert"` div (container has no live role); hovered error toast remains after 4.5 s (paused) and resumes; explicit `Dismiss notification: …` button removes it; timers 4 s success/info, 8 s error covered by `ui.store.test.ts` and `ToastContainer.test.tsx`. |
+| KB-11 | **PASS** | Navigating from a sidebar trip chip moves focus to the new `<main id="main-content">` landmark (or the page `<h1>` when rendered); title and heading update; covered by `AppShell.test.tsx`. |
+| KB-12 | **PASS** | Drag-select starting in the Description input and releasing on the overlay leaves the dialog open (`dialog count 1`); normal overlay click closes; body computed overflow is `hidden` while open and scroll is restored on close; covered by `Modal.test.tsx`. |
+| VC-01 | **PASS** | Full real-browser axe re-run (14 read/auth views + 11 dialog/sheet states, light + dark) — **0 violations**: previously failing Ledger member-chip and Add-expense selected-chip avatars now pass after the opaque `--avatar-bg` token (`2.64:1`/`3.96:1` failures gone). |
+| VC-11 | **PASS** | `/favicon.svg` now serves the BrandMark copper/teal/zero geometry with dark-media colours; `theme-color` light `#fcf6ee` and dark `#0a0f14` meta entries present. |
+
+Additional verification: `viewport-fit=cover` now present on the viewport meta
+and safe-area insets applied to `.app-main` (top/left/right/bottom) and the
+mobile bottom nav (left/right/bottom). F-09 device/landscape check remains
+pending a notched-device review (maintainer).

@@ -37,6 +37,7 @@ reports as written; note later status changes in the phase `README.md`.
 |---|---|---|
 | v1.1 Phase 1 remediation (P1.1–P1.3) | PASS locally on 2026-12-16; fixes merged via PR #31 (`45bfe53`) | [manual/phase-1](manual/phase-1/README.md) |
 | v1.1 Phase 3 product surface | PASS on 2026-12-17 — 19/19 after modal portal fix; initial 12 pass / 7 fail from pre-existing modal-overlay clipping (build `feat/phase3-product-surface` @ `2eb0dab` + working-tree fix) | [manual/phase-3](manual/phase-3/README.md) |
+| Phase 4 frontend finish | In progress 2026-12-17 — automated audit + WP2 fixes and re-test complete; maintainer screen-reader/device cases pending | [manual/phase-4](manual/phase-4/README.md) |
 
 ## Related docs
 

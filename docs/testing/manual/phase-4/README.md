@@ -10,9 +10,15 @@ database — never a shared, staging, or production database.
 
 - **Plan:** created 2026-12-17 (WP1).
 - **Execution:** automated browser/axe/keyboard/responsive audit complete
-  2026-12-17 — 5 failing keyboard cases (KB-01, KB-05, KB-10, KB-11, KB-12),
-  one new serious contrast defect (F-16), F-15 PASS; fixes queued in WP2.
-  Maintainer screen-reader, real-device and real-phone cases remain pending.
+  2026-12-17 — initial audit found 5 failing keyboard cases (KB-01, KB-05,
+  KB-10, KB-11, KB-12), one new serious contrast defect (F-16), and branding
+  failure (F-01); F-15 PASS. WP2 fixed the failing items and re-tests now pass
+  (see re-test log). Maintainer screen-reader, real-device and real-phone cases
+  remain pending.
+- **WP2 re-test evidence:** frontend 46 files / 289 tests; coverage 94.8%
+  statements / 90.7% branches / 95.77% functions / 96.86% lines; bundle
+  536 kB raw / 103.4 kB gzip; real-browser axe 0 violations across 14 views +
+  11 dialog/sheet states in both themes.
 - **Build under test:** `feat/phase4-frontend-finish` (branched from `Dev` at
   `5db76a2`).
 - **Automated baseline (Node 24):** frontend 41 files / 271 tests, lint,

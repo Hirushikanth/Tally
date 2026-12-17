@@ -23,15 +23,15 @@ remain pending. WP2 fixes queued.
 
 | Priority | Finding | Related case | Owner | Status |
 |---|---|---|---|---|
-| P1 Must | **F-16** avatar contrast inside selected/active chips (new) | VC-01 | WP2 | queued |
-| P1 Must | F-01 favicon/template asset/theme-color | VC-11 | WP2 | queued |
-| P1 Must | F-02 currency-blind chart copy | BalanceChart | WP2 | queued |
-| P1 Must | F-03 dead CSS classes | — | WP2 | queued |
-| P1 Must | F-07 skip-link target + route-change focus | KB-01, KB-11 | WP2 | queued |
-| P1 Must | F-09 `viewport-fit=cover` + safe areas | VC-08, VC-09 | WP2 | queued |
-| P1 Must | F-04 toast error role/duration/pause | KB-10 | WP2 | queued |
-| P1 Must | F-06 chained-modal focus restore (confirmed) | KB-05 | WP2 | queued |
-| P1 Must | F-05 minimal: drag-safe overlay close + scroll lock | KB-12 | WP2 | queued |
+| P1 Must | **F-16** avatar contrast inside selected/active chips (new) | VC-01 | WP2 | **fixed + re-tested** (`d764202`) |
+| P1 Must | F-01 favicon/template asset/theme-color | VC-11 | WP2 | **fixed + re-tested** (`83162a4`) |
+| P1 Must | F-02 currency-blind chart copy | BalanceChart | WP2 | **fixed** (`ce60e49`) |
+| P1 Must | F-03 dead CSS classes | — | WP2 | **fixed** (`8d06373`) |
+| P1 Must | F-07 skip-link target + route-change focus | KB-01, KB-11 | WP2 | **fixed + re-tested** (`6b3c5df`) |
+| P1 Must | F-09 `viewport-fit=cover` + safe areas | VC-08, VC-09 | WP2 | **fixed** (`af20df7`); notched-device check pending |
+| P1 Must | F-04 toast error role/duration/pause | KB-10 | WP2 | **fixed + re-tested** (`cd9c5b9`) |
+| P1 Must | F-06 chained-modal focus restore (confirmed) | KB-05 | WP2 | **fixed + re-tested** (`bdc913f`) |
+| P1 Must | F-05 minimal: drag-safe overlay close + scroll lock | KB-12 | WP2 | **fixed + re-tested** (`41bbbcc`) |
 | P1 Verified | F-15 reduced-motion chart | VC-05 | — | PASS |
 | P2 Should | F-05 full shared dialog hook + inert | KB-03/04/12 | WP3 | pending |
 | P2 Should | F-08 icons/StateMessage + F-13 inline styles | VC-04/11 | WP3 | pending |
