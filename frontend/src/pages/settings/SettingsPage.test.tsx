@@ -1,11 +1,16 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi, beforeEach } from 'vitest';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { SettingsPage } from '@/pages/settings/SettingsPage';
 import { authApi } from '@/api/auth';
 import { useAuthStore } from '@/store/auth.store';
-import { THEME_STORAGE_KEY, applyTheme, useThemeStore } from '@/store/theme.store';
+import {
+  THEME_STORAGE_KEY,
+  applyTheme,
+  initTheme,
+  useThemeStore,
+} from '@/store/theme.store';
 import { createTestQueryClient } from '@/test/testUtils';
 import { mockAuthResponse } from '@/test/fixtures';
 import { SECURITY_QUESTIONS } from '@/pages/auth/securityQuestions';
@@ -36,7 +41,52 @@ const CURRENT_QUESTIONS = [
   { id: 'q2', question: 'In which city were you born?' },
 ];
 
+type ChangeListener = (event: MediaQueryListEvent) => void;
+
+let osDark = false;
+const osListeners = new Set<ChangeListener>();
+let detachTheme: (() => void) | null = null;
+
+function mockMatchMedia(matchesDark: boolean) {
+  osDark = matchesDark;
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    writable: true,
+    value: (query: string) => ({
+      get matches() {
+        return osDark && query.includes('dark');
+      },
+      media: query,
+      onchange: null,
+      addEventListener: (type: string, listener: ChangeListener) => {
+        if (type === 'change') osListeners.add(listener);
+      },
+      removeEventListener: (type: string, listener: ChangeListener) => {
+        if (type === 'change') osListeners.delete(listener);
+      },
+      dispatchEvent: () => false,
+    }),
+  });
+}
+
+function setOsDark(matchesDark: boolean) {
+  osDark = matchesDark;
+  for (const listener of [...osListeners]) {
+    listener({
+      matches: matchesDark,
+      media: '(prefers-color-scheme: dark)',
+    } as MediaQueryListEvent);
+  }
+}
+
+const themeColor = () =>
+  document.querySelector('meta[name="theme-color"]')?.getAttribute('content');
+
 beforeEach(() => {
+  detachTheme?.();
+  detachTheme = null;
+  osListeners.clear();
+  mockMatchMedia(false);
   mockedGetSecurityQuestions.mockReset();
   mockedUpdateSecurityQuestions.mockReset();
   mockedChangePassword.mockReset();
@@ -48,8 +98,13 @@ beforeEach(() => {
     isAuthenticated: true,
   });
   window.localStorage.removeItem(THEME_STORAGE_KEY);
-  useThemeStore.setState({ theme: 'light' });
+  useThemeStore.setState({ theme: 'light', resolvedTheme: 'light' });
   applyTheme('light');
+});
+
+afterEach(() => {
+  detachTheme?.();
+  detachTheme = null;
 });
 
 function renderSettingsPage() {
@@ -67,21 +122,67 @@ describe('SettingsPage', () => {
 
     const paper = screen.getByRole('button', { name: /Paper & Copper/ });
     const night = screen.getByRole('button', { name: /Night Teal/ });
+    const system = screen.getByRole('button', { name: /System/ });
 
     expect(paper).toHaveAttribute('aria-pressed', 'true');
     expect(night).toHaveAttribute('aria-pressed', 'false');
+    expect(system).toHaveAttribute('aria-pressed', 'false');
 
     await user.click(night);
     expect(night).toHaveAttribute('aria-pressed', 'true');
     expect(paper).toHaveAttribute('aria-pressed', 'false');
     expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(themeColor()).toBe('#0a0f14');
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
 
     await user.click(paper);
     expect(paper).toHaveAttribute('aria-pressed', 'true');
     expect(night).toHaveAttribute('aria-pressed', 'false');
     expect(document.documentElement.dataset.theme).toBe('light');
+    expect(themeColor()).toBe('#fcf6ee');
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
+  });
+
+  it('selects System, follows OS changes live, and switches back to explicit', async () => {
+    detachTheme = initTheme();
+    const user = userEvent.setup();
+    renderSettingsPage();
+
+    const paper = screen.getByRole('button', { name: /Paper & Copper/ });
+    const night = screen.getByRole('button', { name: /Night Teal/ });
+    const system = screen.getByRole('button', { name: /System/ });
+    const status = screen.getByRole('status');
+
+    expect(system).toHaveTextContent('Follows your device setting');
+    expect(status).toHaveTextContent('Currently using Paper & Copper');
+
+    await user.click(system);
+    expect(system).toHaveAttribute('aria-pressed', 'true');
+    expect(paper).toHaveAttribute('aria-pressed', 'false');
+    expect(night).toHaveAttribute('aria-pressed', 'false');
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(themeColor()).toBe('#fcf6ee');
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('system');
+
+    act(() => setOsDark(true));
+    expect(system).toHaveAttribute('aria-pressed', 'true');
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(document.documentElement.style.colorScheme).toBe('dark');
+    expect(themeColor()).toBe('#0a0f14');
+    expect(status).toHaveTextContent('Currently using Night Teal');
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('system');
+
+    await user.click(paper);
+    expect(paper).toHaveAttribute('aria-pressed', 'true');
+    expect(system).toHaveAttribute('aria-pressed', 'false');
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(status).toHaveTextContent('Currently using Paper & Copper');
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
+
+    await user.click(system);
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(status).toHaveTextContent('Currently using Night Teal');
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('system');
   });
 
   it('renders both sections and the current security questions', async () => {

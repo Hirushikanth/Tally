@@ -8,6 +8,8 @@ import { PrismaService } from '../common/prisma/prisma.service';
 import { resolvePagination, paginate } from '../common/pagination/paginate';
 import { PaginationQueryDto } from '../common/pagination/pagination.dto';
 import { EventsRepository } from './events.repository';
+import { attachRefundedTotals, EVENT_PAYLOAD_INCLUDE } from './event-payload';
+import { assertTripWritable } from '../trips/trip-writable';
 import {
   computeSharedExpensePostings,
   computeLoanPostings,
@@ -23,6 +25,11 @@ import {
   CreateRefundDto,
   CreateAdjustmentDto,
 } from './dto/events.dto';
+
+export const REFUNDABLE_SOURCE_TYPES: readonly BusinessEventType[] = [
+  BusinessEventType.SHARED_EXPENSE,
+  BusinessEventType.LOAN,
+];
 
 @Injectable()
 export class EventsService {
@@ -53,6 +60,8 @@ export class EventsService {
     createdByUserId: string,
     dto: CreateSharedExpenseDto,
   ) {
+    await assertTripWritable(this.prisma, tripId);
+
     // Collect member IDs from payers and split payload for membership validation
     const payerMemberIds = dto.payers.map((p) => p.memberId);
     let participantMemberIds: string[] = [];
@@ -108,6 +117,8 @@ export class EventsService {
     createdByUserId: string,
     dto: CreateLoanDto,
   ) {
+    await assertTripWritable(this.prisma, tripId);
+
     await this.validateMembersInTrip(tripId, [
       dto.lenderMemberId,
       dto.borrowerMemberId,
@@ -141,6 +152,8 @@ export class EventsService {
     createdByUserId: string,
     dto: CreateCashMovementDto,
   ) {
+    await assertTripWritable(this.prisma, tripId);
+
     await this.validateMembersInTrip(tripId, [
       dto.cashPayerMemberId,
       dto.cashReceiverMemberId,
@@ -174,12 +187,20 @@ export class EventsService {
     createdByUserId: string,
     dto: CreateRefundDto,
   ) {
+    await assertTripWritable(this.prisma, tripId);
+
     const originalEvent =
       await this.eventsRepository.findOriginalEventForRefund(dto.refundOfId);
 
     if (!originalEvent || originalEvent.tripId !== tripId) {
       throw new NotFoundException(
         `Original business event ${dto.refundOfId} not found in this trip`,
+      );
+    }
+
+    if (!REFUNDABLE_SOURCE_TYPES.includes(originalEvent.type)) {
+      throw new BadRequestException(
+        'Refunds are only allowed for SHARED_EXPENSE or LOAN events',
       );
     }
 
@@ -191,6 +212,15 @@ export class EventsService {
         amount: p.amount,
       })),
     });
+
+    const refundedTotal = await this.eventsRepository.getRefundedTotal(
+      dto.refundOfId,
+    );
+    if (refundedTotal + dto.refundAmount > originalEvent.amount) {
+      throw new BadRequestException(
+        `Cumulative refunds cannot exceed the original event amount (${originalEvent.amount})`,
+      );
+    }
 
     return this.eventsRepository.saveEvent({
       tripId,
@@ -215,18 +245,24 @@ export class EventsService {
     createdByUserId: string,
     dto: CreateAdjustmentDto,
   ) {
+    await assertTripWritable(this.prisma, tripId);
+
     const postingMemberIds = dto.postings.map((p) => p.memberId);
     await this.validateMembersInTrip(tripId, postingMemberIds);
 
     const postings = computeAdjustmentPostings({
       postings: dto.postings,
     });
+    const derivedAmount = postings.reduce(
+      (total, posting) => (posting.amount > 0 ? total + posting.amount : total),
+      0,
+    );
 
     return this.eventsRepository.saveEvent({
       tripId,
       type: BusinessEventType.ADJUSTMENT,
       metadata: {
-        amount: dto.amount,
+        amount: derivedAmount,
         createdById: createdByUserId,
         notes: dto.notes,
         category: dto.category,
@@ -247,50 +283,35 @@ export class EventsService {
       this.prisma.businessEvent.count({ where: { tripId } }),
       this.prisma.businessEvent.findMany({
         where: { tripId },
-        include: {
-          postings: {
-            include: {
-              member: {
-                include: {
-                  user: { select: { id: true, name: true, email: true } },
-                },
-              },
-            },
-          },
-          createdBy: { select: { id: true, name: true, email: true } },
-          refundOf: { select: { id: true, type: true, amount: true } },
-        },
-        orderBy: { createdAt: 'desc' },
+        include: EVENT_PAYLOAD_INCLUDE,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         skip,
         take: pageSize,
       }),
     ]);
 
-    return paginate(items, total, page, pageSize);
+    const itemsWithRefundedTotals = await attachRefundedTotals(
+      this.prisma,
+      items,
+    );
+
+    return paginate(itemsWithRefundedTotals, total, page, pageSize);
   }
 
   async findEventById(tripId: string, eventId: string) {
     const event = await this.prisma.businessEvent.findFirst({
       where: { id: eventId, tripId },
-      include: {
-        postings: {
-          include: {
-            member: {
-              include: {
-                user: { select: { id: true, name: true, email: true } },
-              },
-            },
-          },
-        },
-        createdBy: { select: { id: true, name: true, email: true } },
-        refundOf: { select: { id: true, type: true, amount: true } },
-      },
+      include: EVENT_PAYLOAD_INCLUDE,
     });
 
     if (!event) {
       throw new NotFoundException(`Event ${eventId} not found in this trip`);
     }
 
-    return event;
+    const refundedTotal = await this.eventsRepository.getRefundedTotal(
+      event.id,
+    );
+
+    return { ...event, refundedTotal };
   }
 }

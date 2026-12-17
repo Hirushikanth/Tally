@@ -1,13 +1,4 @@
-import {
-  Controller,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Param,
-  Post,
-  Query,
-  UseGuards,
-} from '@nestjs/common';
+import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
 import { MemberRole } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RequireRole } from '../auth/roles.decorator';
@@ -46,13 +37,5 @@ export class LedgerController {
     @Query() query: PaginationQueryDto,
   ) {
     return this.ledgerService.getTripLedger(tripId, query);
-  }
-
-  /** POST /trips/:tripId/ledger/rebuild-snapshots — trigger snapshot cache rebuild (ADMIN only) */
-  @Post('rebuild-snapshots')
-  @HttpCode(HttpStatus.OK)
-  @RequireRole(MemberRole.ADMIN)
-  rebuildSnapshots(@Param('tripId') tripId: string) {
-    return this.ledgerService.rebuildBalanceSnapshots(tripId);
   }
 }

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -52,13 +52,31 @@ beforeEach(() => {
     isAuthenticated: true,
   });
   window.localStorage.removeItem(THEME_STORAGE_KEY);
-  useThemeStore.setState({ theme: 'light' });
+  useThemeStore.setState({ theme: 'light', resolvedTheme: 'light' });
   applyTheme('light');
   document.body.style.overflow = '';
 });
 
+function mockOsDark(matchesDark: boolean) {
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    writable: true,
+    value: vi.fn().mockImplementation((query: string) => ({
+      matches: matchesDark && query.includes('dark'),
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })),
+  });
+}
+
 afterEach(() => {
   document.body.style.overflow = '';
+  document
+    .querySelectorAll('.skip-link, .app-main, .toast-container')
+    .forEach((element) => element.remove());
 });
 
 function renderSidebar(path = '/trips/t1') {
@@ -207,12 +225,56 @@ describe('Sidebar navigation', () => {
     expect(moreButton).toHaveFocus();
     expect(moreButton).toHaveAttribute('aria-expanded', 'false');
 
-    // Backdrop click also closes.
+    // Backdrop click also closes, unless the drag started inside the sheet.
     await user.click(moreButton);
-    expect(screen.getByRole('dialog', { name: 'More' })).toBeInTheDocument();
+    const sheet = screen.getByRole('dialog', { name: 'More' });
+    expect(sheet).toBeInTheDocument();
     const backdrop = container.querySelector('.more-backdrop') as HTMLElement;
+    fireEvent.mouseDown(sheet);
+    fireEvent.click(backdrop);
+    expect(screen.getByRole('dialog', { name: 'More' })).toBeInTheDocument();
     await user.click(backdrop);
     expect(screen.queryByRole('dialog', { name: 'More' })).toBeNull();
+  });
+
+  it('makes background content inert while the More sheet is open and restores it on close', async () => {
+    const user = userEvent.setup();
+    const skip = document.createElement('a');
+    skip.className = 'skip-link';
+    skip.href = '#main-content';
+    skip.textContent = 'Skip to content';
+    const main = document.createElement('main');
+    main.className = 'app-main';
+    main.id = 'main-content';
+    const toasts = document.createElement('div');
+    toasts.className = 'toast-container';
+    document.body.append(skip, main, toasts);
+
+    renderSidebar('/trips/t1/expenses');
+    const rail = document.querySelector('.sidebar') as HTMLElement;
+    const bottomNav = document.querySelector('.bottom-nav') as HTMLElement;
+    expect(rail).not.toHaveAttribute('inert');
+    expect(bottomNav).not.toHaveAttribute('inert');
+
+    await user.click(screen.getByRole('button', { name: 'More' }));
+    const dialog = screen.getByRole('dialog', { name: 'More' });
+    expect(rail).toHaveAttribute('inert');
+    expect(bottomNav).toHaveAttribute('inert');
+    expect(skip).toHaveAttribute('inert');
+    expect(main).toHaveAttribute('inert');
+    expect(dialog).not.toHaveAttribute('inert');
+    expect(toasts).not.toHaveAttribute('inert');
+    expect(document.body.style.overflow).toBe('hidden');
+    expect(screen.getByRole('button', { name: 'Close menu' })).toHaveFocus();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog', { name: 'More' })).toBeNull();
+    expect(rail).not.toHaveAttribute('inert');
+    expect(bottomNav).not.toHaveAttribute('inert');
+    expect(skip).not.toHaveAttribute('inert');
+    expect(main).not.toHaveAttribute('inert');
+    expect(toasts).not.toHaveAttribute('inert');
+    expect(document.body.style.overflow).toBe('');
   });
 
   it('toggles the theme from the More sheet', async () => {
@@ -231,6 +293,46 @@ describe('Sidebar navigation', () => {
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
     expect(
       within(dialog).getByRole('button', {
+        name: 'Switch to Paper & Copper (light theme)',
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('toggles from System to the explicit opposite of the resolved theme', async () => {
+    const user = userEvent.setup();
+    mockOsDark(true);
+    useThemeStore.setState({ theme: 'system', resolvedTheme: 'dark' });
+    applyTheme('dark');
+    renderSidebar('/trips/t1');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Switch to Paper & Copper (light theme)',
+      }),
+    );
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('light');
+    expect(useThemeStore.getState().theme).toBe('light');
+    expect(
+      screen.getByRole('button', {
+        name: 'Switch to Night Teal (dark theme)',
+      }),
+    ).toBeInTheDocument();
+
+    mockOsDark(false);
+    useThemeStore.setState({ theme: 'system', resolvedTheme: 'light' });
+    applyTheme('light');
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Switch to Night Teal (dark theme)',
+      }),
+    );
+    expect(document.documentElement.dataset.theme).toBe('dark');
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark');
+    expect(useThemeStore.getState().theme).toBe('dark');
+    expect(
+      screen.getByRole('button', {
         name: 'Switch to Paper & Copper (light theme)',
       }),
     ).toBeInTheDocument();

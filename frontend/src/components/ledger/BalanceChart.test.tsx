@@ -134,7 +134,7 @@ describe('BalanceChart', () => {
     expect(screen.getByText('is owed')).toBeInTheDocument();
     expect(
       screen.getByText(
-        'The group nets to Rs 0. Every rupee owed is a rupee due.',
+        'The group nets to Rs 0. Every amount owed is matched by an amount due.',
       ),
     ).toBeInTheDocument();
     expect(

@@ -5,7 +5,14 @@ import {
 } from '@nestjs/common';
 import { MemberRole, TripStatus } from '@prisma/client';
 import { PrismaService } from '../common/prisma/prisma.service';
+import {
+  attachRefundedTotals,
+  EVENT_PAYLOAD_INCLUDE,
+} from '../events/event-payload';
 import { CreateTripDto } from './trips.dto';
+import { summarizeSpending } from './trip-summary';
+
+const SUMMARY_RECENT_EVENTS_LIMIT = 5;
 
 @Injectable()
 export class TripsService {
@@ -73,6 +80,43 @@ export class TripsService {
         _count: { select: { businessEvents: true } },
       },
     });
+  }
+
+  async getTripSummary(tripId: string) {
+    const [spendingEvents, recentEvents] = await Promise.all([
+      this.prisma.businessEvent.findMany({
+        where: { tripId },
+        select: {
+          id: true,
+          type: true,
+          amount: true,
+          category: true,
+          refundOfId: true,
+          refundOf: {
+            select: { id: true, type: true, amount: true, category: true },
+          },
+        },
+      }),
+      this.prisma.businessEvent.findMany({
+        where: { tripId },
+        include: EVENT_PAYLOAD_INCLUDE,
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        take: SUMMARY_RECENT_EVENTS_LIMIT,
+      }),
+    ]);
+
+    const { totalSpent, categories } = summarizeSpending(spendingEvents);
+    const recentEventsWithRefundedTotals = await attachRefundedTotals(
+      this.prisma,
+      recentEvents,
+    );
+
+    return {
+      tripId,
+      totalSpent,
+      categories,
+      recentEvents: recentEventsWithRefundedTotals,
+    };
   }
 
   async archiveTrip(tripId: string, userId: string) {

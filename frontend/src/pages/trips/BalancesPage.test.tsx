@@ -135,7 +135,7 @@ describe('BalancesPage', () => {
     ).toBeInTheDocument();
 
     const aliceLink = screen.getByRole('link', {
-      name: 'View ledger for Alice',
+      name: /View ledger for.*Alice/,
     });
     expect(aliceLink).toHaveAttribute(
       'href',
@@ -148,14 +148,14 @@ describe('BalancesPage', () => {
     expect(aliceLink).toHaveTextContent('+ Rs 500');
 
     const bobLink = screen.getByRole('link', {
-      name: 'View ledger for Bob',
+      name: /View ledger for.*Bob/,
     });
     expect(bobLink).toHaveAttribute('href', '/trips/t1/ledger?member=m2');
     expect(bobLink).toHaveTextContent('Owes');
     expect(bobLink).toHaveTextContent('− Rs 500');
 
     const carolLink = screen.getByRole('link', {
-      name: 'View ledger for Carol',
+      name: /View ledger for.*Carol/,
     });
     expect(carolLink).toHaveTextContent('Settled up');
     expect(carolLink).toHaveTextContent('Rs 0');
@@ -224,5 +224,33 @@ describe('BalancesPage', () => {
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(refetchTrip).toHaveBeenCalledOnce();
+  });
+
+  it('shows the read-only banner on archived trips and keeps balances and ledger links viewable', () => {
+    mockedUseTrip.mockReturnValue({
+      data: mockTrip({
+        id: 't1',
+        name: 'Kandy → Ella',
+        status: 'ARCHIVED',
+        members: MEMBERS,
+      }),
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    renderBalancesPage();
+
+    expect(
+      screen.getByText('This trip is archived and read-only'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Member positions' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Settle up' }),
+    ).toHaveAttribute('href', '/trips/t1/settle');
+    expect(
+      screen.getByRole('link', { name: /View ledger for.*Alice/ }),
+    ).toBeInTheDocument();
   });
 });

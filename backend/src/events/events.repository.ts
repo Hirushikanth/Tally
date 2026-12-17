@@ -86,4 +86,12 @@ export class EventsRepository {
       include: { postings: true },
     });
   }
+
+  async getRefundedTotal(refundOfId: string): Promise<number> {
+    const result = await this.prisma.businessEvent.aggregate({
+      where: { refundOfId, type: BusinessEventType.REFUND },
+      _sum: { amount: true },
+    });
+    return result._sum.amount ?? 0;
+  }
 }

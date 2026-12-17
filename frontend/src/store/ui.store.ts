@@ -27,17 +27,51 @@ interface UIState {
 
   // Toast notifications
   toasts: Toast[];
-  addToast: (toast: Omit<Toast, 'id'>) => void;
+  addToast: (toast: Omit<Toast, 'id'>) => string;
   removeToast: (id: string) => void;
+  pauseToast: (id: string) => void;
+  resumeToast: (id: string) => void;
 }
 
 export interface Toast {
   id: string;
   message: string;
-  type: 'success' | 'error' | 'info';
+  /** `slow` is the dismiss-only cold-start notice (no auto-dismiss). */
+  type: 'success' | 'error' | 'info' | 'slow';
 }
 
+/** Auto-dismiss durations: errors stay up long enough to read. */
+export const TOAST_DURATION_MS: Record<Exclude<Toast['type'], 'slow'>, number> =
+  {
+    success: 4000,
+    info: 4000,
+    error: 8000,
+  };
+
 let toastIdCounter = 0;
+
+interface ToastTimer {
+  handle: ReturnType<typeof setTimeout> | null;
+  startedAt: number;
+  remaining: number;
+}
+
+const toastTimers = new Map<string, ToastTimer>();
+
+function scheduleToast(id: string, remaining: number, remove: (id: string) => void) {
+  const handle = setTimeout(() => {
+    toastTimers.delete(id);
+    remove(id);
+  }, remaining);
+  toastTimers.set(id, { handle, startedAt: Date.now(), remaining });
+}
+
+function clearToastTimer(id: string) {
+  const timer = toastTimers.get(id);
+  if (!timer) return;
+  if (timer.handle !== null) clearTimeout(timer.handle);
+  toastTimers.delete(id);
+}
 
 export const useUIStore = create<UIState>((set, get) => ({
   activeTripId: null,
@@ -62,11 +96,28 @@ export const useUIStore = create<UIState>((set, get) => ({
   addToast: (toast) => {
     const id = String(++toastIdCounter);
     set({ toasts: [...get().toasts, { ...toast, id }] });
-    // Auto-remove after 4 seconds
-    setTimeout(() => {
-      get().removeToast(id);
-    }, 4000);
+    if (toast.type !== 'slow') {
+      scheduleToast(id, TOAST_DURATION_MS[toast.type], (toastId) =>
+        get().removeToast(toastId),
+      );
+    }
+    return id;
   },
-  removeToast: (id) =>
-    set({ toasts: get().toasts.filter((t) => t.id !== id) }),
+  removeToast: (id) => {
+    clearToastTimer(id);
+    set({ toasts: get().toasts.filter((t) => t.id !== id) });
+  },
+  pauseToast: (id) => {
+    const timer = toastTimers.get(id);
+    if (!timer || timer.handle === null) return;
+    clearTimeout(timer.handle);
+    const elapsed = Date.now() - timer.startedAt;
+    timer.remaining = Math.max(0, timer.remaining - elapsed);
+    timer.handle = null;
+  },
+  resumeToast: (id) => {
+    const timer = toastTimers.get(id);
+    if (!timer || timer.handle !== null) return;
+    scheduleToast(id, timer.remaining, (toastId) => get().removeToast(toastId));
+  },
 }));

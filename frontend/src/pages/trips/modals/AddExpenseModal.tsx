@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -7,6 +7,7 @@ import { useUIStore } from '@/store/ui.store';
 import { Button } from '@/components/common/Button';
 import { Modal } from '@/components/common/Modal';
 import { Avatar } from '@/components/common/Avatar';
+import { CheckIcon } from '@/components/common/icons';
 import { getApiErrorMessage } from '@/api/errors';
 import { currencySymbol, formatAmount } from '@/lib/utils';
 import type { SplitDto, SplitMethod, TripMember } from '@/api/types';
@@ -77,10 +78,28 @@ export function AddExpenseModal({
     register,
     handleSubmit,
     watch,
+    reset,
     formState: { errors, isSubmitting },
   } = useForm<FormData>({
     resolver: zodResolver(schema),
   });
+
+  // Reset all draft state each time the modal opens (false -> true), so drafts
+  // never leak across opens and newly added members start selected.
+  const wasOpenRef = useRef(false);
+  useEffect(() => {
+    const wasOpen = wasOpenRef.current;
+    wasOpenRef.current = open;
+    if (!open || wasOpen) return;
+
+    reset();
+    setPayerAmounts({ [currentMemberId]: '' });
+    setSplitMethod('EQUAL');
+    setParticipants(members.map((m) => m.id));
+    setPercentValues({});
+    setExactValues({});
+    setShareValues({});
+  }, [open, members, currentMemberId, reset]);
 
   const amountMajor = watch('amount');
   const amountMinor = parseMinor(amountMajor?.toString());
@@ -151,16 +170,18 @@ export function AddExpenseModal({
   };
 
   const buildSplit = (): { ok: boolean; error?: string; split?: SplitDto } => {
-    if (participants.length === 0) {
+    const validIds = new Set(members.map((m) => m.id));
+    const activeParticipants = participants.filter((id) => validIds.has(id));
+    if (activeParticipants.length === 0) {
       return { ok: false, error: 'Select at least one person to split with' };
     }
 
     if (splitMethod === 'EQUAL') {
-      return { ok: true, split: { method: 'EQUAL', participantIds: participants } };
+      return { ok: true, split: { method: 'EQUAL', participantIds: activeParticipants } };
     }
 
     if (splitMethod === 'PERCENTAGE') {
-      const shares = participants.map((id) => ({
+      const shares = activeParticipants.map((id) => ({
         memberId: id,
         percent: parseFloatSafe(percentValues[id]),
       }));
@@ -175,7 +196,7 @@ export function AddExpenseModal({
     }
 
     if (splitMethod === 'SHARES') {
-      const shares = participants.map((id) => ({
+      const shares = activeParticipants.map((id) => ({
         memberId: id,
         weight: parseFloatSafe(shareValues[id]),
       }));
@@ -186,7 +207,7 @@ export function AddExpenseModal({
     }
 
     // EXACT
-    const shares = participants.map((id) => ({
+    const shares = activeParticipants.map((id) => ({
       memberId: id,
       shareOwed: parseMinor(exactValues[id]),
     }));
@@ -297,12 +318,12 @@ export function AddExpenseModal({
               {...register('category')}
             >
               <option value="">Select category</option>
-              <option value="Food">🍽 Food</option>
-              <option value="Transport">🚕 Transport</option>
-              <option value="Stay">🏨 Stay</option>
-              <option value="Activities">🎯 Activities</option>
-              <option value="Shopping">🛒 Shopping</option>
-              <option value="Misc">📌 Misc</option>
+              <option value="Food">Food</option>
+              <option value="Transport">Transport</option>
+              <option value="Stay">Stay</option>
+              <option value="Activities">Activities</option>
+              <option value="Shopping">Shopping</option>
+              <option value="Misc">Misc</option>
             </select>
           </div>
 
@@ -329,7 +350,9 @@ export function AddExpenseModal({
                     >
                       <Avatar name={m.user.name} size="sm" />
                       <span>{m.user.name}</span>
-                      <span className="payer-check" aria-hidden="true">{isPayer ? '✓' : ''}</span>
+                      <span className="payer-check" aria-hidden="true">
+                        {isPayer && <CheckIcon size={14} />}
+                      </span>
                     </button>
                     <div className="amount-input-wrap payer-amount">
                       <span className="amount-prefix">{currencySymbol(currency)}</span>
@@ -355,7 +378,7 @@ export function AddExpenseModal({
                 }`}
               >
                 {unallocatedMinor === 0
-                  ? 'Payer amounts cover the full total ✓'
+                  ? 'Payer amounts cover the full total'
                   : unallocatedMinor > 0
                   ? `Unallocated: ${formatAmount(unallocatedMinor, currency)}`
                   : `Over by: ${formatAmount(-unallocatedMinor, currency)}`}
@@ -410,7 +433,9 @@ export function AddExpenseModal({
                     <Avatar name={m.user.name} size="sm" />
                     <span>{m.user.name.split(' ')[0]}</span>
                     {selected && (
-                      <span className="participant-check" aria-hidden="true">✓</span>
+                      <span className="participant-check" aria-hidden="true">
+                        <CheckIcon size={14} />
+                      </span>
                     )}
                   </button>
                 );

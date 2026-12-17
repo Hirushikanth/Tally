@@ -81,13 +81,15 @@ function splitLabel(
   currency: string,
 ): { method: string; subline: string } {
   switch (split.method) {
-    case 'EQUAL':
+    case 'EQUAL': {
+      const count = split.participantIds.length;
       return {
         method: 'Split equally',
-        subline: `${formatAmount(total / split.participantIds.length, currency)} each · ${
-          split.participantIds.length
-        } people`,
+        subline: `${formatAmount(total / count, currency)} each · ${count} ${
+          count === 1 ? 'person' : 'people'
+        }`,
       };
+    }
     case 'PERCENTAGE':
       return { method: 'Split by percentage', subline: '' };
     case 'EXACT':

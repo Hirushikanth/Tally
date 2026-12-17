@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { EventDetailsModal } from '@/components/events/EventDetailsModal';
@@ -38,13 +38,21 @@ const members = [
   mockMember({ id: 'm3', userId: 'u3', user: { id: 'u3', name: 'Carol', email: 'carol@example.com' } }),
 ];
 
-function renderModal(event: BusinessEvent | null) {
+function renderModal(
+  event: BusinessEvent | null,
+  props: {
+    canRefund?: boolean;
+    onRefund?: (event: BusinessEvent) => void;
+  } = {},
+) {
   return render(
     <EventDetailsModal
       open
       event={event}
       currency="LKR"
       members={members}
+      canRefund={props.canRefund}
+      onRefund={props.onRefund}
       onClose={() => {}}
     />,
   );
@@ -208,6 +216,121 @@ describe('EventDetailsModal', () => {
     const user = userEvent.setup();
     renderModal(makeSharedExpense());
     await user.click(screen.getByRole('button', { name: 'Close' }));
+  });
+
+  it('shows remaining refundable state and a Refund action for eligible events', async () => {
+    const user = userEvent.setup();
+    const onRefund = vi.fn();
+    const event = makeSharedExpense({ amount: 10000, refundedTotal: 4000 });
+    renderModal(event, { canRefund: true, onRefund });
+
+    expect(screen.getByText('Refunded so far')).toBeInTheDocument();
+    expect(screen.getByText('Still refundable')).toBeInTheDocument();
+    expect(screen.getAllByText('Rs 60').length).toBeGreaterThanOrEqual(1);
+
+    const refund = screen.getByRole('button', { name: 'Refund' });
+    await user.click(refund);
+    expect(onRefund).toHaveBeenCalledOnce();
+    expect(onRefund).toHaveBeenCalledWith(event);
+  });
+
+  it('offers refunds for eligible loans', async () => {
+    const user = userEvent.setup();
+    const onRefund = vi.fn();
+    const loan: BusinessEvent = {
+      id: 'e2',
+      tripId: 't1',
+      type: 'LOAN',
+      notes: 'Cash for entrance fee',
+      category: null,
+      amount: 5000,
+      createdById: 'u1',
+      createdAt: '2026-07-02T00:00:00.000Z',
+      refundOfId: null,
+      refundedTotal: 0,
+      metadata: { lenderMemberId: 'm2', borrowerMemberId: 'm3' },
+    };
+    renderModal(loan, { canRefund: true, onRefund });
+
+    await user.click(screen.getByRole('button', { name: 'Refund' }));
+    expect(onRefund).toHaveBeenCalledWith(loan);
+  });
+
+  it('shows Fully refunded with no action for a fully refunded event', () => {
+    renderModal(
+      makeSharedExpense({ amount: 10000, refundedTotal: 10000 }),
+      { canRefund: true, onRefund: vi.fn() },
+    );
+
+    expect(screen.getByRole('status')).toHaveTextContent('Fully refunded');
+    expect(screen.queryByRole('button', { name: 'Refund' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Still refundable')).not.toBeInTheDocument();
+  });
+
+  it('hides the Refund action when the member cannot refund (viewer or archived)', () => {
+    renderModal(
+      makeSharedExpense({ amount: 10000, refundedTotal: 0 }),
+      { canRefund: false, onRefund: vi.fn() },
+    );
+
+    expect(screen.getByText('Still refundable')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Refund' })).not.toBeInTheDocument();
+  });
+
+  it('does not show refund controls for ineligible event types', () => {
+    renderModal(
+      {
+        id: 'e3',
+        tripId: 't1',
+        type: 'SETTLEMENT',
+        notes: 'Bank transfer',
+        category: null,
+        amount: 3000,
+        createdById: 'u1',
+        createdAt: '2026-07-02T00:00:00.000Z',
+        refundOfId: null,
+        refundedTotal: 0,
+        metadata: { cashPayerMemberId: 'm3', cashReceiverMemberId: 'm1' },
+      },
+      { canRefund: true, onRefund: vi.fn() },
+    );
+
+    expect(screen.queryByText('Refunds')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Refund' })).not.toBeInTheDocument();
+  });
+
+  it('falls back to postings for adjustment detail when metadata allocations are absent', () => {
+    renderModal({
+      id: 'e6',
+      tripId: 't1',
+      type: 'ADJUSTMENT',
+      notes: 'Legacy correction',
+      category: null,
+      amount: 5000,
+      createdById: 'u1',
+      createdAt: '2026-07-02T00:00:00.000Z',
+      refundOfId: null,
+      postings: [
+        {
+          id: 'p1',
+          businessEventId: 'e6',
+          memberId: 'm1',
+          amount: 5000,
+          createdAt: '2026-07-02T00:00:00.000Z',
+        },
+        {
+          id: 'p2',
+          businessEventId: 'e6',
+          memberId: 'm2',
+          amount: -5000,
+          createdAt: '2026-07-02T00:00:00.000Z',
+        },
+      ],
+    });
+
+    expect(screen.getByText('+ Rs 50')).toBeInTheDocument();
+    expect(screen.getByText('− Rs 50')).toBeInTheDocument();
+    expect(screen.getByText('Details derived from the ledger.')).toBeInTheDocument();
   });
 });
 

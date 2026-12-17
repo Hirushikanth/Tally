@@ -7,7 +7,7 @@
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 16px;
+  gap: var(--space-4);
   flex-wrap: wrap;
   margin-bottom: 34px;
 }
@@ -25,7 +25,7 @@
 .expenses-sub {
   margin: 10px 0 0;
   color: var(--tx2);
-  font-size: 16px;
+  font-size: var(--text-md);
   line-height: 1.45;
 }
 
@@ -36,6 +36,10 @@
   gap: 10px;
 }
 
+.expenses-page > .archived-trip-banner {
+  margin-bottom: 22px;
+}
+
 .expenses-list {
   padding: 10px 26px;
   border-radius: var(--radius-card);
@@ -44,9 +48,37 @@
 
 .expenses-loading {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 60px 0;
+  flex-direction: column;
+}
+
+.expenses-row--skeleton {
+  cursor: default;
+  pointer-events: none;
+}
+
+.expenses-row.expenses-row--skeleton:hover {
+  background: none;
+}
+
+.expenses-skeleton-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-xs);
+}
+
+.expenses-skeleton-title {
+  width: 56%;
+  height: 14px;
+}
+
+.expenses-skeleton-meta {
+  width: 76%;
+  height: 11px;
+}
+
+.expenses-skeleton-amount {
+  width: 72px;
+  height: 14px;
 }
 
 .expenses-empty {
@@ -82,7 +114,11 @@
 .expenses-row:focus-visible {
   outline: 2px solid var(--owed);
   outline-offset: -2px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
+}
+
+.expenses-row > .sr-only {
+  pointer-events: none;
 }
 
 .expenses-dot {
@@ -98,7 +134,7 @@
 
 .expenses-row-title {
   display: block;
-  font-size: 15px;
+  font-size: var(--text-base);
   font-weight: 500;
   line-height: 1.35;
   color: var(--tx);
@@ -115,7 +151,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 2px 6px;
-  font-size: 13px;
+  font-size: var(--text-sm);
   line-height: 1.4;
   color: var(--tx3);
   overflow-wrap: anywhere;
@@ -129,7 +165,7 @@
   flex-shrink: 0;
   white-space: nowrap;
   text-align: right;
-  font-size: 14px;
+  font-size: var(--text-ui);
   color: var(--tx);
 }
 
@@ -154,7 +190,7 @@
 
 @media (max-width: 560px) {
   .expenses-list {
-    padding: 8px 16px;
+    padding: var(--space-2) var(--space-4);
   }
 
   .expenses-row {
@@ -166,6 +202,6 @@
   }
 
   .expenses-row-amount {
-    font-size: 13px;
+    font-size: var(--text-sm);
   }
 }

@@ -1,0 +1,168 @@
+{
+  "description": "Valid-input share-resolution vectors consumed by backend Jest (backend/tests/posting-engine.spec.ts) and frontend Vitest (frontend/src/lib/shareResolution.vectors.test.ts). Backend validation-error cases stay in unit tests.",
+  "cases": [
+    {
+      "id": "equal-exact-division",
+      "name": "EQUAL splits evenly when the total divides exactly",
+      "totalAmount": 10000,
+      "split": {
+        "method": "EQUAL",
+        "participantIds": ["hirushi", "kasun", "amal", "sahan"]
+      },
+      "expected": {
+        "hirushi": 2500,
+        "kasun": 2500,
+        "amal": 2500,
+        "sahan": 2500
+      }
+    },
+    {
+      "id": "equal-remainder-unsorted-ids",
+      "name": "EQUAL gives remainder cents to the lowest participant IDs, regardless of input order",
+      "totalAmount": 100,
+      "split": {
+        "method": "EQUAL",
+        "participantIds": ["sahan", "amal", "kasun"]
+      },
+      "expected": {
+        "amal": 34,
+        "kasun": 33,
+        "sahan": 33
+      }
+    },
+    {
+      "id": "equal-single-participant",
+      "name": "EQUAL assigns the full total to a single participant",
+      "totalAmount": 5000,
+      "split": {
+        "method": "EQUAL",
+        "participantIds": ["kasun"]
+      },
+      "expected": {
+        "kasun": 5000
+      }
+    },
+    {
+      "id": "percentage-exact-hundreds",
+      "name": "PERCENTAGE resolves clean percentage splits with no remainder",
+      "totalAmount": 10000,
+      "split": {
+        "method": "PERCENTAGE",
+        "shares": [
+          { "memberId": "kasun", "percent": 30 },
+          { "memberId": "hirushi", "percent": 50 },
+          { "memberId": "amal", "percent": 20 }
+        ]
+      },
+      "expected": {
+        "hirushi": 5000,
+        "kasun": 3000,
+        "amal": 2000
+      }
+    },
+    {
+      "id": "percentage-remainder-tie-by-member-id",
+      "name": "PERCENTAGE breaks equal remainder ties by member ID",
+      "totalAmount": 101,
+      "split": {
+        "method": "PERCENTAGE",
+        "shares": [
+          { "memberId": "sahan", "percent": 50 },
+          { "memberId": "amal", "percent": 50 }
+        ]
+      },
+      "expected": {
+        "amal": 51,
+        "sahan": 50
+      }
+    },
+    {
+      "id": "exact-valid-shares",
+      "name": "EXACT uses the supplied share amounts verbatim",
+      "totalAmount": 10000,
+      "split": {
+        "method": "EXACT",
+        "shares": [
+          { "memberId": "hirushi", "shareOwed": 4000 },
+          { "memberId": "kasun", "shareOwed": 3500 },
+          { "memberId": "amal", "shareOwed": 2500 }
+        ]
+      },
+      "expected": {
+        "hirushi": 4000,
+        "kasun": 3500,
+        "amal": 2500
+      }
+    },
+    {
+      "id": "custom-valid-shares",
+      "name": "CUSTOM behaves like EXACT for valid share amounts",
+      "totalAmount": 1000,
+      "split": {
+        "method": "CUSTOM",
+        "shares": [
+          { "memberId": "hirushi", "shareOwed": 400 },
+          { "memberId": "kasun", "shareOwed": 600 }
+        ]
+      },
+      "expected": {
+        "hirushi": 400,
+        "kasun": 600
+      }
+    },
+    {
+      "id": "shares-including-zero-weight",
+      "name": "SHARES accepts zero weights and keeps a zero share for that member",
+      "totalAmount": 1000,
+      "split": {
+        "method": "SHARES",
+        "shares": [
+          { "memberId": "amal", "weight": 0 },
+          { "memberId": "kasun", "weight": 1 },
+          { "memberId": "sahan", "weight": 1 }
+        ]
+      },
+      "expected": {
+        "amal": 0,
+        "kasun": 500,
+        "sahan": 500
+      }
+    },
+    {
+      "id": "shares-remainder-tie-by-member-id",
+      "name": "SHARES breaks equal remainder ties by member ID",
+      "totalAmount": 100,
+      "split": {
+        "method": "SHARES",
+        "shares": [
+          { "memberId": "sahan", "weight": 1 },
+          { "memberId": "kasun", "weight": 1 },
+          { "memberId": "amal", "weight": 1 }
+        ]
+      },
+      "expected": {
+        "amal": 34,
+        "kasun": 33,
+        "sahan": 33
+      }
+    },
+    {
+      "id": "shares-largest-remainder-wins",
+      "name": "SHARES awards the leftover cent to the largest remainder before member ID",
+      "totalAmount": 100,
+      "split": {
+        "method": "SHARES",
+        "shares": [
+          { "memberId": "sahan", "weight": 1 },
+          { "memberId": "amal", "weight": 2 },
+          { "memberId": "kasun", "weight": 3 }
+        ]
+      },
+      "expected": {
+        "sahan": 17,
+        "amal": 33,
+        "kasun": 50
+      }
+    }
+  ]
+}

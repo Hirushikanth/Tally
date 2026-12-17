@@ -9,21 +9,21 @@
 
 .balance-chart-title {
   margin: 0;
-  font-size: 20px;
+  font-size: var(--text-lg);
   font-weight: 600;
   letter-spacing: -0.02em;
   color: var(--tx);
 }
 
 .balance-chart-sub {
-  margin: 4px 0 0;
+  margin: var(--space-1) 0 0;
   color: var(--tx2);
-  font-size: 15px;
+  font-size: var(--text-base);
   line-height: 1.45;
 }
 
 .balance-chart-body {
-  margin-top: 24px;
+  margin-top: var(--space-6);
 }
 
 .zc-list {
@@ -37,7 +37,7 @@
   grid-template-columns: var(--zc-name-w) minmax(0, 1fr) var(--zc-amount-w);
   align-items: center;
   gap: var(--zc-gap);
-  padding: 8px 0;
+  padding: var(--space-2) 0;
 }
 
 .zc-name {
@@ -47,7 +47,7 @@
   gap: 2px 6px;
   min-width: 0;
   font-weight: 500;
-  font-size: 15px;
+  font-size: var(--text-base);
   line-height: 1.25;
   color: var(--tx);
 }
@@ -102,13 +102,13 @@
 .zc-bar--owe {
   right: 50%;
   background: var(--owe);
-  border-radius: 8px 2px 2px 8px;
+  border-radius: var(--radius-sm) var(--radius-xs) var(--radius-xs) var(--radius-sm);
 }
 
 .zc-bar--owed {
   left: 50%;
   background: var(--owed);
-  border-radius: 2px 8px 8px 2px;
+  border-radius: var(--radius-xs) var(--radius-sm) var(--radius-sm) var(--radius-xs);
 }
 
 .zc-amount {
@@ -118,7 +118,7 @@
   white-space: nowrap;
   text-align: right;
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
   color: var(--tx2);
   opacity: 0;
@@ -139,22 +139,48 @@
   gap: var(--zc-gap);
   margin-top: 10px;
   color: var(--tx3);
-  font-size: 13px;
+  font-size: var(--text-sm);
 }
 
 .zc-axis-labels {
   display: flex;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .zc-net {
   margin: 18px 0 0;
-  padding-top: 16px;
+  padding-top: var(--space-4);
   border-top: 1px solid var(--line);
   color: var(--tx2);
-  font-size: 14px;
+  font-size: var(--text-ui);
   line-height: 1.5;
+}
+
+.balance-chart-skeleton {
+  margin-top: var(--space-6);
+}
+
+.balance-skeleton-name {
+  width: 70%;
+  height: 15px;
+}
+
+.balance-skeleton-track {
+  width: 100%;
+  height: 20px;
+  border-radius: var(--radius-sm);
+}
+
+.balance-skeleton-amount {
+  width: 72%;
+  height: 14px;
+  justify-self: end;
+}
+
+.balance-skeleton-axis {
+  width: min(42px, 38%);
+  height: 10px;
 }
 
 .balance-chart-state {
@@ -162,11 +188,11 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: var(--space-3);
   padding: 28px 0 8px;
   text-align: center;
   color: var(--tx2);
-  font-size: 14px;
+  font-size: var(--text-ui);
   line-height: 1.5;
 }
 
@@ -180,11 +206,11 @@
     --zc-name-w: 92px;
     --zc-amount-w: 78px;
     --zc-gap: 6px;
-    padding: 20px;
+    padding: var(--space-5);
   }
 
   .zc-name {
-    font-size: 14px;
+    font-size: var(--text-ui);
   }
 
   .zc-you {
@@ -193,11 +219,11 @@
   }
 
   .zc-amount {
-    font-size: 12px;
+    font-size: var(--text-xs);
   }
 
   .zc-axis {
-    font-size: 12px;
+    font-size: var(--text-xs);
   }
 }
 

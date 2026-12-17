@@ -92,7 +92,7 @@ export interface SuccessResponse {
 
 // --- Trips ---
 
-export type TripStatus = 'ACTIVE' | 'ARCHIVED' | 'SETTLED';
+export type TripStatus = 'ACTIVE' | 'ARCHIVED';
 export type MemberRole = 'OWNER' | 'ADMIN' | 'MEMBER' | 'VIEWER';
 export type BusinessEventType =
   | 'SHARED_EXPENSE'
@@ -134,6 +134,21 @@ export interface CreateTripDto {
   name: string;
   description?: string;
   currency?: string;
+}
+
+export interface TripSummaryCategory {
+  category: string;
+  amount: number;
+}
+
+export interface TripSummaryResponse {
+  tripId: string;
+  /** Net shared spending after refunds, in minor units. */
+  totalSpent: number;
+  /** Net spending per category, largest first. Only positive totals are kept. */
+  categories: TripSummaryCategory[];
+  /** The newest five full events, ordered `createdAt DESC, id DESC`. */
+  recentEvents: BusinessEvent[];
 }
 
 // --- Members ---
@@ -207,7 +222,6 @@ export interface CreateRefundDto {
 }
 
 export interface CreateAdjustmentDto {
-  amount: number;
   allocations: { memberId: string; amount: number }[];
   category?: string;
   notes?: string;
@@ -262,6 +276,8 @@ export interface BusinessEvent {
   createdById: string;
   createdAt: string;
   refundOfId: string | null;
+  /** Total already refunded against this event, in minor units (0 when none). */
+  refundedTotal?: number;
   refundOf?: { id: string; type: BusinessEventType; amount: number } | null;
   createdBy?: TripUser;
   metadata?: EventMetadata | null;

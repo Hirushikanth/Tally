@@ -214,9 +214,6 @@ describe('Phase 5 — Read Path & Debt Simplification', () => {
           count: jest.fn(),
           aggregate: jest.fn(),
         },
-        balanceSnapshot: {
-          upsert: jest.fn(),
-        },
         $transaction: jest.fn((promises) => Promise.all(promises)),
       };
 
@@ -437,24 +434,35 @@ describe('Phase 5 — Read Path & Debt Simplification', () => {
       });
     });
 
-    describe('rebuildBalanceSnapshots', () => {
-      it('recomputes balance snapshots for all members', async () => {
-        mockPrisma.member.findMany.mockResolvedValue([
-          { id: 'm1' },
-          { id: 'm2' },
-        ]);
+    describe('getTripLedger', () => {
+      it('orders by createdAt DESC then id DESC for deterministic pagination', async () => {
+        mockPrisma.trip.findUnique.mockResolvedValue({ id: 'trip-1' });
+        mockPrisma.posting.count.mockResolvedValue(2);
+        mockPrisma.posting.findMany.mockResolvedValue([{ id: 'posting-b' }]);
 
-        mockPrisma.posting.groupBy.mockResolvedValue([
-          { memberId: 'm1', _sum: { amount: 5000 } },
-          { memberId: 'm2', _sum: { amount: -5000 } },
-        ]);
+        const result = await service.getTripLedger('trip-1', {
+          page: 1,
+          pageSize: 1,
+        });
 
-        mockPrisma.balanceSnapshot.upsert.mockResolvedValue({});
+        expect(mockPrisma.posting.findMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: { member: { tripId: 'trip-1' } },
+            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+            skip: 0,
+            take: 1,
+          }),
+        );
+        expect(result.total).toBe(2);
+        expect(result.items).toEqual([{ id: 'posting-b' }]);
+      });
 
-        const result = await service.rebuildBalanceSnapshots('trip-1');
+      it('throws NotFoundException when trip does not exist', async () => {
+        mockPrisma.trip.findUnique.mockResolvedValue(null);
 
-        expect(result.rebuiltCount).toBe(2);
-        expect(mockPrisma.balanceSnapshot.upsert).toHaveBeenCalledTimes(2);
+        await expect(service.getTripLedger('missing-trip')).rejects.toThrow(
+          NotFoundException,
+        );
       });
     });
   });

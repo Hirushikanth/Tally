@@ -1,7 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const supertest = require('supertest') as (app: unknown) => import('supertest').SuperTest<import('supertest').Test>;
+const supertest = require('supertest') as (
+  app: unknown,
+) => import('supertest').SuperTest<import('supertest').Test>;
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/common/prisma/prisma.service';
 
@@ -37,7 +39,12 @@ describe('Phase 4 — Business Event APIs E2E', () => {
   const registerAndLogin = async (name: string, email: string) => {
     await supertest(app.getHttpServer())
       .post('/auth/register')
-      .send({ name, email, password: 'password123', securityQuestions: SECURITY_QUESTIONS })
+      .send({
+        name,
+        email,
+        password: 'password123',
+        securityQuestions: SECURITY_QUESTIONS,
+      })
       .expect(201);
     const login = await supertest(app.getHttpServer())
       .post('/auth/login')
@@ -72,7 +79,7 @@ describe('Phase 4 — Business Event APIs E2E', () => {
 
   beforeEach(async () => {
     await prisma.$executeRawUnsafe(
-      `TRUNCATE TABLE "Posting", "Attachment", "BusinessEvent", "BalanceSnapshot", "Member", "Trip", "User" CASCADE;`,
+      `TRUNCATE TABLE "Posting", "Attachment", "BusinessEvent", "Member", "Trip", "User" CASCADE;`,
     );
 
     // Register Users (+ login for tokens — registration no longer creates a session)
@@ -194,11 +201,11 @@ describe('Phase 4 — Business Event APIs E2E', () => {
         ]),
       );
 
-      expect(postingsMap.get(hirushiMemberId)).toBe(4000);  // 6000 - 2000 = +4000
-      expect(postingsMap.get(kasunMemberId)).toBe(2000);    // 4000 - 2000 = +2000
-      expect(postingsMap.get(amalMemberId)).toBe(-2000);   // 0 - 2000 = -2000
-      expect(postingsMap.get(sahanMemberId)).toBe(-2000);  // 0 - 2000 = -2000
-      expect(postingsMap.get(nimalMemberId)).toBe(-2000);  // 0 - 2000 = -2000
+      expect(postingsMap.get(hirushiMemberId)).toBe(4000); // 6000 - 2000 = +4000
+      expect(postingsMap.get(kasunMemberId)).toBe(2000); // 4000 - 2000 = +2000
+      expect(postingsMap.get(amalMemberId)).toBe(-2000); // 0 - 2000 = -2000
+      expect(postingsMap.get(sahanMemberId)).toBe(-2000); // 0 - 2000 = -2000
+      expect(postingsMap.get(nimalMemberId)).toBe(-2000); // 0 - 2000 = -2000
 
       // Zero-sum invariant check
       const sum = Array.from(postingsMap.values()).reduce((a, b) => a + b, 0);
@@ -250,6 +257,28 @@ describe('Phase 4 — Business Event APIs E2E', () => {
           split: {
             method: 'EQUAL',
             participantIds: [hirushiMemberId],
+          },
+        })
+        .expect(400);
+    });
+
+    it('returns 400 if a member ID belongs to a different trip', async () => {
+      const otherTrip = await supertest(app.getHttpServer())
+        .post('/trips')
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ name: 'Another Trip' })
+        .expect(201);
+      const foreignMemberId = otherTrip.body.members[0].id as string;
+
+      await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/shared-expense`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({
+          amount: 5000,
+          payers: [{ memberId: foreignMemberId, amountPaid: 5000 }],
+          split: {
+            method: 'EQUAL',
+            participantIds: [foreignMemberId],
           },
         })
         .expect(400);
@@ -392,8 +421,8 @@ describe('Phase 4 — Business Event APIs E2E', () => {
         ]),
       );
 
-      expect(postingsMap.get(kasunMemberId)).toBe(5000);  // Lender: +5000
-      expect(postingsMap.get(amalMemberId)).toBe(-5000);  // Borrower: -5000
+      expect(postingsMap.get(kasunMemberId)).toBe(5000); // Lender: +5000
+      expect(postingsMap.get(amalMemberId)).toBe(-5000); // Borrower: -5000
 
       expect(res.body.metadata).toEqual({
         lenderMemberId: kasunMemberId,
@@ -427,8 +456,8 @@ describe('Phase 4 — Business Event APIs E2E', () => {
         ]),
       );
 
-      expect(postingsMap.get(amalMemberId)).toBe(3000);     // Cash Payer: +3000
-      expect(postingsMap.get(hirushiMemberId)).toBe(-3000);  // Cash Receiver: -3000
+      expect(postingsMap.get(amalMemberId)).toBe(3000); // Cash Payer: +3000
+      expect(postingsMap.get(hirushiMemberId)).toBe(-3000); // Cash Receiver: -3000
     });
 
     it('creates a REPAYMENT event using the exact same logic', async () => {
@@ -540,34 +569,258 @@ describe('Phase 4 — Business Event APIs E2E', () => {
         })
         .expect(404);
     });
+
+    it('returns 404 when the refund source belongs to another trip', async () => {
+      const otherTrip = await supertest(app.getHttpServer())
+        .post('/trips')
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ name: 'Another Trip' })
+        .expect(201);
+      const otherTripId = otherTrip.body.id as string;
+      const otherTripOwnerMemberId = otherTrip.body.members[0].id as string;
+      const otherTripKasun = await supertest(app.getHttpServer())
+        .post(`/trips/${otherTripId}/members`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ email: 'kasun@example.com', role: 'MEMBER' })
+        .expect(201);
+      const otherTripLoan = await supertest(app.getHttpServer())
+        .post(`/trips/${otherTripId}/events/loan`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({
+          lenderMemberId: otherTripOwnerMemberId,
+          borrowerMemberId: otherTripKasun.body.id,
+          amount: 1000,
+        })
+        .expect(201);
+
+      await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/refund`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({
+          refundOfId: otherTripLoan.body.id,
+          refundAmount: 500,
+        })
+        .expect(404);
+    });
+
+    it('returns 400 for refunds of disallowed source event types', async () => {
+      const repayment = await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/cash-movement`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({
+          cashPayerMemberId: hirushiMemberId,
+          cashReceiverMemberId: kasunMemberId,
+          amount: 1000,
+          type: 'REPAYMENT',
+        })
+        .expect(201);
+
+      await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/refund`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({
+          refundOfId: repayment.body.id,
+          refundAmount: 500,
+        })
+        .expect(400);
+    });
+
+    it('enforces the cumulative refund cap across multiple partial refunds', async () => {
+      const original = await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/shared-expense`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({
+          amount: 1000,
+          payers: [{ memberId: hirushiMemberId, amountPaid: 1000 }],
+          split: {
+            method: 'EQUAL',
+            participantIds: [hirushiMemberId, kasunMemberId],
+          },
+        })
+        .expect(201);
+      const originalEventId = original.body.id as string;
+
+      await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/refund`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ refundOfId: originalEventId, refundAmount: 600 })
+        .expect(201);
+
+      await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/refund`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ refundOfId: originalEventId, refundAmount: 500 })
+        .expect(400);
+
+      await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/refund`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ refundOfId: originalEventId, refundAmount: 400 })
+        .expect(201);
+
+      await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/refund`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ refundOfId: originalEventId, refundAmount: 1 })
+        .expect(400);
+    });
+  });
+
+  // ─── 4b. Additive refundedTotal on event payloads (W2) ─────────────────────
+
+  describe('W2 — refundedTotal on event payloads', () => {
+    const createSharedExpense = (amount: number, category?: string) =>
+      supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/shared-expense`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({
+          amount,
+          payers: [{ memberId: hirushiMemberId, amountPaid: amount }],
+          split: {
+            method: 'EQUAL',
+            participantIds: [hirushiMemberId, kasunMemberId],
+          },
+          ...(category ? { category } : {}),
+        })
+        .expect(201);
+
+    it('returns refundedTotal 0 on list and detail when there are no refunds', async () => {
+      const created = await createSharedExpense(1000, 'Food');
+      const eventId = created.body.id as string;
+
+      const list = await supertest(app.getHttpServer())
+        .get(`/trips/${tripId}/events`)
+        .set('Authorization', `Bearer ${viewerToken}`)
+        .expect(200);
+      expect(list.body.items).toHaveLength(1);
+      expect(list.body.items[0]).toEqual(
+        expect.objectContaining({ id: eventId, refundedTotal: 0 }),
+      );
+
+      const detail = await supertest(app.getHttpServer())
+        .get(`/trips/${tripId}/events/${eventId}`)
+        .set('Authorization', `Bearer ${viewerToken}`)
+        .expect(200);
+      expect(detail.body).toEqual(
+        expect.objectContaining({ id: eventId, refundedTotal: 0 }),
+      );
+    });
+
+    it('accumulates multiple partial refunds in list and detail and keeps D5 caps enforced', async () => {
+      const original = await createSharedExpense(1000, 'Food');
+      const originalId = original.body.id as string;
+
+      const firstRefund = await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/refund`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ refundOfId: originalId, refundAmount: 300 })
+        .expect(201);
+
+      await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/refund`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ refundOfId: originalId, refundAmount: 200 })
+        .expect(201);
+
+      // A further refund beyond the remaining 500 is still rejected by D5.
+      await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/refund`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ refundOfId: originalId, refundAmount: 501 })
+        .expect(400);
+
+      const list = await supertest(app.getHttpServer())
+        .get(`/trips/${tripId}/events?pageSize=50`)
+        .set('Authorization', `Bearer ${viewerToken}`)
+        .expect(200);
+      const originalInList = list.body.items.find(
+        (event: { id: string }) => event.id === originalId,
+      );
+      expect(originalInList.refundedTotal).toBe(500);
+
+      const refundInList = list.body.items.find(
+        (event: { id: string }) => event.id === firstRefund.body.id,
+      );
+      expect(refundInList.refundedTotal).toBe(0);
+
+      const detail = await supertest(app.getHttpServer())
+        .get(`/trips/${tripId}/events/${originalId}`)
+        .set('Authorization', `Bearer ${viewerToken}`)
+        .expect(200);
+      expect(detail.body.refundedTotal).toBe(500);
+
+      // Bringing the cumulative total exactly to the source amount succeeds.
+      await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/refund`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ refundOfId: originalId, refundAmount: 500 })
+        .expect(201);
+
+      const fullDetail = await supertest(app.getHttpServer())
+        .get(`/trips/${tripId}/events/${originalId}`)
+        .set('Authorization', `Bearer ${viewerToken}`)
+        .expect(200);
+      expect(fullDetail.body.refundedTotal).toBe(1000);
+    });
   });
 
   // ─── 5. Adjustment ─────────────────────────────────────────────────────────
 
   describe('POST /trips/:tripId/events/adjustment', () => {
-    it('allows ADMIN/OWNER to record an ADJUSTMENT event', async () => {
+    it('derives the adjustment amount from the total positive posting movement when amount is omitted', async () => {
       const res = await supertest(app.getHttpServer())
         .post(`/trips/${tripId}/events/adjustment`)
         .set('Authorization', `Bearer ${ownerToken}`)
         .send({
-          amount: 1500,
           postings: [
-            { memberId: hirushiMemberId, amount: 1500 },
-            { memberId: kasunMemberId, amount: -1500 },
+            { memberId: hirushiMemberId, amount: 900 },
+            { memberId: kasunMemberId, amount: 600 },
+            { memberId: amalMemberId, amount: -1500 },
           ],
           notes: 'Manual balance correction',
         })
         .expect(201);
 
       expect(res.body.type).toBe('ADJUSTMENT');
+      expect(res.body.amount).toBe(1500);
+      expect(res.body.metadata).toEqual({
+        allocations: [
+          { memberId: hirushiMemberId, amount: 900 },
+          { memberId: kasunMemberId, amount: 600 },
+          { memberId: amalMemberId, amount: -1500 },
+        ],
+      });
     });
+
+    it.each([1500, 9999])(
+      'rejects a caller-supplied amount (%i), even when it matches the postings',
+      async (suppliedAmount) => {
+        const res = await supertest(app.getHttpServer())
+          .post(`/trips/${tripId}/events/adjustment`)
+          .set('Authorization', `Bearer ${ownerToken}`)
+          .send({
+            amount: suppliedAmount,
+            postings: [
+              { memberId: hirushiMemberId, amount: 1500 },
+              { memberId: kasunMemberId, amount: -1500 },
+            ],
+          })
+          .expect(400);
+
+        expect(JSON.stringify(res.body.message)).toContain('amount');
+        expect(
+          await prisma.businessEvent.count({
+            where: { tripId, type: 'ADJUSTMENT' },
+          }),
+        ).toBe(0);
+      },
+    );
 
     it('returns 403 if normal MEMBER tries to create an ADJUSTMENT', async () => {
       await supertest(app.getHttpServer())
         .post(`/trips/${tripId}/events/adjustment`)
         .set('Authorization', `Bearer ${memberToken}`)
         .send({
-          amount: 1500,
           postings: [
             { memberId: hirushiMemberId, amount: 1500 },
             { memberId: kasunMemberId, amount: -1500 },
@@ -581,13 +834,32 @@ describe('Phase 4 — Business Event APIs E2E', () => {
         .post(`/trips/${tripId}/events/adjustment`)
         .set('Authorization', `Bearer ${ownerToken}`)
         .send({
-          amount: 1500,
           postings: [
             { memberId: hirushiMemberId, amount: 1500 },
             { memberId: kasunMemberId, amount: -1000 }, // sum = +500 != 0
           ],
         })
         .expect(422);
+    });
+
+    it('returns 400 if an adjustment posting member belongs to another trip', async () => {
+      const otherTrip = await supertest(app.getHttpServer())
+        .post('/trips')
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({ name: 'Another Trip' })
+        .expect(201);
+      const foreignMemberId = otherTrip.body.members[0].id as string;
+
+      await supertest(app.getHttpServer())
+        .post(`/trips/${tripId}/events/adjustment`)
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({
+          postings: [
+            { memberId: hirushiMemberId, amount: 1500 },
+            { memberId: foreignMemberId, amount: -1500 },
+          ],
+        })
+        .expect(400);
     });
   });
 

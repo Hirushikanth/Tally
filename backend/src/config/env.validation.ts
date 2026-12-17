@@ -20,6 +20,11 @@ export const envSchema = z
       ),
     JWT_EXPIRES_IN: z.string().default('15m'),
     REFRESH_TOKEN_EXPIRES_IN: z.string().default('30d'),
+    REFRESH_REPLAY_GRACE_MS: z.coerce
+      .number()
+      .int()
+      .nonnegative()
+      .default(10000),
     PORT: z.coerce.number().int().positive().default(3000),
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])

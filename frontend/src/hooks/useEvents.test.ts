@@ -1,74 +1,47 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { BusinessEvent, Paginated } from '@/api/types';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { renderHook, waitFor } from '@testing-library/react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { createElement } from 'react';
+import type { ReactNode } from 'react';
+import { createTestQueryClient } from '@/test/testUtils';
 
 vi.mock('@/api/events', () => ({
   eventsApi: {
     getEvents: vi.fn(),
+    createSharedExpense: vi.fn(),
+    createLoan: vi.fn(),
+    createCashMovement: vi.fn(),
+    createRefund: vi.fn(),
+    createAdjustment: vi.fn(),
   },
 }));
 
 import { eventsApi } from '@/api/events';
-import { fetchAllEvents } from '@/hooks/useEvents';
+import {
+  eventKeys,
+  useCreateAdjustment,
+  useCreateCashMovement,
+  useCreateLoan,
+  useCreateRefund,
+  useCreateSharedExpense,
+  useEvents,
+} from '@/hooks/useEvents';
 
 const mockedGetEvents = vi.mocked(eventsApi.getEvents);
 
-function event(id: string): BusinessEvent {
-  return {
-    id,
-    tripId: 't1',
-    type: 'SHARED_EXPENSE',
-    notes: null,
-    category: 'Food',
-    amount: 100,
-    createdById: 'u1',
-    createdAt: '2026-07-02T00:00:00.000Z',
-    refundOfId: null,
-  };
+function setup() {
+  const queryClient = createTestQueryClient();
+  const wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(QueryClientProvider, { client: queryClient }, children);
+  return { queryClient, wrapper };
 }
 
-function page(
-  pageNumber: number,
-  totalPages: number,
-  items: BusinessEvent[],
-): Paginated<BusinessEvent> {
-  return {
-    items,
-    page: pageNumber,
-    pageSize: 50,
-    total: totalPages * 50,
-    totalPages,
-  };
-}
-
-beforeEach(() => {
-  mockedGetEvents.mockReset();
+afterEach(() => {
+  vi.clearAllMocks();
 });
 
-describe('fetchAllEvents', () => {
-  it('fetches every page of the events API', async () => {
-    mockedGetEvents.mockImplementation(async (_tripId, params) => {
-      const pageNumber = params?.page ?? 1;
-      if (pageNumber === 1) return page(1, 3, [event('e1'), event('e2')]);
-      if (pageNumber === 2) return page(2, 3, [event('e3')]);
-      return page(3, 3, [event('e4')]);
-    });
-
-    const result = await fetchAllEvents('t1');
-
-    expect(result.items.map((item) => item.id)).toEqual([
-      'e1',
-      'e2',
-      'e3',
-      'e4',
-    ]);
-    expect(result.total).toBe(150);
-    expect(mockedGetEvents).toHaveBeenCalledTimes(3);
-    expect(mockedGetEvents).toHaveBeenCalledWith('t1', { page: 1, pageSize: 50 });
-    expect(mockedGetEvents).toHaveBeenCalledWith('t1', { page: 2, pageSize: 50 });
-    expect(mockedGetEvents).toHaveBeenCalledWith('t1', { page: 3, pageSize: 50 });
-  });
-
-  it('only requests the first page when there is one page or none', async () => {
+describe('event queries', () => {
+  it('uses explicit event keys and only fetches the first page for the lightweight hook', async () => {
     mockedGetEvents.mockResolvedValue({
       items: [],
       page: 1,
@@ -76,9 +49,64 @@ describe('fetchAllEvents', () => {
       total: 0,
       totalPages: 0,
     });
+    const { queryClient, wrapper } = setup();
+    const { result } = renderHook(() => useEvents('t1'), { wrapper });
+    const noTrip = renderHook(() => useEvents(null), { wrapper });
 
-    const result = await fetchAllEvents('t1');
-    expect(result).toEqual({ items: [], total: 0 });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(mockedGetEvents).toHaveBeenCalledTimes(1);
+    expect(mockedGetEvents).toHaveBeenCalledWith('t1', { page: 1, pageSize: 50 });
+    expect(eventKeys.list('t1')).toEqual(['trips', 't1', 'events', 1, 50]);
+    expect(eventKeys.infinite('t1')).toEqual(['trips', 't1', 'events', 'infinite']);
+    expect(queryClient.getQueryData(['trips', 't1', 'events', 1, 50])).toBeDefined();
+    expect(noTrip.result.current.fetchStatus).toBe('idle');
   });
+});
+
+describe('event mutations', () => {
+  const cases = [
+    {
+      name: 'shared expense',
+      useHook: useCreateSharedExpense,
+      apiMethod: eventsApi.createSharedExpense,
+    },
+    {
+      name: 'loan',
+      useHook: useCreateLoan,
+      apiMethod: eventsApi.createLoan,
+    },
+    {
+      name: 'cash movement',
+      useHook: useCreateCashMovement,
+      apiMethod: eventsApi.createCashMovement,
+    },
+    {
+      name: 'refund',
+      useHook: useCreateRefund,
+      apiMethod: eventsApi.createRefund,
+    },
+    {
+      name: 'adjustment',
+      useHook: useCreateAdjustment,
+      apiMethod: eventsApi.createAdjustment,
+    },
+  ];
+
+  it.each(cases)(
+    '$name mutation invalidates summary and trip event/balance caches on success',
+    async ({ useHook, apiMethod }) => {
+      vi.mocked(apiMethod).mockResolvedValue({ id: 'e1' } as never);
+      const { queryClient, wrapper } = setup();
+      const invalidateSpy = vi.spyOn(queryClient, 'invalidateQueries');
+
+      const { result } = renderHook(() => useHook('t1'), { wrapper });
+      await result.current.mutateAsync({} as never);
+
+      for (const key of ['events', 'balances', 'suggestions', 'summary']) {
+        expect(invalidateSpy).toHaveBeenCalledWith({
+          queryKey: ['trips', 't1', key],
+        });
+      }
+    },
+  );
 });
