@@ -23,6 +23,9 @@
 | OBS-02 | Slow-request notice absent on auth pages (LQ-13 gap) | Low | **Fix in flight** (auth-layout toast mount) with regression test |
 | OBS-03 | Expenses header renders `0 activities` in the events-error state (fake zero per V111-08) | Low | **Fix in flight** (truthful error-state subtitle) with regression test |
 | OBS-04 | Dashboard recovery after backend stop requires one Retry per failed query card (3 clicks) | Low (UX) | Recorded, not fixed — outside v1.1.1 scope |
+| OBS-05 | Sidebar trip chip shows a stale activity count after recording a settlement until a trips refetch/navigation (C.3 live observation) | Low (UX) | Recorded, not fixed — next release |
+| OBS-06 | On first load of the archived VIEWER Expenses view, the empty card briefly renders the non-archived viewer copy before the trip query resolves; settled DOM is correct (C.3 live observation) | Low (transient) | Recorded, not fixed — next release |
+| OBS-07 | Vercel serves the SPA static root with platform `access-control-allow-origin: *`; the API's own CORS is fail-closed and verified so (C.3 informational) | Informational | Recorded; platform header, no action |
 
 ### v1.1.1 live-simulation findings (V111-01–08)
 

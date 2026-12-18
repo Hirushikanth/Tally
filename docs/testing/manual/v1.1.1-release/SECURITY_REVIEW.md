@@ -54,6 +54,24 @@ SEC-16) and one Medium finding under SEC-17 — all fixed in WP2 with regression
 tests. One Low issue (SEC-14) fixed. Remaining follow-ups are explicit,
 Low, owner-assigned, and non-blocking.**
 
+## WP6 live-evidence closure (2026-12-18)
+
+The register's "Live/provider" cells were discharged by the deployed-stack
+verification after the production deploy (PR #52, deploy run 50277040084,
+CI-on-main 50277039954, all green) — details in
+[MANUAL_TEST_REPORT.md](MANUAL_TEST_REPORT.md) C.3:
+
+| Row | Live cell status |
+|---|---|
+| SEC-02 | **Closed** — live SPA CSP/nosniff/Referrer-Policy/HSTS verified on `tally-spa.vercel.app` |
+| SEC-05 | **Closed** — allowed origin echoed from the allowlist; disallowed origin fail-closed (no ACAO), preflight included |
+| SEC-06 | **Closed** — deploy run logs show the pinned CLI (`Vercel CLI 69.4.0`) |
+| SEC-08 | **Closed** — live refresh rotation, old-token/logout/reset replay all `401`; access-token-valid-until-expiry remains the documented accepted residual |
+| SEC-10 | **Closed** — live unauthenticated `401` spot checks incl. trip-scoped routes |
+| SEC-17 | **Closed** — live uniform `404` across all 9 read routes (non-member + unknown), VIEWER `403`, archived-write `409` |
+| SEC-18 | **Closed** — live wrong-answer `401`, complete-answer recovery, single-use reset token, post-reset session revocation |
+| SEC-09 / SEC-13 / SEC-16 | **Still maintainer console checks** (secret-scanning toggles, provider artifact/bucket visibility, branch protection / protected Environment) — deliberately not ticked here |
+
 ## Maintainer decisions recorded at WP0 (2026-12-18)
 
 1. **SR-01–SR-05, VC-07/VC-09, VC-08/N-07 are DEFERRED by maintainer

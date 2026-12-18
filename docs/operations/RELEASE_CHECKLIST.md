@@ -464,6 +464,80 @@ evidence exists in the phase-5 records; deferred items are listed below):
 
 ---
 
+## Release checklist — v1.1.1
+
+Correctness/UX/security patch — no new product features, **zero schema
+migrations**. Evidence: `docs/testing/manual/v1.1.1-release/`.
+
+### 1. Pipeline & toolchain
+
+- [x] Vercel CLI pinned in `deploy.yml` (`vercel@69.4.0`); deploy run logs
+      confirm the pinned version executed.
+- [x] Deploy secrets gate fails fast on all seven secrets; run 50277040084
+      shows all present.
+- [x] Render `autoDeploy: false` — the migrate-first pipeline is the only
+      deploy path; deploy run 50277040084 green (PR #52, `b29b1be`).
+
+### 2. Database
+
+- [x] No new migration in v1.1.1; `prisma migrate deploy` against production
+      reported *no pending migrations* (14 applied set unchanged) — local,
+      CI, and live deploy logs agree.
+
+### 3. Live verification (C.3)
+
+- [x] API `https://tally-api-f95d.onrender.com/health` → 200; SPA
+      `https://tally-spa.vercel.app/` → 200.
+- [x] CSP/nosniff/Referrer-Policy/HSTS on the SPA; full Helmet set on the API.
+- [x] CORS allowlist accepts the SPA origin; disallowed origin fail-closed
+      (no ACAO), preflight included.
+- [x] Unauthenticated `401`; uniform `404 "Trip not found"` across all nine
+      trip-scoped read routes (non-member + unknown); VIEWER `403`;
+      archived-write `409`; masked 400 shape.
+- [x] Refresh rotation, logout replay, post-reset session revocation,
+      single-use reset token — all rejected live.
+- [x] V111-01..08 replayed in a real browser against production — 8/8 PASS
+      (LKR + USD); test data append-only, all test trips left archived,
+      footprint documented in MANUAL_TEST_REPORT C.3.
+
+### 4. Testing & security coverage
+
+- [x] CI green on `main` for the release merge (run 50277039954) and on
+      `feat/v1.1.1` (run 50273837421, Node 24): backend 23 suites / 299
+      tests, frontend 56 files / 425 tests, coverage 94.2/89.89/97.19/96.61.
+- [x] Paired visual baselines refreshed and confirming run green
+      (50275909641 — zero diffs).
+- [x] `pnpm audit --prod` unchanged from v1.1.0 sign-off (same three accepted
+      non-runtime-reachable advisories: `zod`, `deepmerge-ts`, `effect`).
+- [x] 18-row security register finalized: no Critical/High; SEC-06/14/16/17
+      fixed with regression tests; live-evidence cells closed except the
+      three maintainer console rows (SEC-09/13/16).
+
+### 5. Manual QA (C.4 — deferred maintainer checks, owner: maintainer)
+
+- [ ] SR-01–SR-05 (screen reader / keyboard) re-run against the deployed
+      v1.1.1 stack; record device/browser/reader versions.
+- [ ] VC-07 / VC-09 (real-device visual) re-run against the deployed v1.1.1
+      stack.
+- [ ] VC-08 / N-07 (deep-link / mobile flows) re-run against the deployed
+      v1.1.1 stack.
+- [ ] Maintainer provider-console checks: secret-scanning toggles
+      (SEC-09), provider artifact/bucket visibility (SEC-13), branch
+      protection / protected production Environment (SEC-16).
+
+### 6. Release
+
+- [x] CHANGELOG `v1.1.1` entry written with known follow-ups recorded.
+- [ ] Tag `v1.1.1` on the release merge (`b29b1be`), maintainer-confirmed.
+- [ ] GitHub release published from the tag.
+- [ ] Completion record: MANUAL_TEST_REPORT findings summary mirrored from
+      FIX_PLAN; README status closed out.
+
+No item above is ticked without a dated run or artifact behind it; the C.4
+and Release rows stay visibly open until the maintainer executes them.
+
+---
+
 ### Quick commands
 
 ```bash

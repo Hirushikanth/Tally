@@ -4,6 +4,96 @@ All notable changes to Tally are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions use
 [Semantic Versioning](https://semver.org/). Dates are release/deploy dates.
 
+## [v1.1.1] — 2026-12-18
+
+Correctness, UX, and security patch — deployed live through the pipeline on
+2026-12-18 with **zero schema migrations** (all 14 existing migrations are
+no-ops against production). Evidence and the eighteen-row security register:
+[`docs/testing/manual/v1.1.1-release/`](docs/testing/manual/v1.1.1-release/README.md);
+the eight findings came from the recorded multi-user live simulation of
+v1.1.0.
+
+### Fixed
+
+- **Truthful activity labels (V111-01):** trips with mixed events and shared
+  expenses are counted as one kind of thing everywhere — Expenses subtitle,
+  sidebar chip, and trip-list card all read `N activities`, never "expenses";
+  `totalSpent` is untouched.
+- **Settlement feedback (V111-02):** recording a payment announces
+  `Recording payment…` while the request is in flight, then shows exactly one
+  success toast and a persistent inline confirmation
+  (`Payment recorded: <payer> → <payee>` with amount) that survives refetches.
+- **Uniform member-invitation errors (V111-03):** duplicate and unknown
+  add-member failures (409) surface one non-disclosing message instead of raw
+  error bodies; API contract bodies are unchanged.
+- **Role/status-aware states (V111-04):** viewers and archived trips see
+  read-only copy on dashboard cards, Expenses, and Settle up — no impossible
+  call-to-actions.
+- **Uniform denied reads (V111-05):** all nine trip-scoped read routes return
+  the same `404 "Trip not found"` (no trip data) for unknown, cross-team,
+  non-member, and departed cases; unauthenticated stays `401`, privileged
+  writes keep `403`, archived writes keep `409`.
+- **One money contract (V111-06):** `Rs 103,000.00` / `USD 150.00` —
+  international grouping, always two fraction digits, signed
+  negatives/zero — across headers, cards, charts, ledgers, modals, and toasts.
+- **Usable adjustment field (V111-07):** the adjust-balance input drops unused
+  unit padding, clears spinner interference, and goes full-width on small
+  screens (`-1000.00` fully visible at 390px).
+- **Truthful loading and error states (V111-08):** Expenses subtitle reads
+  `Loading activities…` / `Activities unavailable` instead of a fake zero;
+  dashboard keeps skeleton/`…`/`—` states with real numbers only after
+  success.
+- **Slow-request notice on auth pages:** the cold-start notice now mounts in
+  the auth layout too (it previously rendered only inside the app shell);
+  Expenses shows a truthful error subtitle in the events-error state.
+
+### Security
+
+- **Archive-write race closed:** every event write now takes an in-transaction
+  `SELECT … FOR UPDATE` re-check of trip status, so a concurrent archive and
+  write fully serialize — an archived trip can no longer accept a racing
+  write (`409`, zero rows written).
+- **JWT algorithm pinning:** tokens are signed and verified with HS256
+  explicitly; malformed, wrong-secret, `alg:none`, tampered, and expired
+  tokens are regression-locked.
+- **Input bounds on every DTO:** money fields capped to signed 32-bit
+  integers (including the derived adjustment total), strings and arrays
+  bounded to their documented limits, arrays capped at 50, `page` capped at
+  1,000,000; oversized input yields `400`, never a mapped `500`. The
+  documented `pageSize` cap-at-200 behavior is deliberately preserved and
+  regression-locked.
+- **Deploy toolchain integrity:** the Vercel CLI is pinned (`vercel@69.4.0`)
+  in `deploy.yml`, the deploy secrets gate fails fast on all seven secrets,
+  and Render `autoDeploy` is off so the single migrate-first pipeline is the
+  only deploy path.
+- **SPA security-header parity:** `X-Content-Type-Options` and
+  `Referrer-Policy` now match across Vercel and all three nginx locations,
+  locked by the CSP parity test; a hostile-text rendering regression proves
+  user-controlled strings render inert.
+- **Automation governance:** agent/automation access rules (confirmation
+  gates for commit/push/merge/tag/deploy/migrations, signed unattributed
+  commits, merge-gated CI, append-only production data) are documented in
+  `SECURITY.md` and `CONTRIBUTING.md`.
+
+### Changed
+
+- Backend bootstrap wiring (CORS allowlist, global validation, Helmet,
+  body limit) is extracted into a testable `configureApp` harness with
+  fail-fast startup validation (proven: the server refuses to boot without
+  `JWT_SECRET`).
+- 30 paired macOS + Linux visual baselines refreshed for the intentional
+  v1.1.1 changes (via the manual visual workflow, human-signed commits).
+
+### Known follow-ups (next release, non-blocking)
+
+Error bodies expose the internal exception class name on 5xx; dashboard
+recovery needs one Retry per failed query card; a stale sidebar activity
+count until refetch after a recorded settlement; a transient non-archived
+empty-state copy on first load of the archived viewer Expenses view; pino
+redaction breadth, base-image digest pinning, automated secret scanning,
+and a global-guard drift test — all recorded with owners in
+`docs/testing/manual/v1.1.1-release/FIX_PLAN.md` and `SECURITY_REVIEW.md`.
+
 ## [v1.1.0] — 2026-12-17
 
 Production launch release — deployed live (SPA on Vercel, API on Render,
