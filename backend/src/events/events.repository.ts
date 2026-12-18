@@ -1,13 +1,19 @@
-import { Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import {
   BusinessEvent,
   BusinessEventType,
   Posting,
   Prisma,
+  TripStatus,
 } from '@prisma/client';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { validateZeroSum } from '../posting-engine/validate-zero-sum';
 import { PostingDraft } from '../posting-engine/posting-engine.types';
+import { ARCHIVED_TRIP_READ_ONLY_MESSAGE } from '../trips/trip-writable';
 
 export interface SaveEventParams {
   tripId: string;
@@ -43,6 +49,23 @@ export class EventsRepository {
     validateZeroSum(postings);
 
     return this.prisma.$transaction(async (tx) => {
+      // In-transaction archived-status re-check under a row lock (D4).
+      // assertTripWritable already ran outside the transaction; this closes
+      // the archive-vs-write race: the archive UPDATE must take this same
+      // row lock, so either it commits first (this check sees ARCHIVED and
+      // the whole transaction rolls back) or the write commits first while
+      // the trip is verifiably still ACTIVE. Parameterized raw SQL; no
+      // user-controlled SQL text is ever interpolated.
+      const lockedTrip = await tx.$queryRaw<{ status: string | null }[]>(
+        Prisma.sql`SELECT status FROM "Trip" WHERE id = ${tripId} FOR UPDATE`,
+      );
+      if (lockedTrip.length === 0 || lockedTrip[0].status === null) {
+        throw new NotFoundException('Trip not found');
+      }
+      if (lockedTrip[0].status === TripStatus.ARCHIVED) {
+        throw new ConflictException(ARCHIVED_TRIP_READ_ONLY_MESSAGE);
+      }
+
       const event = await tx.businessEvent.create({
         data: {
           tripId,

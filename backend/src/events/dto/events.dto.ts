@@ -8,9 +8,12 @@ import {
   IsEnum,
   IsNotEmpty,
   IsObject,
+  ArrayMaxSize,
   ArrayMinSize,
   IsIn,
   IsNumber,
+  Max,
+  MaxLength,
   Min,
   Validate,
   ValidatorConstraint,
@@ -27,16 +30,19 @@ function trimIfString(value: unknown): unknown {
 export class PayerDto {
   @IsString()
   @IsNotEmpty()
+  @MaxLength(100)
   memberId: string;
 
   @IsInt()
   @Min(0)
+  @Max(2147483647)
   amountPaid: number;
 }
 
 export class PercentageShareDto {
   @IsString()
   @IsNotEmpty()
+  @MaxLength(100)
   memberId: string;
 
   @IsNumber()
@@ -47,16 +53,19 @@ export class PercentageShareDto {
 export class ExactShareDto {
   @IsString()
   @IsNotEmpty()
+  @MaxLength(100)
   memberId: string;
 
   @IsInt()
   @Min(0)
+  @Max(2147483647)
   shareOwed: number;
 }
 
 export class WeightShareDto {
   @IsString()
   @IsNotEmpty()
+  @MaxLength(100)
   memberId: string;
 
   @IsNumber()
@@ -79,6 +88,8 @@ export class EqualSplitDto {
   @IsArray()
   @IsString({ each: true })
   @ArrayMinSize(1)
+  @ArrayMaxSize(50)
+  @MaxLength(100, { each: true })
   participantIds: string[];
 }
 
@@ -105,6 +116,7 @@ export class PercentageSplitDto {
   @ValidateNested({ each: true })
   @Type(() => PercentageShareDto)
   @ArrayMinSize(1)
+  @ArrayMaxSize(50)
   @Validate(PercentageSharesSumTo100Constraint)
   shares: PercentageShareDto[];
 }
@@ -117,6 +129,7 @@ export class ExactSplitDto {
   @ValidateNested({ each: true })
   @Type(() => ExactShareDto)
   @ArrayMinSize(1)
+  @ArrayMaxSize(50)
   shares: ExactShareDto[];
 }
 
@@ -128,6 +141,7 @@ export class WeightSplitDto {
   @ValidateNested({ each: true })
   @Type(() => WeightShareDto)
   @ArrayMinSize(1)
+  @ArrayMaxSize(50)
   shares: WeightShareDto[];
 }
 
@@ -153,12 +167,14 @@ class SplitMethodKnownConstraint implements ValidatorConstraintInterface {
 export class CreateSharedExpenseDto {
   @IsInt()
   @IsPositive()
+  @Max(2147483647)
   amount: number;
 
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => PayerDto)
   @ArrayMinSize(1)
+  @ArrayMaxSize(50)
   payers: PayerDto[];
 
   @IsObject()
@@ -182,11 +198,13 @@ export class CreateSharedExpenseDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(100)
   @Transform(({ value }) => trimIfString(value))
   category?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(500)
   @Transform(({ value }) => trimIfString(value))
   notes?: string;
 }
@@ -194,23 +212,28 @@ export class CreateSharedExpenseDto {
 export class CreateLoanDto {
   @IsString()
   @IsNotEmpty()
+  @MaxLength(100)
   lenderMemberId: string;
 
   @IsString()
   @IsNotEmpty()
+  @MaxLength(100)
   borrowerMemberId: string;
 
   @IsInt()
   @IsPositive()
+  @Max(2147483647)
   amount: number;
 
   @IsOptional()
   @IsString()
+  @MaxLength(100)
   @Transform(({ value }) => trimIfString(value))
   category?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(500)
   @Transform(({ value }) => trimIfString(value))
   notes?: string;
 }
@@ -218,14 +241,17 @@ export class CreateLoanDto {
 export class CreateCashMovementDto {
   @IsString()
   @IsNotEmpty()
+  @MaxLength(100)
   cashPayerMemberId: string;
 
   @IsString()
   @IsNotEmpty()
+  @MaxLength(100)
   cashReceiverMemberId: string;
 
   @IsInt()
   @IsPositive()
+  @Max(2147483647)
   amount: number;
 
   // Only REPAYMENT and SETTLEMENT are valid labels for a cash movement —
@@ -236,11 +262,13 @@ export class CreateCashMovementDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(100)
   @Transform(({ value }) => trimIfString(value))
   category?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(500)
   @Transform(({ value }) => trimIfString(value))
   notes?: string;
 }
@@ -248,19 +276,23 @@ export class CreateCashMovementDto {
 export class CreateRefundDto {
   @IsString()
   @IsNotEmpty()
+  @MaxLength(100)
   refundOfId: string;
 
   @IsInt()
   @IsPositive()
+  @Max(2147483647)
   refundAmount: number;
 
   @IsOptional()
   @IsString()
+  @MaxLength(100)
   @Transform(({ value }) => trimIfString(value))
   category?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(500)
   @Transform(({ value }) => trimIfString(value))
   notes?: string;
 }
@@ -268,10 +300,37 @@ export class CreateRefundDto {
 export class PostingDraftDto {
   @IsString()
   @IsNotEmpty()
+  @MaxLength(100)
   memberId: string;
 
   @IsInt()
+  @Min(-2147483648)
+  @Max(2147483647)
   amount: number;
+}
+
+@ValidatorConstraint({
+  name: 'adjustmentPositiveTotalWithinInt32',
+  async: false,
+})
+class AdjustmentPositiveTotalWithinInt32Constraint implements ValidatorConstraintInterface {
+  validate(postings: PostingDraftDto[]): boolean {
+    if (!Array.isArray(postings)) {
+      return false;
+    }
+    const positiveTotal = postings.reduce(
+      (sum, posting) =>
+        typeof posting?.amount === 'number' && posting.amount > 0
+          ? sum + posting.amount
+          : sum,
+      0,
+    );
+    return positiveTotal <= 2147483647;
+  }
+
+  defaultMessage(): string {
+    return 'adjustment positive total must not exceed 2147483647';
+  }
 }
 
 export class CreateAdjustmentDto {
@@ -281,15 +340,19 @@ export class CreateAdjustmentDto {
   @ValidateNested({ each: true })
   @Type(() => PostingDraftDto)
   @ArrayMinSize(1)
+  @ArrayMaxSize(50)
+  @Validate(AdjustmentPositiveTotalWithinInt32Constraint)
   postings: PostingDraftDto[];
 
   @IsOptional()
   @IsString()
+  @MaxLength(100)
   @Transform(({ value }) => trimIfString(value))
   category?: string;
 
   @IsOptional()
   @IsString()
+  @MaxLength(500)
   @Transform(({ value }) => trimIfString(value))
   notes?: string;
 }

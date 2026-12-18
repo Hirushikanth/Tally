@@ -11,22 +11,15 @@ import { AppModule } from './app.module';
 
 type RequestWithId = Request & { id?: string };
 
-async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
-    bufferLogs: true,
-  });
+/**
+ * Applies the production HTTP wiring (logging, request ID, Helmet, body limit,
+ * CORS, trust proxy, global ValidationPipe, shutdown hooks, request timeout)
+ * to an already-created Nest application. Exported so tests can exercise the
+ * real bootstrap configuration without booting AppModule.
+ */
+export function configureApp(app: NestExpressApplication): void {
   const config = app.get(ConfigService);
   const nodeEnv = config.get<string>('NODE_ENV', 'development');
-
-  // Sentry: optional — without SENTRY_DSN error reporting stays disabled.
-  const sentryDsn = config.get<string>('SENTRY_DSN');
-  if (sentryDsn) {
-    Sentry.init({
-      dsn: sentryDsn,
-      environment: nodeEnv,
-      tracesSampleRate: nodeEnv === 'production' ? 0.1 : 1.0,
-    });
-  }
 
   app.useLogger(app.get(Logger));
 
@@ -63,7 +56,31 @@ async function bootstrap() {
 
   app.enableShutdownHooks();
   app.getHttpServer().requestTimeout = 30_000;
+}
+
+async function bootstrap() {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    bufferLogs: true,
+  });
+  const config = app.get(ConfigService);
+  const nodeEnv = config.get<string>('NODE_ENV', 'development');
+
+  // Sentry: optional — without SENTRY_DSN error reporting stays disabled.
+  const sentryDsn = config.get<string>('SENTRY_DSN');
+  if (sentryDsn) {
+    Sentry.init({
+      dsn: sentryDsn,
+      environment: nodeEnv,
+      tracesSampleRate: nodeEnv === 'production' ? 0.1 : 1.0,
+    });
+  }
+
+  configureApp(app);
 
   await app.listen(config.getOrThrow<number>('PORT'));
 }
-void bootstrap();
+// Only boot when executed directly (`node dist/main`), so importing
+// configureApp in tests never starts the server or connects to the database.
+if (require.main === module) {
+  void bootstrap();
+}

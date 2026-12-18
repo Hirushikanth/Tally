@@ -773,26 +773,33 @@ describe('Phase 9 — Full Journey & Read Path E2E', () => {
         .expect(401);
     });
 
-    it('returns 403 for a non-member, a left member, and an unknown trip', async () => {
-      await supertest(app.getHttpServer())
+    it('returns the same 404 for a non-member, a left member, and an unknown trip (V111-05)', async () => {
+      const stranger = await supertest(app.getHttpServer())
         .get(`/trips/${tripId}/summary`)
         .set('Authorization', `Bearer ${strangerToken}`)
-        .expect(403);
+        .expect(404);
 
-      await supertest(app.getHttpServer())
+      const unknownTrip = await supertest(app.getHttpServer())
         .get('/trips/unknown-trip-id/summary')
         .set('Authorization', `Bearer ${ownerToken}`)
-        .expect(403);
+        .expect(404);
 
       await supertest(app.getHttpServer())
         .post(`/trips/${tripId}/members/leave`)
         .set('Authorization', `Bearer ${memberToken}`)
         .expect(200);
 
-      await supertest(app.getHttpServer())
+      const departed = await supertest(app.getHttpServer())
         .get(`/trips/${tripId}/summary`)
         .set('Authorization', `Bearer ${memberToken}`)
-        .expect(403);
+        .expect(404);
+
+      // Denied reads are indistinguishable: same message, no trip data.
+      expect(stranger.body.message).toBe(unknownTrip.body.message);
+      expect(departed.body.message).toBe(unknownTrip.body.message);
+      expect(unknownTrip.body.message).toBe('Trip not found');
+      expect(unknownTrip.body).not.toHaveProperty('tripId');
+      expect(unknownTrip.body).not.toHaveProperty('totalSpent');
     });
 
     it('keeps archived trips readable with accurate spending', async () => {
@@ -906,18 +913,18 @@ describe('Phase 9 — Full Journey & Read Path E2E', () => {
         .expect(401);
     });
 
-    it('returns 403 for a non-member reading balances', async () => {
+    it('returns 404 for a non-member reading balances (V111-05)', async () => {
       await supertest(app.getHttpServer())
         .get(`/trips/${tripId}/ledger/balances`)
         .set('Authorization', `Bearer ${strangerToken}`)
-        .expect(403);
+        .expect(404);
     });
 
-    it('returns 403 for a non-member listing events', async () => {
+    it('returns 404 for a non-member listing events (V111-05)', async () => {
       await supertest(app.getHttpServer())
         .get(`/trips/${tripId}/events`)
         .set('Authorization', `Bearer ${strangerToken}`)
-        .expect(403);
+        .expect(404);
     });
 
     it('returns 404 for a member ledger of a member from another trip', async () => {

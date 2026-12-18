@@ -12,6 +12,7 @@ import { MemberRole } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RequireRole } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
+import { TripReadGuard } from '../auth/trip-read.guard';
 import { AuthenticatedUser } from '../auth/jwt.strategy';
 import { PaginationQueryDto } from '../common/pagination/pagination.dto';
 import { EventsService } from './events.service';
@@ -85,7 +86,7 @@ export class EventsController {
 
   /** GET /trips/:tripId/events?page=1&pageSize=50 — paginated, newest first */
   @Get()
-  @RequireRole(MemberRole.VIEWER)
+  @UseGuards(TripReadGuard)
   getEvents(
     @Param('tripId') tripId: string,
     @Query() query: PaginationQueryDto,
@@ -95,7 +96,7 @@ export class EventsController {
 
   /** GET /trips/:tripId/events/:id */
   @Get(':id')
-  @RequireRole(MemberRole.VIEWER)
+  @UseGuards(TripReadGuard)
   getEventById(@Param('tripId') tripId: string, @Param('id') eventId: string) {
     return this.eventsService.findEventById(tripId, eventId);
   }

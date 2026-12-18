@@ -13,6 +13,7 @@ import { MemberRole } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RequireRole } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
+import { TripReadGuard } from '../auth/trip-read.guard';
 import { AuthenticatedUser } from '../auth/jwt.strategy';
 import { AddMemberDto } from './members.dto';
 import { MembersService } from './members.service';
@@ -31,7 +32,7 @@ export class MembersController {
 
   /** GET /trips/:tripId/members — list all active members */
   @Get()
-  @RequireRole(MemberRole.VIEWER)
+  @UseGuards(TripReadGuard)
   getMembers(@Param('tripId') tripId: string) {
     return this.membersService.getTripMembers(tripId);
   }
