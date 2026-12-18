@@ -30,19 +30,26 @@ terminology; the core references above describe current behavior.
 | [Phase 2 Documentation Reconciliation Plan](planning/PHASE2_DOCUMENTATION_PLAN.md) | Executed 2026-12-16 — baseline drift audit, work packages, verification, and acceptance mapping; merged into `Dev` (`554dad4`) |
 | [Phase 3 Product Surface Plan](planning/PHASE3_PRODUCT_SURFACE_PLAN.md) | Executed 2026-12-16/17 — archive/leave UI, refund/adjustment UI, read-path indexes, trip summary, shared share-resolution vectors; merged into `Dev` (`5db76a2`); local verification passed, live checks pending |
 | [Phase 4 Frontend Finish Plan](planning/PHASE4_FRONTEND_FINISH_PLAN.md) | Executed 2026-12-17 — manual a11y audit, audit fixes, design-system consistency, expanded axe coverage, Playwright Tier 1 visual/real-browser axe regression, WP6 docs close-out; merged into `Dev` via PR #34 (`1507279`); maintainer screen-reader/device checks pending (folded into Phase 5 sign-off) |
-| [Phase 5 Launch Readiness Plan](planning/PHASE5_LAUNCH_READINESS_PLAN.md) | Planned 2026-12-17, not started — v1.1.0 release: cold-start notice, read-only demo seed, Sentry enablement, `Dev` → `main` merge/deploy, live QA + maintainer SR/device checks, Neon backup/restore drill, README/badges/screenshots, `v1.1.0` tag |
+| [Phase 5 Launch Readiness Plan](planning/PHASE5_LAUNCH_READINESS_PLAN.md) | **COMPLETED 2026-12-18** — v1.1.0 released: cold-start notice (L-2), read-only demo seed (L-3), Sentry enabled (L-1), `Dev` → `main` deploy + live verification, WP4 Neon backup/restore drills, README/static coverage badge (L-4)/screenshots, tag `v1.1.0` @ `749e58a` + [GitHub release](https://github.com/Hirushikanth/Tally/releases/tag/v1.1.0); two launch defects fixed (F-1 refund advisory lock, F-2 SPA fallback); human SR/VC/N checks **DEFERRED** (L-5; owner: maintainer; before v1.1.1 planning), LQ-07/LQ-13/LQ-17 pending, 3 advisory exceptions accepted |
 
 Status: Phase 0 decisions are resolved. The v1.1 Phase 1 remediation is
 implemented (D1–D6; local manual verification passed on 2026-12-16, not live
 production checks) and merged into `Dev` (`45bfe53`). Phase 2 documentation
 reconciliation (`554dad4`) and Phase 3 product surface (`5db76a2`) are merged
-into `Dev` and are not yet advanced to `main`. Phase 4 frontend finish is
-complete on `feat/phase4-frontend-finish` (WP0–WP6; local automated verification
-passed on 2026-12-17, not live checks; maintainer screen-reader and real-device
-checks remain pending; not merged). Phase 5 launch readiness is planned
-([PHASE5_LAUNCH_READINESS_PLAN.md](planning/PHASE5_LAUNCH_READINESS_PLAN.md)) —
-it will merge `Dev` to `main`, deploy and verify v1.1.0 live, fold the pending
-maintainer checks into its sign-off, and tag the release.
+into `Dev`; Phases 1–4 shipped in v1.1.0. Phase 4 frontend finish is complete
+(WP0–WP6; local automated verification passed on 2026-12-17; its maintainer
+screen-reader and real-device checks were folded into Phase 5 and remain
+deferred). Phase 5 launch readiness is **COMPLETED 2026-12-18** — v1.1.0 was
+deployed through the pipeline, tagged `v1.1.0` at `749e58a` (PR #47) and
+published as a
+[GitHub release](https://github.com/Hirushikanth/Tally/releases/tag/v1.1.0);
+release bookkeeping lives on `Dev` while `main` @ `749e58a` stays the tagged
+release commit. The
+[Release Checklist](operations/RELEASE_CHECKLIST.md) records the full sign-off
+with explicit exceptions: maintainer human checks SR-01–SR-05, VC-07/VC-09 and
+VC-08/N-07 **DEFERRED** (owner: maintainer; complete before v1.1.1 planning
+begins), LQ-07/LQ-13/LQ-17 pending, and three accepted non-runtime-reachable
+advisory exceptions (`zod`, `deepmerge-ts`, `effect`).
 
 ## Testing & QA
 
