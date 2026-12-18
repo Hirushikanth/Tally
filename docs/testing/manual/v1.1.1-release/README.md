@@ -38,11 +38,18 @@ input simulation report at
   **23 suites / 299 tests**, frontend **56 files / 425 tests** (coverage
   94.2%/89.89%/97.19%/96.61%), bundle 566 kB raw WARN / 110.9 kB gzip,
   Playwright 128/16, 14 migrations no-op, lint + builds clean.
-- **WP6: IN PROGRESS.** Remaining: deliberate CI dispatch on the pushed
-  branch, maintainer confirmation, merge `feat/v1.1.1` → `Dev` → `main`
-  (production deploy through the single pipeline), live verification
-  (C.3), re-run of deferred maintainer checks (C.4), changelog, tag
-  `v1.1.1`, release.
+- **Deliberate CI dispatch (2026-12-18): GREEN — Node 24 evidence recorded.**
+  Run 50273837421 SUCCESS at branch tip `e1c9c69` (backend 23/299, frontend
+  56/425, coverage unchanged, fail-fast JWT proof, production-Sentry bundle
+  638 kB raw / 134.7 kB gzip — WARN but under fail walls). Linux visual
+  baselines verified (30 expected diffs, zero unexpected), committed
+  `872b06a` signed, pushed; confirming visual run 50275909641 green with
+  zero diffs. See MANUAL_TEST_REPORT evidence sections.
+- **WP6: AWAITING MAINTAINER CONFIRMATION.** Pre-merge gates all green (local
+  + CI + visual). Remaining: maintainer confirmation → merge
+  `feat/v1.1.1` → `Dev` → `main` (production deploy through the single
+  migrate-first pipeline), live verification (C.3), re-run of deferred
+  maintainer checks (C.4), changelog, tag `v1.1.1`, release.
 
 Evidence kinds used throughout, never conflated: **local**, **emulated**,
 **automated**, **live** (deployed stack), **provider-console**. Nothing is

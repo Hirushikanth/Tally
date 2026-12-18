@@ -78,7 +78,40 @@ for the pushed branch):
 | `prisma migrate status` | pass — **14 migrations, no new migration, schema up to date** (as the plan requires: no schema change in v1.1.1) |
 | Frontend `test:coverage` | **56 files / 425 tests passed**; coverage **94.2% statements / 89.89% branches / 97.19% functions / 96.61% lines** |
 | Frontend `build` + `check:bundle` | pass — **566 kB raw (WARN posture, fail >700 kB)** / **110.9 kB gzip ok** |
-| Frontend Playwright e2e | **128 passed, 16 skipped** — zero unexplained diffs; 30 macOS baselines intentionally refreshed for the V111 changes (Linux baselines go through the dispatched visual workflow at release) |
+| Frontend Playwright e2e | **128 passed, 16 skipped** — zero unexplained diffs; 30 macOS baselines intentionally refreshed for the V111 changes (Linux baselines refreshed via the dispatched workflow — evidence below) |
+
+## Deliberate CI dispatch — Node 24 evidence (2026-12-18)
+
+`ci.yml` dispatched on the pushed branch and reviewed as an actual run
+([run 50273837421](https://github.com/Hirushikanth/Tally/actions/runs/50273837421),
+`workflow_dispatch`, verified pinned to branch tip `e1c9c69`; single job,
+7m10s, Node 24.24.0, pnpm 10.33.2, ubuntu-latest):
+
+| Lane | Result |
+|---|---|
+| Run conclusion | **SUCCESS** — no failed jobs or steps |
+| `pnpm lint` / backend build / frontend build (Sentry, like production) | pass |
+| `prisma migrate deploy` (CI database) | pass — 14 migrations, no new |
+| Backend jest lanes | **23 suites / 299 tests** (108/97/94) — matches local exactly |
+| Frontend vitest + coverage thresholds | **56 files / 425 tests**; 94.2/89.89/97.19/96.61 — matches local exactly |
+| Fail-fast without `JWT_SECRET` | pass — server refuses to boot in production config |
+| `check:bundle` (production build incl. Sentry) | pass with **WARN** — **638 kB raw / 134.7 kB gzip** (fail walls 700/160). Heavier than the local dev build (566/110.9) because CI builds with Sentry like production; release-safe, but the closest metric to the warn wall — noted for next-release bundle work |
+
+Honest coverage note: this CI run is pinned to `e1c9c69`. The only commits after
+it on the branch are binary-only (30 Linux visual PNGs, `872b06a`) and
+docs-only (this record); no source changed after the CI-pinned commit, and
+the confirming visual run below executed at `872b06a`.
+
+## Linux visual baselines — dispatched workflow evidence (2026-12-18)
+
+Paired-baseline completion for the 30 intentional visual changes:
+
+| Step | Result |
+|---|---|
+| Generation run [50273890678](https://github.com/Hirushikanth/Tally/actions/runs/50273890678) (`update_snapshots=true`, SHA `e1c9c69`) | **SUCCESS** — 128 passed / 16 skipped, artifact `visual-snapshots-linux` (64 PNGs) |
+| Artifact verification | **Exactly 30 differing PNGs — the Linux counterparts of the 30 refreshed darwin baselines; 34 byte-identical; zero unexpected diffs** (dark/light × 1440/820/390: archived-trip, balances, dashboard, event-details-modal, ledger, settle as applicable per viewport) |
+| Baseline commit | `872b06a` `fix(frontend): refresh linux visual baselines for v1.1.1 changes` — SSH-signed, 30 PNGs only, pushed to `feat/v1.1.1` |
+| Confirming run [50275909641](https://github.com/Hirushikanth/Tally/actions/runs/50275909641) (no update flag, SHA `872b06a`) | **SUCCESS — 128 passed / 16 skipped, zero visual diffs** |
 
 ## Results — V111 behavioral proofs (C.2)
 
