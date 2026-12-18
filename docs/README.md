@@ -24,7 +24,8 @@ above describe current behaviour.
 
 | Document | Purpose |
 |---|---|
-| [v1.1.1 Scope and Backlog](planning/V1.1.1_SCOPE.md) | Docs archive complete 2026-12-18; remaining live-simulation findings (V111-01–08) and security review register (SEC-01–18) documented only — no fixes, no commits |
+| [v1.1.1 Scope and Backlog](planning/V1.1.1_SCOPE.md) | Docs archive complete 2026-12-18; live-simulation findings (V111-01–08) and security review register (SEC-01–18); implementation not started |
+| [v1.1.1 Implementation Plan](planning/V1.1.1_PLAN.md) | Planned 2026-12-18; WP0–WP6 sequence, security evidence gates, finding traceability, estimates, and release definition of done |
 
 ## Archived records
 
@@ -51,9 +52,9 @@ release bookkeeping lives on `Dev` while `main` @ `749e58a` stays the tagged
 release commit. The
 [Release Checklist](operations/RELEASE_CHECKLIST.md) records the full sign-off
 with explicit exceptions: maintainer human checks SR-01–SR-05, VC-07/VC-09 and
-VC-08/N-07 **DEFERRED** (owner: maintainer; complete before v1.1.1 planning
-begins), LQ-07/LQ-13/LQ-17 pending, and three accepted non-runtime-reachable
-advisory exceptions (`zod`, `deepmerge-ts`, `effect`).
+VC-08/N-07 plus LQ-07/LQ-13/LQ-17 are carried into v1.1.1 WP0 by maintainer
+decision on 2026-12-18; three non-runtime-reachable advisory exceptions
+(`zod`, `deepmerge-ts`, `effect`) must be re-triaged during the security review.
 
 ## Testing & QA
 

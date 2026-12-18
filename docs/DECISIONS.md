@@ -20,7 +20,7 @@ and consequences.
 | L-2 | Render cold start: frontend message + docs, no warm-up ping | Accepted — 2026-12-17 |
 | L-3 | Public read-only demo trip with non-production credentials | Accepted — 2026-12-17 |
 | L-4 | Static self-reported coverage badge | Accepted — 2026-12-17 |
-| L-5 | Maintainer SR/VC/N checks folded into Phase 5 sign-off | Accepted — 2026-12-17; human checks DEFERRED — 2026-12-18 |
+| L-5 | Maintainer SR/VC/N checks folded into Phase 5 sign-off | Accepted — 2026-12-17; human checks carried into v1.1.1 WP0 — 2026-12-18 |
 
 ---
 
@@ -561,8 +561,8 @@ badge remains a post-release follow-up rather than a launch dependency.
 
 ### L-5 — Maintainer SR/VC/N checks folded into Phase 5 sign-off
 
-- **Status:** Accepted — 2026-12-17; **human checks DEFERRED at sign-off —
-  2026-12-18** (not ticked as pass)
+- **Status:** Accepted — 2026-12-17; **human checks DEFERRED at sign-off and
+  carried into v1.1.1 WP0 — 2026-12-18** (not ticked as pass)
 - **Area:** Phase 4 maintainer manual accessibility/device checks, Phase 5
   release sign-off
 
@@ -574,19 +574,22 @@ desktop-rail confirmation) — into Phase 5 sign-off against the deployed
 v1.1.0 app, so they are tracked in one release gate rather than a separate
 Phase 4 track.
 
-**Current status — DEFERRED.** At the 2026-12-18 v1.1.0 sign-off the
-maintainer deferred these human checks: owner **maintainer**; to complete
-**before v1.1.1 planning begins**. They remain unchecked/unpassed in the
-[release checklist](operations/RELEASE_CHECKLIST.md) "Exceptions / deferred at
-sign-off" block and in the
-[phase-5 manual test report](archive/testing/manual/phase-5/MANUAL_TEST_REPORT.md);
-optional VC-12 Windows forced-colors was also not run. Automated/emulated
-live checks passed (LQ-14 responsive/keyboard, LQ-15 axe 0 violations, LQ-16
-reduced motion), but they do not substitute for the human/device checks.
+**Current status — CARRIED INTO V1.1.1 WP0.** At the 2026-12-18 v1.1.0
+sign-off the maintainer deferred these human checks. They remain
+unchecked/unpassed in the historical [release checklist](operations/RELEASE_CHECKLIST.md)
+"Exceptions / deferred at sign-off" block and
+[phase-5 manual test report](archive/testing/manual/phase-5/MANUAL_TEST_REPORT.md).
+On 2026-12-18 the maintainer approved carrying them, together with
+LQ-07/LQ-13/LQ-17, into the v1.1.1 entry gate rather than blocking production of
+the plan; see [V1.1.1_PLAN.md](planning/V1.1.1_PLAN.md). Optional VC-12 Windows
+forced-colors was also not run. Automated/emulated live checks passed (LQ-14
+responsive/keyboard, LQ-15 axe 0 violations, LQ-16 reduced motion), but they do
+not substitute for the human/device checks.
 
 **Consequences.** v1.1.0 was released with human/device accessibility checks
-explicitly deferred, not claimed as passed; the maintainer must complete them
-and resolve any blockers before v1.1.1 planning begins.
+explicitly deferred, not claimed as passed. The maintainer has assigned them to
+v1.1.1 WP0; blockers found there must be resolved before v1.1.1 implementation
+continues, and affected views require a focused re-check after UI changes.
 
 ## Phase 5 close-out notes (non-ADR)
 
