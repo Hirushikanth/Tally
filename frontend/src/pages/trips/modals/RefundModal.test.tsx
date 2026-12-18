@@ -82,11 +82,11 @@ describe('RefundModal', () => {
     expect(dialog).toHaveTextContent('Original shared expense');
     expect(dialog).toHaveTextContent('Dinner at the lodge');
     expect(dialog).toHaveTextContent('Original amount');
-    expect(dialog).toHaveTextContent('Rs 100');
+    expect(dialog).toHaveTextContent('Rs 100.00');
     expect(dialog).toHaveTextContent('Already refunded');
-    expect(dialog).toHaveTextContent('Rs 25');
+    expect(dialog).toHaveTextContent('Rs 25.00');
     expect(dialog).toHaveTextContent('Still refundable');
-    expect(dialog).toHaveTextContent('Rs 75');
+    expect(dialog).toHaveTextContent('Rs 75.00');
   });
 
   it('renders plain-text category options without emoji', () => {
@@ -167,7 +167,7 @@ describe('RefundModal', () => {
     await user.type(input, '75.01');
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'You can refund at most Rs 75.',
+      'You can refund at most Rs 75.00.',
     );
     expect(input).toHaveAttribute('aria-invalid', 'true');
     expect(submit).toBeDisabled();

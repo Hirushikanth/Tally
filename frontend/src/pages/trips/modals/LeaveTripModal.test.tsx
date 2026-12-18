@@ -99,7 +99,7 @@ describe('LeaveTripModal', () => {
 
     const dialog = screen.getByRole('dialog', { name: 'Leave trip' });
     expect(dialog).toHaveTextContent(/balance must be settled first/i);
-    expect(dialog).toHaveTextContent('− Rs 500');
+    expect(dialog).toHaveTextContent('− Rs 500.00');
 
     const leaveButton = within(dialog).getByRole('button', { name: 'Leave' });
     expect(leaveButton).toBeDisabled();

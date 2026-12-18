@@ -118,6 +118,20 @@ describe('Sidebar navigation', () => {
     ]);
   });
 
+  it('labels trip chips with activity counts, falling back to currency', () => {
+    renderSidebar('/trips/t1');
+
+    // t1 has no business events: the chip shows the currency code instead.
+    const kandyChip = screen.getByRole('button', { name: /Kandy → Ella/ });
+    expect(kandyChip).toHaveTextContent('LKR');
+    expect(kandyChip).not.toHaveTextContent(/0 activit/);
+
+    // t2 has 4 business events of mixed types: labelled as activities.
+    const galleChip = screen.getByRole('button', { name: /Galle weekend/ });
+    expect(galleChip).toHaveTextContent('4 activities');
+    expect(galleChip).not.toHaveTextContent('4 exp');
+  });
+
   it('keeps distinct active states for settle and ledger', () => {
     const { unmount } = renderSidebar('/trips/t1/settle');
     let primary = screen.getByRole('navigation', { name: 'Primary' });

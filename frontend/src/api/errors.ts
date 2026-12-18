@@ -28,3 +28,15 @@ export function getApiErrorMessage(err: unknown, fallback: string): string {
   }
   return fallback;
 }
+
+/**
+ * Uniform, non-disclosing copy for add-member failures. The API returns the
+ * same 409 with the same body for unknown accounts and existing members (D6);
+ * this offers both next steps without revealing which condition occurred.
+ */
+export function getAddMemberErrorMessage(err: unknown): string {
+  if (err instanceof AxiosError && err.response?.status === 409) {
+    return "We couldn't add this person. Check the email address and whether they're already in this trip.";
+  }
+  return getApiErrorMessage(err, 'Could not add member');
+}

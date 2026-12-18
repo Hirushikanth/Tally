@@ -269,8 +269,8 @@ describe('TripDashboardPage', () => {
       value: figure.querySelector('dd')?.textContent,
     }));
     expect(figures).toEqual([
-      { label: 'Spent together', value: 'Rs 1,000' },
-      { label: 'You are owed', value: 'Rs 500' },
+      { label: 'Spent together', value: 'Rs 1,000.00' },
+      { label: 'You are owed', value: 'Rs 500.00' },
     ]);
 
     // Category breakdown from shared expenses only.
@@ -278,7 +278,7 @@ describe('TripDashboardPage', () => {
       .getByRole('heading', { name: 'Where the money went' })
       .closest('section') as HTMLElement;
     expect(within(spendingCard).getByText('Food')).toBeInTheDocument();
-    expect(within(spendingCard).getByText('Rs 1,000')).toBeInTheDocument();
+    expect(within(spendingCard).getByText('Rs 1,000.00')).toBeInTheDocument();
 
     // The chart uses backend balances.
     expect(screen.getByRole('heading', { name: 'Where everyone stands' })).toBeInTheDocument();
@@ -287,7 +287,7 @@ describe('TripDashboardPage', () => {
       .closest('section') as HTMLElement;
     expect(within(chart).getByText('Alice')).toBeInTheDocument();
     expect(within(chart).getByText('(you)')).toBeInTheDocument();
-    expect(screen.getByText('Alice (you) is owed Rs 500')).toBeInTheDocument();
+    expect(screen.getByText('Alice (you) is owed Rs 500.00')).toBeInTheDocument();
 
     // Latest events are labelled by event type, not all as expenses.
     const latestCard = screen
@@ -332,14 +332,14 @@ describe('TripDashboardPage', () => {
       .getByRole('heading', { name: 'Where the money went' })
       .closest('section') as HTMLElement;
     expect(within(spendingCard).getByText('Transport')).toBeInTheDocument();
-    expect(within(spendingCard).getByText('Rs 1,500')).toBeInTheDocument();
+    expect(within(spendingCard).getByText('Rs 1,500.00')).toBeInTheDocument();
     expect(within(spendingCard).getByText('Food')).toBeInTheDocument();
-    expect(within(spendingCard).getByText('Rs 1,000')).toBeInTheDocument();
+    expect(within(spendingCard).getByText('Rs 1,000.00')).toBeInTheDocument();
 
     const spentFigure = screen
       .getByText('Spent together')
       .closest('.dashboard-figure') as HTMLElement;
-    expect(spentFigure).toHaveTextContent('Rs 2,500');
+    expect(spentFigure).toHaveTextContent('Rs 2,500.00');
 
     await user.click(
       screen.getByRole('button', { name: /View details for.*Lunch in Ella/ }),
@@ -348,6 +348,71 @@ describe('TripDashboardPage', () => {
       screen.getByRole('heading', { name: 'Shared expense details' }),
     ).toBeInTheDocument();
   });
+
+  it('shows the writer empty-card copy with invitations for writers', () => {
+    mockTripData({ role: 'OWNER' });
+    mockSummary();
+    mockBalances(0);
+
+    renderDashboard();
+
+    const spendingCard = screen
+      .getByRole('heading', { name: 'Where the money went' })
+      .closest('section') as HTMLElement;
+    const latestCard = screen
+      .getByRole('heading', { name: 'Latest' })
+      .closest('section') as HTMLElement;
+
+    expect(
+      within(spendingCard).getByText(
+        'No shared spending yet. Add an expense and the breakdown will appear here.',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(latestCard).getByText(
+        'No activity yet. Add an expense, loan, or payment to see it here.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    {
+      label: 'VIEWER on an active trip',
+      setup: () => mockTripData({ role: 'VIEWER' }),
+    },
+    {
+      label: 'archived trip',
+      setup: () => mockTripData({ role: 'OWNER', status: 'ARCHIVED' }),
+    },
+  ])(
+    'shows read-only empty-card copy with no Add expense invitations for a $label',
+    ({ setup }) => {
+      setup();
+      mockSummary();
+      mockBalances(0);
+
+      renderDashboard();
+
+      const spendingCard = screen
+        .getByRole('heading', { name: 'Where the money went' })
+        .closest('section') as HTMLElement;
+      const latestCard = screen
+        .getByRole('heading', { name: 'Latest' })
+        .closest('section') as HTMLElement;
+
+      expect(
+        within(spendingCard).getByText('No shared spending recorded yet.'),
+      ).toBeInTheDocument();
+      expect(
+        within(latestCard).getByText(
+          'Nothing has been recorded in this trip yet.',
+        ),
+      ).toBeInTheDocument();
+      expect(within(spendingCard).queryByText(/Add an expense/i)).toBeNull();
+      expect(within(latestCard).queryByText(/Add an expense/i)).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Add expense' })).not.toBeInTheDocument();
+    },
+  );
 
   it('shows loading states while the trip summary is pending', () => {
     mockTripData();

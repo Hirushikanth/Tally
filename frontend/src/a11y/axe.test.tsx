@@ -666,7 +666,7 @@ describe('axe accessibility scans', () => {
     } as never);
     renderRoute('/trips/t1/settle', '/trips/:tripId/settle', <SettleUpPage />);
     expect(
-      screen.getByRole('heading', { name: 'Everyone is square' }),
+      screen.getByRole('heading', { name: 'Nothing to settle yet' }),
     ).toBeInTheDocument();
     await expectNoSeriousViolations();
   });

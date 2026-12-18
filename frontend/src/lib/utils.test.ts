@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  activityCountLabel,
   currencySymbol,
   eventTypeLabel,
   formatAmount,
@@ -9,20 +10,20 @@ import {
 } from '@/lib/utils';
 
 describe('formatAmount', () => {
-  it('formats whole minor units as LKR without decimals', () => {
-    expect(formatAmount(84200)).toBe('Rs 842');
-  });
-
-  it('formats 0 as Rs 0', () => {
-    expect(formatAmount(0)).toBe('Rs 0');
-  });
-
-  it('keeps 2 decimals when not a whole number', () => {
+  it('formats LKR with international grouping and exactly two decimals', () => {
+    expect(formatAmount(84200)).toBe('Rs 842.00');
     expect(formatAmount(84250)).toBe('Rs 842.50');
+    expect(formatAmount(10300000)).toBe('Rs 103,000.00');
+  });
+
+  it('formats 0 as Rs 0.00', () => {
+    expect(formatAmount(0)).toBe('Rs 0.00');
   });
 
   it('uses the passed currency as a prefix for non-LKR', () => {
     expect(formatAmount(1000, 'USD')).toBe('USD 10.00');
+    expect(formatAmount(15000, 'USD')).toBe('USD 150.00');
+    expect(formatAmount(250000, 'USD')).toBe('USD 2,500.00');
   });
 });
 
@@ -44,13 +45,30 @@ describe('currencySymbol', () => {
 
 describe('formatSignedAmount', () => {
   it('signs positive and negative amounts with the trip currency', () => {
-    expect(formatSignedAmount(5000)).toBe('+ Rs 50');
-    expect(formatSignedAmount(-5000)).toBe('− Rs 50');
+    expect(formatSignedAmount(5000)).toBe('+ Rs 50.00');
+    expect(formatSignedAmount(-5000)).toBe('− Rs 50.00');
     expect(formatSignedAmount(250000, 'USD')).toBe('+ USD 2,500.00');
   });
 
+  it('uses the true minus sign U+2212 for negative amounts with grouping', () => {
+    const formatted = formatSignedAmount(-10300000);
+    expect(formatted).toBe('− Rs 103,000.00');
+    expect(formatted.charCodeAt(0)).toBe(0x2212);
+  });
+
   it('omits the sign for zero', () => {
-    expect(formatSignedAmount(0)).toBe('Rs 0');
+    expect(formatSignedAmount(0)).toBe('Rs 0.00');
+  });
+});
+
+describe('activityCountLabel', () => {
+  it('uses the plural form for zero and multiple counts', () => {
+    expect(activityCountLabel(0)).toBe('0 activities');
+    expect(activityCountLabel(13)).toBe('13 activities');
+  });
+
+  it('uses the singular form for one', () => {
+    expect(activityCountLabel(1)).toBe('1 activity');
   });
 });
 

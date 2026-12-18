@@ -100,11 +100,11 @@ describe('BalanceChart', () => {
     expect(within(bobItem).getByText('Bob')).toBeInTheDocument();
 
     // Values exposed to assistive technology as full sentences.
-    expect(within(aliceItem).getByText('Alice (you) is owed Rs 4,000')).toBeInTheDocument();
-    expect(within(daveItem).getByText('Dave is owed Rs 2,000')).toBeInTheDocument();
+    expect(within(aliceItem).getByText('Alice (you) is owed Rs 4,000.00')).toBeInTheDocument();
+    expect(within(daveItem).getByText('Dave is owed Rs 2,000.00')).toBeInTheDocument();
     expect(within(carolItem).getByText('Carol is square')).toBeInTheDocument();
-    expect(within(erinItem).getByText('Erin owes Rs 2,000')).toBeInTheDocument();
-    expect(within(bobItem).getByText('Bob owes Rs 4,000')).toBeInTheDocument();
+    expect(within(erinItem).getByText('Erin owes Rs 2,000.00')).toBeInTheDocument();
+    expect(within(bobItem).getByText('Bob owes Rs 4,000.00')).toBeInTheDocument();
 
     // Positive balances extend right in teal, negative left in copper.
     const aliceBar = aliceItem.querySelector('.zc-bar') as HTMLElement;
@@ -134,7 +134,7 @@ describe('BalanceChart', () => {
     expect(screen.getByText('is owed')).toBeInTheDocument();
     expect(
       screen.getByText(
-        'The group nets to Rs 0. Every amount owed is matched by an amount due.',
+        'The group nets to Rs 0.00. Every amount owed is matched by an amount due.',
       ),
     ).toBeInTheDocument();
     expect(
@@ -188,7 +188,7 @@ describe('BalanceChart', () => {
     expect(screen.getByText('(you)')).toBeInTheDocument();
     expect(screen.getByText('Alexandria Montgomery')).toBeInTheDocument();
     expect(
-      screen.getByText('Hirushikanth Manamperi (you) is owed Rs 1,200'),
+      screen.getByText('Hirushikanth Manamperi (you) is owed Rs 1,200.00'),
     ).toBeInTheDocument();
   });
 
