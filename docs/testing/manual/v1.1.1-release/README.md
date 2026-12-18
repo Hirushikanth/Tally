@@ -45,11 +45,17 @@ input simulation report at
   baselines verified (30 expected diffs, zero unexpected), committed
   `872b06a` signed, pushed; confirming visual run 50275909641 green with
   zero diffs. See MANUAL_TEST_REPORT evidence sections.
-- **WP6: AWAITING MAINTAINER CONFIRMATION.** Pre-merge gates all green (local
-  + CI + visual). Remaining: maintainer confirmation → merge
-  `feat/v1.1.1` → `Dev` → `main` (production deploy through the single
-  migrate-first pipeline), live verification (C.3), re-run of deferred
-  maintainer checks (C.4), changelog, tag `v1.1.1`, release.
+- **WP6 (2026-12-18): DEPLOYED + C.3 VERIFIED; close-out in progress.**
+  PR #51 merged `feat/v1.1.1` → `Dev` (`d52006d`); PR #52 merged
+  `Dev → main` (`b29b1be`) — production deploy run 50277040084 green
+  (secrets 7/7, migrations no-op, Render live, pinned `vercel@69.4.0`
+  confirmed, smoke journey passed) and CI-on-main run 50277039954 green.
+  C.3 live verification complete: **28/28 security checks and 8/8 V111
+  browser replays PASS against production** (all test trips archived,
+  footprint documented). Register live-evidence cells closed except the
+  three maintainer console rows. Remaining: **C.4 maintainer checks
+  (SR-01–05, VC-07/09, VC-08/N-07)**, tag `v1.1.1`, GitHub release, and
+  the completion record.
 
 Evidence kinds used throughout, never conflated: **local**, **emulated**,
 **automated**, **live** (deployed stack), **provider-console**. Nothing is
