@@ -9,7 +9,7 @@ All notable changes to Tally are documented here. The format follows
 Production launch release — deployed live (SPA on Vercel, API on Render,
 PostgreSQL on Neon) through the CI/CD pipeline on 2026-12-17. Evidence and
 pending follow-ups are recorded in
-[`docs/testing/manual/phase-5/`](docs/testing/manual/phase-5/README.md).
+[`docs/archive/testing/manual/phase-5/`](docs/archive/testing/manual/phase-5/README.md).
 
 ### Added
 

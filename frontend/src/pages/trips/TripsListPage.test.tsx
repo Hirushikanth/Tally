@@ -52,7 +52,7 @@ describe('TripsListPage', () => {
     expect(activeLink).toHaveTextContent('Active');
     expect(activeLink).toHaveTextContent('LKR');
     expect(activeLink).toHaveTextContent('1 traveler');
-    expect(activeLink).toHaveTextContent('0 expenses');
+    expect(activeLink).toHaveTextContent('0 activities');
   });
 
   it('shows an accessible skeleton grid while trips load', () => {

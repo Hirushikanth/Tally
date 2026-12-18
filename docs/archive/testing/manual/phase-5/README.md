@@ -40,7 +40,7 @@ explicitly states it was run against the deployed stack.
 - **Release sign-off (2026-12-18):** v1.1.0 tagged `v1.1.0` @ `749e58a` and
   [GitHub release](https://github.com/Hirushikanth/Tally/releases/tag/v1.1.0)
   published (2026-12-17);
-  [RELEASE_CHECKLIST.md](../../../operations/RELEASE_CHECKLIST.md) signed off
+  [RELEASE_CHECKLIST.md](../../../../operations/RELEASE_CHECKLIST.md) signed off
   2026-12-18 with the L-5 human checks **DEFERRED** (owner: maintainer;
   before v1.1.1 planning), LQ-07/LQ-13/LQ-17 pending, and three accepted
   advisory exceptions (`zod`, `deepmerge-ts`, `effect`). See the checklist's
@@ -87,7 +87,7 @@ Notes:
 
 Implemented L-2 ("message + document, no warm-up automation"): a slow-request
 notice for Render free-tier cold starts, plus the
-[Cold starts (free tier)](../../../operations/DEPLOYMENT.md#cold-starts-free-tier)
+[Cold starts (free tier)](../../../../operations/DEPLOYMENT.md#cold-starts-free-tier)
 subsection in `DEPLOYMENT.md`.
 
 **Design notes**
@@ -136,7 +136,7 @@ evidence below is local.
   `backend/scripts/seed-demo.ts` (thin CLI; `pnpm --filter backend seed:demo`,
   `--recreate` for an additive reset). Defaults: `demo@tally.app` /
   `DemoOnly2026` (public, non-production by design, documented in
-  [docs/operations/DEMO.md](../../../operations/DEMO.md)).
+  [docs/operations/DEMO.md](../../../../operations/DEMO.md)).
 - `tsx` added as a backend **devDependency** (`seed:demo` script) because Node
   24 native type stripping failed on the posting engine's extensionless imports
   (`ERR_MODULE_NOT_FOUND`); no runtime dependency added. ESLint now also lints
@@ -162,7 +162,7 @@ evidence below is local.
 - Re-run is a no-op (no new rows); `--recreate` seeds a new dated archived trip
   (e.g. `(Dec 2026)`) without touching earlier trips. No `UPDATE`/`DELETE` on
   `Posting`/`BusinessEvent` is ever attempted.
-- Docs: new [DEMO.md](../../../operations/DEMO.md), linked from
+- Docs: new [DEMO.md](../../../../operations/DEMO.md), linked from
   `docs/README.md`, `DEPLOYMENT.md`, and a "Public demo account (L-3)" note
   under accepted trade-offs in `SECURITY.md`.
 - Test-infra note: `backend/test/jest-e2e.json` `testTimeout` raised from the
@@ -508,7 +508,7 @@ changed outside the normal QA journey writes.
 
 **README screenshots (WP5 / Appendix C, captured live 2026-12-17)**
 
-Stored under [`docs/assets/screenshots/`](../../../assets/screenshots/); all
+Stored under [`docs/assets/screenshots/`](../../../../assets/screenshots/); all
 ≤ 261 KB, cropped to app viewport (no browser chrome), captured logged in as
 the demo user except shot 1. Shots 3, 4, 6 are 1425×900 because Edge reserved
 a 15 px classic scrollbar inside the 1440 px viewport; shot 1/2/5 are 1440×900;
@@ -702,7 +702,7 @@ never written or reconfigured.
 ## Release checklist backlog (unchecked live items)
 
 > **Historical WP0 snapshot (2026-12-17).** Superseded by the 2026-12-18
-> sign-off in [RELEASE_CHECKLIST.md](../../../operations/RELEASE_CHECKLIST.md):
+> sign-off in [RELEASE_CHECKLIST.md](../../../../operations/RELEASE_CHECKLIST.md):
 > the checked items and the explicit "Exceptions / deferred at sign-off" block
 > there are authoritative. The list below is retained as written for the WP0
 > record.
@@ -768,7 +768,7 @@ checklist's release-commit gate has not yet been re-run on the release commit.
 ## Related
 
 - [Phase 5 Launch Readiness Plan](../../../planning/PHASE5_LAUNCH_READINESS_PLAN.md)
-- [Release Checklist](../../../operations/RELEASE_CHECKLIST.md)
-- [Deployment Runbook](../../../operations/DEPLOYMENT.md)
+- [Release Checklist](../../../../operations/RELEASE_CHECKLIST.md)
+- [Deployment Runbook](../../../../operations/DEPLOYMENT.md)
 - [Phase 4 Manual Testing](../phase-4/README.md)
-- [Testing conventions](../../README.md)
+- [Testing conventions](../../../../testing/README.md)

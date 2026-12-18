@@ -4,7 +4,7 @@
 > **Status:** **COMPLETED — 2026-12-18.** WP0–WP6 executed; v1.1.0 tagged at `749e58a` (PR #47) and released ([GitHub release](https://github.com/Hirushikanth/Tally/releases/tag/v1.1.0)), signed off with the documented exceptions. Release bookkeeping lives on `Dev`; `main` @ `749e58a` remains the tagged release commit. See the completion record at the bottom.
 > **Parent plan:** [`FEATURE_READINESS_PLAN.md`](FEATURE_READINESS_PLAN.md) → "Phase 5 — Launch readiness (about 3–4 days)"
 > **Baseline:** `Dev` @ `1507279` (PR #34, Phase 1–4 merged); `main` @ `74f96f4` (v1.0.0-era, behind `Dev`). Live stack: SPA on Vercel, API on Render, Postgres on Neon (v1.0.0 deploy).
-> **Decisions in force:** D1–D8; plus the Phase 5 launch decisions L-1–L-5 (§1.4, recorded in [`DECISIONS.md`](../DECISIONS.md)).
+> **Decisions in force:** D1–D8; plus the Phase 5 launch decisions L-1–L-5 (§1.4, recorded in [`DECISIONS.md`](../../DECISIONS.md)).
 > **Audience:** the maintainer and any AI agent picking up a work package. Each WP is written to be executable on its own.
 
 ---
@@ -430,7 +430,7 @@ Crop to the app viewport, no browser chrome; keep each ≤ ~300 kB. Prefer PNG f
 the pipeline on 2026-12-17, tagged `v1.1.0` at `749e58a` (PR #47) and published
 as a [GitHub release](https://github.com/Hirushikanth/Tally/releases/tag/v1.1.0);
 sign-off is recorded in
-[RELEASE_CHECKLIST.md](../operations/RELEASE_CHECKLIST.md). Release bookkeeping
+[RELEASE_CHECKLIST.md](../../operations/RELEASE_CHECKLIST.md). Release bookkeeping
 lives on `Dev`; `main` @ `749e58a` remains the tagged release commit. Deferred
 items are listed below and in the checklist's "Exceptions / deferred at sign-off"
 block — they are not recorded as passes.
@@ -450,7 +450,7 @@ block — they are not recorded as passes.
   automation, limitation documented in `DEPLOYMENT.md`; tests added and gates
   green, bundle stayed under the warn line.
 - **WP2 — Demo seed (L-3):** idempotent seed script and integration tests
-  (`71d07c8`), public [DEMO.md](../operations/DEMO.md), additive `--recreate`
+  (`71d07c8`), public [DEMO.md](../../operations/DEMO.md), additive `--recreate`
   reset; production seeded the archived read-only trip `Kandy Weekend — demo`
   (`cmxrunn0k0008czg8jkyxzxii`) with public non-production credentials.
 - **WP3 — Merge, deploy, live verification:** release PR #37 (`ba149df`) deployed
@@ -491,7 +491,7 @@ block — they are not recorded as passes.
   `backend/tests/restricted-role-refund.integration-spec.ts`; deployed via PR
   #39 (`ebffdc7`, deploy run 50121334056); live refund proof 201/201/400 with
   over-cap 400. The D5 amendment is already recorded in
-  [`DECISIONS.md`](../DECISIONS.md) (D5 decision item 3 and Consequences).
+  [`DECISIONS.md`](../../DECISIONS.md) (D5 decision item 3 and Consequences).
 - **F-2 / Finding 2 — Vercel SPA fallback:** deep links/hard reloads on client
   routes returned Vercel `404 NOT_FOUND` because `frontend/vercel.json` lacked
   an SPA fallback rewrite. Fixed in `48d5405` (catch-all `/(.*)` → `/index.html`
@@ -506,7 +506,7 @@ See [FIX_PLAN.md](../testing/manual/phase-5/FIX_PLAN.md) for both findings.
 - Phase 5 records: [README](../testing/manual/phase-5/README.md),
   [MANUAL_TEST_REPORT.md](../testing/manual/phase-5/MANUAL_TEST_REPORT.md),
   [FIX_PLAN.md](../testing/manual/phase-5/FIX_PLAN.md).
-- Release: [RELEASE_CHECKLIST.md](../operations/RELEASE_CHECKLIST.md), tag
+- Release: [RELEASE_CHECKLIST.md](../../operations/RELEASE_CHECKLIST.md), tag
   `v1.1.0` @ `749e58a`, GitHub release
   https://github.com/Hirushikanth/Tally/releases/tag/v1.1.0; deploy runs
   50113489192 (release), 50121334056 (refund hotfix), 50134631637 (final

@@ -20,7 +20,7 @@ and consequences.
 | L-2 | Render cold start: frontend message + docs, no warm-up ping | Accepted — 2026-12-17 |
 | L-3 | Public read-only demo trip with non-production credentials | Accepted — 2026-12-17 |
 | L-4 | Static self-reported coverage badge | Accepted — 2026-12-17 |
-| L-5 | Maintainer SR/VC/N checks folded into Phase 5 sign-off | Accepted — 2026-12-17; human checks DEFERRED — 2026-12-18 |
+| L-5 | Maintainer SR/VC/N checks folded into Phase 5 sign-off | Accepted — 2026-12-17; human checks carried into v1.1.1 WP0 — 2026-12-18 |
 
 ---
 
@@ -355,7 +355,7 @@ showcase with no fixed deadline and a capacity of under 5 hours per week. That
 makes security, ledger correctness, and operational readiness non-negotiable,
 and pushes broad feature or visual expansion behind the safety work. The
 current frontend identity is Paper & Copper (light) and Night Teal (dark), as
-recorded in [FRONTEND_REDESIGN.md](planning/FRONTEND_REDESIGN.md).
+recorded in [FRONTEND_REDESIGN.md](archive/planning/FRONTEND_REDESIGN.md).
 
 ### Decision
 
@@ -369,7 +369,7 @@ recorded in [FRONTEND_REDESIGN.md](planning/FRONTEND_REDESIGN.md).
 3. **Schedule relaunch and UI expansion after Phase 1 and Phase 2.** Ship the
    Phase 1 remediation and Phase 2 documentation reconciliation first, then
    sequence Phase 3 product surface, Phase 4 UI finish, and Phase 5 launch
-   readiness from [FEATURE_READINESS_PLAN.md](planning/FEATURE_READINESS_PLAN.md).
+   readiness from [FEATURE_READINESS_PLAN.md](archive/planning/FEATURE_READINESS_PLAN.md).
    Under 5 hours/week, work proceeds in small tested slices; Phase 3/5 launch
    essentials take priority over broad UI expansion, with Phase 4 polish after
    launch essentials.
@@ -458,7 +458,7 @@ anti-aliasing rasterization. GitHub also rejects dispatching a
 
 These launch decisions were recorded in the Phase 5 plan on 2026-12-17 and are
 encoded here at close-out; see the
-[Phase 5 completion record](planning/PHASE5_LAUNCH_READINESS_PLAN.md#completion-record-2026-12-18)
+[Phase 5 completion record](archive/planning/PHASE5_LAUNCH_READINESS_PLAN.md#completion-record-2026-12-18)
 for evidence and deferrals.
 
 ### L-1 — Sentry enabled for v1.1.0
@@ -552,7 +552,7 @@ change. Values sourced from the Phase 5 WP0 baseline evidence (Node 24,
 `pnpm --filter frontend test:coverage`, 54 files / 397 tests, thresholds
 40/40/40/30): **94.2% statements / 89.89% branches / 97.16% functions /
 96.61% lines**, as of **2026-12-17**, linked to the
-[phase-5 baseline record](testing/manual/phase-5/README.md). The README states
+[phase-5 baseline record](archive/testing/manual/phase-5/README.md). The README states
 explicitly that the badge is static and self-reported, not live CI output.
 
 **Consequences.** The badge is a dated local snapshot, not a live metric; the
@@ -561,8 +561,8 @@ badge remains a post-release follow-up rather than a launch dependency.
 
 ### L-5 — Maintainer SR/VC/N checks folded into Phase 5 sign-off
 
-- **Status:** Accepted — 2026-12-17; **human checks DEFERRED at sign-off —
-  2026-12-18** (not ticked as pass)
+- **Status:** Accepted — 2026-12-17; **human checks DEFERRED at sign-off and
+  carried into v1.1.1 WP0 — 2026-12-18** (not ticked as pass)
 - **Area:** Phase 4 maintainer manual accessibility/device checks, Phase 5
   release sign-off
 
@@ -574,19 +574,22 @@ desktop-rail confirmation) — into Phase 5 sign-off against the deployed
 v1.1.0 app, so they are tracked in one release gate rather than a separate
 Phase 4 track.
 
-**Current status — DEFERRED.** At the 2026-12-18 v1.1.0 sign-off the
-maintainer deferred these human checks: owner **maintainer**; to complete
-**before v1.1.1 planning begins**. They remain unchecked/unpassed in the
-[release checklist](operations/RELEASE_CHECKLIST.md) "Exceptions / deferred at
-sign-off" block and in the
-[phase-5 manual test report](testing/manual/phase-5/MANUAL_TEST_REPORT.md);
-optional VC-12 Windows forced-colors was also not run. Automated/emulated
-live checks passed (LQ-14 responsive/keyboard, LQ-15 axe 0 violations, LQ-16
-reduced motion), but they do not substitute for the human/device checks.
+**Current status — CARRIED INTO V1.1.1 WP0.** At the 2026-12-18 v1.1.0
+sign-off the maintainer deferred these human checks. They remain
+unchecked/unpassed in the historical [release checklist](operations/RELEASE_CHECKLIST.md)
+"Exceptions / deferred at sign-off" block and
+[phase-5 manual test report](archive/testing/manual/phase-5/MANUAL_TEST_REPORT.md).
+On 2026-12-18 the maintainer approved carrying them, together with
+LQ-07/LQ-13/LQ-17, into the v1.1.1 entry gate rather than blocking production of
+the plan; see [V1.1.1_PLAN.md](planning/V1.1.1_PLAN.md). Optional VC-12 Windows
+forced-colors was also not run. Automated/emulated live checks passed (LQ-14
+responsive/keyboard, LQ-15 axe 0 violations, LQ-16 reduced motion), but they do
+not substitute for the human/device checks.
 
 **Consequences.** v1.1.0 was released with human/device accessibility checks
-explicitly deferred, not claimed as passed; the maintainer must complete them
-and resolve any blockers before v1.1.1 planning begins.
+explicitly deferred, not claimed as passed. The maintainer has assigned them to
+v1.1.1 WP0; blockers found there must be resolved before v1.1.1 implementation
+continues, and affected views require a focused re-check after UI changes.
 
 ## Phase 5 close-out notes (non-ADR)
 
@@ -596,15 +599,15 @@ as a [GitHub release](https://github.com/Hirushikanth/Tally/releases/tag/v1.1.0)
 sign-off is recorded on 2026-12-18 in
 [RELEASE_CHECKLIST.md](operations/RELEASE_CHECKLIST.md) and the completion
 record in
-[PHASE5_LAUNCH_READINESS_PLAN.md](planning/PHASE5_LAUNCH_READINESS_PLAN.md).
+[PHASE5_LAUNCH_READINESS_PLAN.md](archive/planning/PHASE5_LAUNCH_READINESS_PLAN.md).
 Two launch defects found by the phase's own verification were fixed and
 re-verified live: **F-1** the refund trigger advisory-lock migration
 (`e09b6fe`, `20261218000000_refund_trigger_advisory_lock`; the **D5 amendment**
 is already recorded in [D5](#d5--refund-integrity-allowed-sources-and-caps)
 above — not duplicated here) and **F-2** the Vercel SPA fallback rewrite
 (`48d5405`). Checklist evidence, live cases, WP4 ops drills and deferred
-items/exceptions are in the [phase-5 records](testing/manual/phase-5/README.md)
-and [FIX_PLAN.md](testing/manual/phase-5/FIX_PLAN.md). Release bookkeeping
+items/exceptions are in the [phase-5 records](archive/testing/manual/phase-5/README.md)
+and [FIX_PLAN.md](archive/testing/manual/phase-5/FIX_PLAN.md). Release bookkeeping
 lives on `Dev`; `main` @ `749e58a` stays the tagged release commit.
 
 ---
@@ -613,7 +616,7 @@ lives on `Dev`; `main` @ `749e58a` stays the tagged release commit.
 
 These notes record durable Phase 4 implementation choices without renumbering
 D1–D8; see the
-[Phase 4 Frontend Finish Plan](planning/PHASE4_FRONTEND_FINISH_PLAN.md) for the
+[Phase 4 Frontend Finish Plan](archive/planning/PHASE4_FRONTEND_FINISH_PLAN.md) for the
 full completion record.
 
 - **F-05 shared dialog behaviour.** `frontend/src/hooks/useDialog.ts` is used by
@@ -725,7 +728,7 @@ original plan, with evidence:
 
 These notes record durable Phase 3 implementation choices without renumbering
 D1–D7; see the
-[Phase 3 Product Surface Plan](planning/PHASE3_PRODUCT_SURFACE_PLAN.md) for the
+[Phase 3 Product Surface Plan](archive/planning/PHASE3_PRODUCT_SURFACE_PLAN.md) for the
 full completion record.
 
 - **Shared share-resolution test vectors instead of server-provided

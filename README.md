@@ -3,7 +3,7 @@
 **Live app:** [tally-spa.vercel.app](https://tally-spa.vercel.app) · **API health:** [tally-api-f95d.onrender.com/health](https://tally-api-f95d.onrender.com/health)
 
 [![CI](https://github.com/Hirushikanth/Tally/actions/workflows/ci.yml/badge.svg)](https://github.com/Hirushikanth/Tally/actions/workflows/ci.yml)
-[![Coverage — static, self-reported (as of 2026-12-17)](https://img.shields.io/badge/coverage-94.2%25%20statements%20%C2%B7%2089.89%25%20branches%20%C2%B7%2097.16%25%20functions%20%C2%B7%2096.61%25%20lines-2ea44f)](docs/testing/manual/phase-5/README.md)
+[![Coverage — static, self-reported (as of 2026-12-17)](https://img.shields.io/badge/coverage-94.2%25%20statements%20%C2%B7%2089.89%25%20branches%20%C2%B7%2097.16%25%20functions%20%C2%B7%2096.61%25%20lines-2ea44f)](docs/archive/testing/manual/phase-5/README.md)
 
 Tally is a ledger-based collaborative expense tracker for trips, roommates, and
 groups — built on real accounting principles instead of ad-hoc splitting math.
@@ -15,7 +15,7 @@ derived from that journal on every read. **A ledger never lies.**
 > not live CI output. It records the local `pnpm --filter frontend
 > test:coverage` run on Node 24 on **2026-12-17** (54 files / 397 tests;
 > thresholds 40/40/40/30) documented in the
-> [Phase 5 baseline record](docs/testing/manual/phase-5/README.md).
+> [Phase 5 baseline record](docs/archive/testing/manual/phase-5/README.md).
 
 ## Try the public demo (read-only)
 
@@ -292,7 +292,7 @@ production topology and the self-hosted Docker Compose stack
   on pushes to `main`/dispatch.
 - **Manual QA** — live-stack and maintainer manual cases plus phase records are
   under [`docs/testing/`](docs/testing/README.md); the v1.1.0 launch checklist
-  is [`docs/testing/manual/phase-5/MANUAL_TEST_PLAN.md`](docs/testing/manual/phase-5/MANUAL_TEST_PLAN.md).
+  is [`docs/archive/testing/manual/phase-5/MANUAL_TEST_PLAN.md`](docs/archive/testing/manual/phase-5/MANUAL_TEST_PLAN.md).
 
 ## Repository layout
 
@@ -403,15 +403,15 @@ v1.1.0 delivered on top of v1.0.0:
 
 Maintainer real-device/screen-reader checks and post-release follow-ups are
 tracked honestly in the
-[Phase 5 manual test report](docs/testing/manual/phase-5/MANUAL_TEST_REPORT.md)
-and [`FIX_PLAN.md`](docs/testing/manual/phase-5/FIX_PLAN.md). Historical
+[Phase 5 manual test report](docs/archive/testing/manual/phase-5/MANUAL_TEST_REPORT.md)
+and [`FIX_PLAN.md`](docs/archive/testing/manual/phase-5/FIX_PLAN.md). Historical
 implementation records:
-[`PRODUCTION_HARDENING.md`](docs/planning/PRODUCTION_HARDENING.md),
-[`DEVELOPMENT_TIMELINE.md`](docs/planning/DEVELOPMENT_TIMELINE.md),
-[`PHASE3_PRODUCT_SURFACE_PLAN.md`](docs/planning/PHASE3_PRODUCT_SURFACE_PLAN.md),
-[`PHASE4_FRONTEND_FINISH_PLAN.md`](docs/planning/PHASE4_FRONTEND_FINISH_PLAN.md),
+[`PRODUCTION_HARDENING.md`](docs/archive/planning/PRODUCTION_HARDENING.md),
+[`DEVELOPMENT_TIMELINE.md`](docs/archive/planning/DEVELOPMENT_TIMELINE.md),
+[`PHASE3_PRODUCT_SURFACE_PLAN.md`](docs/archive/planning/PHASE3_PRODUCT_SURFACE_PLAN.md),
+[`PHASE4_FRONTEND_FINISH_PLAN.md`](docs/archive/planning/PHASE4_FRONTEND_FINISH_PLAN.md),
 and
-[`PHASE5_LAUNCH_READINESS_PLAN.md`](docs/planning/PHASE5_LAUNCH_READINESS_PLAN.md).
+[`PHASE5_LAUNCH_READINESS_PLAN.md`](docs/archive/planning/PHASE5_LAUNCH_READINESS_PLAN.md).
 
 ## Documentation
 
@@ -420,7 +420,7 @@ and
 - [System architecture](docs/architecture/ARCHITECTURE.md) · [Project context](docs/architecture/PROJECT_CONTEXT.md)
 - [Decisions (ADR)](docs/DECISIONS.md)
 - [Deployment runbook](docs/operations/DEPLOYMENT.md) · [Public demo runbook](docs/operations/DEMO.md) · [Release checklist](docs/operations/RELEASE_CHECKLIST.md)
-- [Testing documentation](docs/testing/README.md) · [Phase 5 manual test plan](docs/testing/manual/phase-5/MANUAL_TEST_PLAN.md)
+- [Testing documentation](docs/testing/README.md) · [Phase 5 manual test plan](docs/archive/testing/manual/phase-5/MANUAL_TEST_PLAN.md)
 - [Security policy](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
 ## License

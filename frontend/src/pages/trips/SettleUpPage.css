@@ -86,6 +86,30 @@
   overflow-wrap: anywhere;
 }
 
+/* Persistent confirmation after a recorded payment */
+.settle-confirmation {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  font-size: var(--text-md);
+  line-height: 1.45;
+  color: var(--tx);
+  overflow-wrap: anywhere;
+}
+
+.settle-confirmation-icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--owed);
+  flex-shrink: 0;
+}
+
+.settle-confirmation-amount {
+  font-weight: 600;
+}
+
 .settle-loading {
   display: flex;
   flex-direction: column;

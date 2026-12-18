@@ -56,7 +56,7 @@ a human-signed commit; normal runs upload the HTML report/diffs. GitHub only
 allows dispatching a `workflow_dispatch` workflow that exists on the default
 branch, so it becomes dispatchable once this workflow is on `main`. See
 [D8](docs/DECISIONS.md) and the
-[Phase 4 plan](docs/planning/PHASE4_FRONTEND_FINISH_PLAN.md).
+[Phase 4 plan](docs/archive/planning/PHASE4_FRONTEND_FINISH_PLAN.md).
 
 ### Visual regression snapshots
 
@@ -82,6 +82,35 @@ branch, so it becomes dispatchable once this workflow is on `main`. See
 3. Run the relevant suite locally (don't rely on CI alone).
 4. Open a PR. The template is in `.github/PULL_REQUEST_TEMPLATE.md`.
 5. Keep the change small and reviewable; prefer multiple PRs over one big one.
+
+## Automation and agent contributions
+
+Automated tools and AI agents may read and write the repository, but
+maintainers own every gate:
+
+- **Confirmation gates.** An agent may prepare a branch, commit, PR, or
+  migration/deploy plan, but never execute a commit, push, merge, tag,
+  production deploy, or shared-database migration without explicit maintainer
+  confirmation for that specific action each time.
+- **Review and signing.** Automated changes go through the same PR review and
+  green CI as any other change. Commits are SSH-signed and carry no AI/tool
+  attribution; do not bypass signing or merge gates.
+- **Merge-gated CI.** Workflows run on pushes to `main` and deliberate
+  `workflow_dispatch` only (no `pull_request` trigger). Production deploys
+  follow exactly one pipeline — `.github/workflows/deploy.yml`:
+  owner-connection migrate → Render API trigger → Vercel — and Render's
+  branch-push `autoDeploy` stays off.
+- **No destructive production testing.** Do not test against production with
+  fake outages, failure endpoints, brute forcing, or real-user data.
+- **Append-only data.** Never edit or delete `BusinessEvent`/`Posting` rows;
+  see [SECURITY.md](SECURITY.md) and [docs/DECISIONS.md](docs/DECISIONS.md) D1.
+
+Provider-side controls remain maintainer-owned and cannot be proven from the
+repo alone: GitHub branch protection on `main` and a protected GitHub
+Environment for production deploys, GitHub secret scanning, and
+Render/Vercel/Neon/Sentry console settings (secrets/env vars, deploy triggers,
+database roles/backups, DSNs). Maintainers verify these in the provider
+consoles.
 
 ## Commit messages
 

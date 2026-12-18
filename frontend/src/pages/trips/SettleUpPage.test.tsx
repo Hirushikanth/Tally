@@ -100,11 +100,11 @@ describe('SettleUpPage', () => {
     const card = screen.getByRole('region', { name: 'Bob pays Alice' });
     expect(within(card).getByText('Bob')).toBeInTheDocument();
     expect(within(card).getByText('Alice')).toBeInTheDocument();
-    expect(within(card).getByText('Rs 500')).toBeInTheDocument();
+    expect(within(card).getByText('Rs 500.00')).toBeInTheDocument();
 
     await user.click(
       within(card).getByRole('button', {
-        name: 'Record payment from Bob to Alice (Rs 500)',
+        name: 'Record payment from Bob to Alice (Rs 500.00)',
       }),
     );
 
@@ -121,7 +121,7 @@ describe('SettleUpPage', () => {
     await waitFor(() => {
       expect(useUIStore.getState().toasts).toEqual([
         expect.objectContaining({
-          message: 'Recorded settlement of Rs 500',
+          message: 'Recorded settlement of Rs 500.00',
           type: 'success',
         }),
       ]);
@@ -142,10 +142,10 @@ describe('SettleUpPage', () => {
     const bobCard = screen.getByRole('region', { name: 'Bob pays Alice' });
     const carolCard = screen.getByRole('region', { name: 'Carol pays Alice' });
     const bobButton = within(bobCard).getByRole('button', {
-      name: 'Record payment from Bob to Alice (Rs 500)',
+      name: 'Record payment from Bob to Alice (Rs 500.00)',
     });
     const carolButton = within(carolCard).getByRole('button', {
-      name: 'Record payment from Carol to Alice (Rs 250)',
+      name: 'Record payment from Carol to Alice (Rs 250.00)',
     });
 
     await user.click(bobButton);
@@ -196,7 +196,7 @@ describe('SettleUpPage', () => {
 
     const card = screen.getByRole('region', { name: 'Bob pays Alice' });
     const button = within(card).getByRole('button', {
-      name: 'Record payment from Bob to Alice (Rs 500)',
+      name: 'Record payment from Bob to Alice (Rs 500.00)',
     });
     await user.click(button);
 
@@ -211,7 +211,106 @@ describe('SettleUpPage', () => {
     await waitFor(() => expect(button).not.toBeDisabled());
   });
 
-  it('shows the Everyone is square empty state with trip links', () => {
+  it('announces pending feedback immediately and confirms inline once the API accepts the payment', async () => {
+    const user = userEvent.setup();
+    let resolvePayment: (value: unknown) => void = () => {};
+    mutateAsync.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolvePayment = resolve;
+        }),
+    );
+    renderSettlePage();
+
+    const card = screen.getByRole('region', { name: 'Bob pays Alice' });
+    await user.click(
+      within(card).getByRole('button', {
+        name: 'Record payment from Bob to Alice (Rs 500.00)',
+      }),
+    );
+
+    // Pending feedback precedes POST resolution and is never labelled
+    // as success; no success surface exists yet.
+    expect(screen.getByText('Recording payment…')).toBeInTheDocument();
+    expect(screen.queryByText(/Payment recorded/)).toBeNull();
+    expect(useUIStore.getState().toasts).toEqual([]);
+
+    resolvePayment({});
+    await waitFor(() => {
+      expect(screen.getByText(/Payment recorded: Bob → Alice/)).toBeInTheDocument();
+    });
+    const confirmation = screen
+      .getByText(/Payment recorded: Bob → Alice/)
+      .closest('div.settle-confirmation') as HTMLElement;
+    expect(within(confirmation).getByText('Rs 500.00')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(useUIStore.getState().toasts).toEqual([
+        expect.objectContaining({
+          message: 'Recorded settlement of Rs 500.00',
+          type: 'success',
+        }),
+      ]);
+    });
+    // The pending announcement clears with the request.
+    expect(screen.queryByText('Recording payment…')).toBeNull();
+  });
+
+  it('replaces the inline confirmation when a second payment is recorded', async () => {
+    const user = userEvent.setup();
+    mutateAsync.mockResolvedValue({});
+    renderSettlePage();
+
+    const bobCard = screen.getByRole('region', { name: 'Bob pays Alice' });
+    await user.click(
+      within(bobCard).getByRole('button', {
+        name: 'Record payment from Bob to Alice (Rs 500.00)',
+      }),
+    );
+    await waitFor(() => {
+      expect(screen.getByText(/Payment recorded: Bob → Alice/)).toBeInTheDocument();
+    });
+
+    const carolCard = screen.getByRole('region', { name: 'Carol pays Alice' });
+    await user.click(
+      within(carolCard).getByRole('button', {
+        name: 'Record payment from Carol to Alice (Rs 250.00)',
+      }),
+    );
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Payment recorded: Carol → Alice/),
+      ).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/Payment recorded: Bob → Alice/)).toBeNull();
+  });
+
+  it('clears pending feedback with no success surface when recording fails', async () => {
+    const user = userEvent.setup();
+    mutateAsync.mockRejectedValue(new Error('Insufficient permissions'));
+    renderSettlePage();
+
+    const card = screen.getByRole('region', { name: 'Bob pays Alice' });
+    const button = within(card).getByRole('button', {
+      name: 'Record payment from Bob to Alice (Rs 500.00)',
+    });
+    await user.click(button);
+
+    await waitFor(() =>
+      expect(screen.queryByText('Recording payment…')).toBeNull(),
+    );
+    expect(screen.queryByText(/Payment recorded/)).toBeNull();
+    await waitFor(() => {
+      expect(useUIStore.getState().toasts).toEqual([
+        expect.objectContaining({
+          message: 'Insufficient permissions',
+          type: 'error',
+        }),
+      ]);
+    });
+    await waitFor(() => expect(button).not.toBeDisabled());
+  });
+
+  it('shows the no-activity empty state with trip links for a writable member', () => {
     mockedUseSuggestions.mockReturnValue({
       data: { tripId: 't1', suggestedSettlements: [] },
       isLoading: false,
@@ -221,9 +320,13 @@ describe('SettleUpPage', () => {
     renderSettlePage();
 
     expect(
-      screen.getByRole('heading', { name: 'Everyone is square' }),
+      screen.getByRole('heading', { name: 'Nothing to settle yet' }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Nothing needs settling/)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Add an expense in Kandy → Ella and suggested transfers will appear here.',
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'View expenses' })).toHaveAttribute(
       'href',
       '/trips/t1/expenses',
@@ -235,6 +338,88 @@ describe('SettleUpPage', () => {
     expect(
       screen.queryByRole('button', { name: /^Record payment/ }),
     ).toBeNull();
+  });
+
+  it('renders the permission-aware empty-state matrix', () => {
+    mockedUseSuggestions.mockReturnValue({
+      data: { tripId: 't1', suggestedSettlements: [] },
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+
+    const cases = [
+      {
+        name: 'writable member with recorded activity',
+        trip: mockTrip({
+          id: 't1',
+          name: 'Kandy → Ella',
+          _count: { businessEvents: 5 },
+          members: [mockMember({ id: 'm1', userId: 'u1', role: 'OWNER' })],
+        }),
+        title: 'Everyone is square',
+        description:
+          'All transfers in Kandy → Ella are recorded. New activity will refresh the suggestions here.',
+      },
+      {
+        name: 'viewer with recorded activity',
+        trip: mockTrip({
+          id: 't1',
+          name: 'Kandy → Ella',
+          _count: { businessEvents: 5 },
+          members: [mockMember({ id: 'm1', userId: 'u1', role: 'VIEWER' })],
+        }),
+        title: 'Everyone is square',
+        description: 'All balances in Kandy → Ella are settled.',
+      },
+      {
+        name: 'viewer with no recorded activity',
+        trip: mockTrip({
+          id: 't1',
+          name: 'Kandy → Ella',
+          _count: { businessEvents: 0 },
+          members: [mockMember({ id: 'm1', userId: 'u1', role: 'VIEWER' })],
+        }),
+        title: 'No activity yet',
+        description: 'Kandy → Ella has no recorded activity yet.',
+      },
+      {
+        name: 'archived trip',
+        trip: mockTrip({
+          id: 't1',
+          name: 'Kandy → Ella',
+          status: 'ARCHIVED',
+          _count: { businessEvents: 5 },
+          members: [mockMember({ id: 'm1', userId: 'u1', role: 'OWNER' })],
+        }),
+        title: 'Everyone is square',
+        description: 'All balances in Kandy → Ella are settled.',
+      },
+    ];
+
+    for (const entry of cases) {
+      mockedUseTrip.mockReturnValue({
+        data: entry.trip,
+        isLoading: false,
+        isError: false,
+        refetch: vi.fn(),
+      } as never);
+      const { unmount } = renderSettlePage();
+
+      expect(
+        screen.getByRole('heading', { name: entry.title }),
+        `${entry.name} title`,
+      ).toBeInTheDocument();
+      expect(
+        screen.getByText(entry.description),
+        `${entry.name} description`,
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/Add an expense/i)).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: /^Record payment/ }),
+      ).not.toBeInTheDocument();
+      unmount();
+    }
   });
 
   it('shows loading and error/retry states for suggestions', async () => {
@@ -279,7 +464,7 @@ describe('SettleUpPage', () => {
     const { unmount } = renderSettlePage();
 
     expect(screen.getByText('Bob')).toBeInTheDocument();
-    expect(screen.getByText('Rs 500')).toBeInTheDocument();
+    expect(screen.getByText('Rs 500.00')).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: /^Record payment/ }),
     ).not.toBeInTheDocument();
@@ -313,8 +498,8 @@ describe('SettleUpPage', () => {
     renderSettlePage();
 
     const expectedNames = [
-      'Record payment from Bob to Alice (Rs 500)',
-      'Record payment from Carol to Alice (Rs 250)',
+      'Record payment from Bob to Alice (Rs 500.00)',
+      'Record payment from Carol to Alice (Rs 250.00)',
     ];
 
     const buttons = screen.getAllByRole('button', {

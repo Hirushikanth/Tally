@@ -129,12 +129,50 @@ unavailable there, and confirm the runtime URL does not use the owner role) is
 a manual D1 operating check documented in
 [docs/DECISIONS.md](docs/DECISIONS.md) and `docs/operations/DEPLOYMENT.md`.
 
+## Agent and automation access (SEC-16)
+
+AI agents and automation may hold repository read/write access, but they
+never hold unilateral authority over durable or production-affecting actions:
+
+- **Confirmation gates.** An agent or automated tool must never commit, push,
+  merge, tag, deploy, or run a shared-database migration without explicit
+  maintainer confirmation for that specific action each time. Preparing a
+  branch, diff, or plan is fine; executing the gate is not.
+- **Signed, unattributed history.** Commits are SSH-signed and carry no
+  AI/tool attribution. Signing and merge gates are never bypassed.
+- **Merge-gated CI.** CI stays merge-gated: workflows run on pushes to `main`
+  and deliberate `workflow_dispatch` only — there is no `pull_request`
+  trigger. Production deploys follow exactly one pipeline
+  (`.github/workflows/deploy.yml`): owner-connection migrations first, then
+  the Render API trigger/health, then the Vercel SPA, then the live smoke
+  journey. Render's branch-push `autoDeploy` stays off (`render.yaml`) so a
+  push cannot race the migration step.
+- **No destructive production testing.** Do not test against production with
+  fake outages, failure endpoints, brute forcing, or real-user data.
+- **Append-only journal.** `BusinessEvent` and `Posting` rows are never edited
+  or deleted; see "Append-only ledger enforcement (D1)" above and
+  [docs/DECISIONS.md](docs/DECISIONS.md) D1.
+
+Deliberate trade-offs (recovery-flow enumeration, the public demo account, and
+`localStorage` tokens) are recorded in the sections above and in
+[docs/DECISIONS.md](docs/DECISIONS.md); this section cross-references them
+rather than restating them.
+
+**Maintainer-owned provider checks:** some controls live outside the repository
+and cannot be proven from source alone. The maintainer verifies them in the
+provider consoles: GitHub branch protection on `main` plus a protected GitHub
+Environment for production deploys (required reviewers/approvals); GitHub
+secret scanning (and push protection); and Render, Vercel, Neon, and Sentry
+console settings (environment variables/secrets, deploy triggers, database
+roles/backups, DSN and alert configuration).
+
 ## Content Security Policy and browser token storage (P1.3A)
 
 The SPA sends a strict `Content-Security-Policy` header from both deployment
-targets (`frontend/vercel.json` and `frontend/nginx/default.conf.template`).
-The two policies are kept identical and are checked by
-`frontend/src/lib/csp.test.ts`.
+targets (`frontend/vercel.json` and `frontend/nginx/default.conf.template`),
+plus `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer` on
+every SPA response. The policies and companion headers are kept identical and
+are checked by `frontend/src/lib/csp.test.ts`.
 
 Key choices and trade-offs:
 
@@ -182,15 +220,15 @@ option.
 
 ```bash
 # Vercel SPA or local nginx compose
-curl -sI https://<spa-origin>/ | grep -i '^content-security-policy:'
-curl -sI localhost:8080/theme-init.js | grep -i '^content-security-policy:'
+curl -sI https://<spa-origin>/ | grep -iE '^(content-security-policy|x-content-type-options|referrer-policy):'
+curl -sI localhost:8080/theme-init.js | grep -iE '^(content-security-policy|x-content-type-options|referrer-policy):'
 ASSET=$(curl -s localhost:8080/ | grep -o '/assets/[^"]*\.js' | head -1)
-curl -sI "localhost:8080$ASSET" | grep -i '^content-security-policy:'
+curl -sI "localhost:8080$ASSET" | grep -iE '^(content-security-policy|x-content-type-options|referrer-policy):'
 ```
 
 ## Hardening context
 
-For what the project does about attacks, see `docs/planning/PRODUCTION_HARDENING.md`
+For what the project does about attacks, see `docs/archive/planning/PRODUCTION_HARDENING.md`
 (Helmet/CORS/rate limiting/Prisma error mapping, refresh-token rotation,
 DB-enforced financial invariants). For the invariants themselves, see
 `docs/accounting/ACCOUNTING.md`. Deliberate trade-offs and divergences are

@@ -26,6 +26,9 @@ export function SettleUpPage() {
   const user = useAuthStore((s) => s.user);
   const addToast = useUIStore((s) => s.addToast);
   const [pendingKeys, setPendingKeys] = useState<Set<string>>(() => new Set());
+  const [lastSettled, setLastSettled] = useState<SuggestedSettlement | null>(
+    null,
+  );
 
   const {
     data: trip,
@@ -95,6 +98,10 @@ export function SettleUpPage() {
   const suggestions = suggestionsData?.suggestedSettlements ?? [];
   const myMember = trip.members.find((m) => m.userId === user?.id);
   const canRecordPayment = canWriteEvents(trip, myMember);
+  const isRecording = pendingKeys.size > 0;
+  // All-event count distinguishes a genuinely settled trip from one with no
+  // activity at all; the count itself stays an all-event count.
+  const eventCount = trip._count?.businessEvents ?? 0;
 
   const handleSettle = async (s: SuggestedSettlement, key: string) => {
     if (!canRecordPayment || pendingKeys.has(key)) return;
@@ -111,6 +118,7 @@ export function SettleUpPage() {
         type: 'SETTLEMENT',
         notes: `Settlement: ${s.fromMemberName} → ${s.toMemberName}`,
       });
+      setLastSettled(s);
       addToast({
         message: `Recorded settlement of ${formatAmount(s.amount, trip.currency)}`,
         type: 'success',
@@ -141,6 +149,31 @@ export function SettleUpPage() {
       </div>
 
       <ArchivedTripBanner status={trip.status} />
+
+      {/* Immediate, settlement-specific pending feedback while the POST is in
+          flight. Never labelled as success; cleared with the request. */}
+      <p className="sr-only" role="status" aria-live="polite">
+        {isRecording ? 'Recording payment…' : ''}
+      </p>
+
+      {/* Persistent confirmation for the last recorded payment; replaces
+          itself on the next settlement and disappears on navigation. */}
+      {lastSettled && (
+        <div className="glass settle-confirmation" role="status">
+          <span className="settle-confirmation-icon" aria-hidden="true">
+            <CheckCircleIcon size={20} />
+          </span>
+          <span>
+            Payment recorded: {lastSettled.fromMemberName} →{' '}
+            {lastSettled.toMemberName}{' '}
+            <MonoAmount
+              value={lastSettled.amount}
+              currency={trip.currency}
+              className="settle-confirmation-amount"
+            />
+          </span>
+        </div>
+      )}
 
       {suggestionsLoading ? (
         <LoadingState
@@ -182,10 +215,24 @@ export function SettleUpPage() {
           align="start"
           className="glass settle-empty"
           icon={<CheckCircleIcon size={24} />}
-          title="Everyone is square"
+          title={
+            eventCount > 0
+              ? 'Everyone is square'
+              : canRecordPayment
+                ? 'Nothing to settle yet'
+                : 'No activity yet'
+          }
           titleAs="h2"
           titleId="settle-empty-title"
-          description={`Nothing needs settling in ${trip.name}. Add an expense and the transfers will appear here.`}
+          description={
+            eventCount > 0
+              ? canRecordPayment
+                ? `All transfers in ${trip.name} are recorded. New activity will refresh the suggestions here.`
+                : `All balances in ${trip.name} are settled.`
+              : canRecordPayment
+                ? `Add an expense in ${trip.name} and suggested transfers will appear here.`
+                : `${trip.name} has no recorded activity yet.`
+          }
           action={
             <div className="settle-empty-links">
               <Link

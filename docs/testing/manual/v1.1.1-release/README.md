@@ -1,0 +1,76 @@
+# Manual Testing — Tally v1.1.1
+
+Release verification artifacts for the v1.1.1 correctness, UX, and security
+patch: the eight live-simulation findings (V111-01–08), the eighteen-row
+security evidence register (SEC-01–18), and the carried v1.1.0 exceptions
+(LQ-07/LQ-13/LQ-17, deferred SR/VC/N-07). The plan of record is
+[docs/planning/V1.1.1_PLAN.md](../../../planning/V1.1.1_PLAN.md); the scope
+source is
+[docs/planning/V1.1.1_SCOPE.md](../../../planning/V1.1.1_SCOPE.md) and the
+input simulation report at
+[../v1.1.1-live-simulation/README.md](../v1.1.1-live-simulation/README.md)
+(preserved as written; not re-summarized here).
+
+## Status
+
+- **WP0 (2026-12-18): CLOSED.** Baseline recorded under Node v24.22.1, all
+  gates green, audit re-verified (same three advisory exceptions, no new).
+  Maintainer decisions: SR-01–SR-05, VC-07/VC-09, VC-08/N-07 **DEFERRED**
+  (re-run after v1.1.1 UI changes, before close-out); LQ-07 **PASS** (local
+  controlled), LQ-13 **PASS after fix** (emulated ~8.0 s proof + auth-page
+  toast gap found and fixed), LQ-17 **PASS** (local) — see
+  [MANUAL_TEST_REPORT.md](MANUAL_TEST_REPORT.md) C.1 and [FIX_PLAN.md](FIX_PLAN.md) OBS-01..04.
+- **WP1 (2026-12-18): CLOSED.** Both audit lanes complete; the 18-row
+  register has final dispositions — **no Critical/High; three confirmed
+  findings fixed with regression tests** — see
+  [SECURITY_REVIEW.md](SECURITY_REVIEW.md).
+- **WP2 (2026-12-18): CLOSED.** V111-05 uniform denied reads
+  (`TripReadGuard`); archive-vs-write TOCTOU closed via in-transaction
+  `FOR UPDATE` re-check; JWT HS256 pin + negative-token suite; DTO input
+  bounds (23 tests); bootstrap wiring harness; deploy toolchain integrity
+  (pinned `vercel@69.4.0`, fail-fast secrets gate, Render `autoDeploy: false`);
+  SPA security-header parity; durable agent governance in SECURITY.md +
+  CONTRIBUTING.md; architecture docs updated to the new read contract.
+- **WP3–WP5 (2026-12-18): CLOSED.** All eight V111 findings implemented with
+  focused regression tests; C.2 proofs PASS (automated/local); 30 macOS
+  visual baselines intentionally refreshed.
+- **Integrated pre-deploy local gates (2026-12-18): ALL GREEN.** Backend
+  **23 suites / 299 tests**, frontend **56 files / 425 tests** (coverage
+  94.2%/89.89%/97.19%/96.61%), bundle 566 kB raw WARN / 110.9 kB gzip,
+  Playwright 128/16, 14 migrations no-op, lint + builds clean.
+- **Deliberate CI dispatch (2026-12-18): GREEN — Node 24 evidence recorded.**
+  Run 50273837421 SUCCESS at branch tip `e1c9c69` (backend 23/299, frontend
+  56/425, coverage unchanged, fail-fast JWT proof, production-Sentry bundle
+  638 kB raw / 134.7 kB gzip — WARN but under fail walls). Linux visual
+  baselines verified (30 expected diffs, zero unexpected), committed
+  `872b06a` signed, pushed; confirming visual run 50275909641 green with
+  zero diffs. See MANUAL_TEST_REPORT evidence sections.
+- **WP6: AWAITING MAINTAINER CONFIRMATION.** Pre-merge gates all green (local
+  + CI + visual). Remaining: maintainer confirmation → merge
+  `feat/v1.1.1` → `Dev` → `main` (production deploy through the single
+  migrate-first pipeline), live verification (C.3), re-run of deferred
+  maintainer checks (C.4), changelog, tag `v1.1.1`, release.
+
+Evidence kinds used throughout, never conflated: **local**, **emulated**,
+**automated**, **live** (deployed stack), **provider-console**. Nothing is
+pre-checked; deferred items stay visibly deferred.
+
+## Artifacts
+
+| File | Purpose |
+|---|---|
+| [SECURITY_REVIEW.md](SECURITY_REVIEW.md) | 18-row SEC evidence register with dispositions, severities, owners, dates |
+| [MANUAL_TEST_PLAN.md](MANUAL_TEST_PLAN.md) | Case catalogue: LQ closures, V111 proofs, live re-verification, deferred human checks |
+| [MANUAL_TEST_REPORT.md](MANUAL_TEST_REPORT.md) | Dated results with evidence-kind labels |
+| [FIX_PLAN.md](FIX_PLAN.md) | Numbered findings, remediations, re-test criteria |
+| [`wp1-lane-a-raw-audit.md`](wp1-lane-a-raw-audit.md) | Raw Lane A audit input (agent-assisted evidence collection) |
+| [`wp1-lane-b-raw-audit.md`](wp1-lane-b-raw-audit.md) | Raw Lane B audit input (agent-assisted evidence collection) |
+
+## Related
+
+- [v1.1.1 Implementation Plan](../../../planning/V1.1.1_PLAN.md)
+- [v1.1.1 Scope and Backlog](../../../planning/V1.1.1_SCOPE.md)
+- [Live multi-user simulation (input)](../v1.1.1-live-simulation/README.md)
+- [Security Policy](../../../../SECURITY.md)
+- [Release Checklist](../../../operations/RELEASE_CHECKLIST.md)
+- [Phase 5 manual testing (archived)](../../archive/testing/manual/phase-5/README.md)

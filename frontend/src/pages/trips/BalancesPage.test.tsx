@@ -125,8 +125,8 @@ describe('BalancesPage', () => {
     expect(
       screen.getByRole('heading', { name: 'Where everyone stands' }),
     ).toBeInTheDocument();
-    expect(screen.getByText('Alice (you) is owed Rs 500')).toBeInTheDocument();
-    expect(screen.getByText('Bob owes Rs 500')).toBeInTheDocument();
+    expect(screen.getByText('Alice (you) is owed Rs 500.00')).toBeInTheDocument();
+    expect(screen.getByText('Bob owes Rs 500.00')).toBeInTheDocument();
     expect(screen.getByText('Carol is square')).toBeInTheDocument();
 
     // Exact member positions.
@@ -145,20 +145,20 @@ describe('BalancesPage', () => {
     expect(aliceLink).toHaveTextContent('(You)');
     expect(aliceLink).toHaveTextContent('OWNER');
     expect(aliceLink).toHaveTextContent('Should receive');
-    expect(aliceLink).toHaveTextContent('+ Rs 500');
+    expect(aliceLink).toHaveTextContent('+ Rs 500.00');
 
     const bobLink = screen.getByRole('link', {
       name: /View ledger for.*Bob/,
     });
     expect(bobLink).toHaveAttribute('href', '/trips/t1/ledger?member=m2');
     expect(bobLink).toHaveTextContent('Owes');
-    expect(bobLink).toHaveTextContent('− Rs 500');
+    expect(bobLink).toHaveTextContent('− Rs 500.00');
 
     const carolLink = screen.getByRole('link', {
       name: /View ledger for.*Carol/,
     });
     expect(carolLink).toHaveTextContent('Settled up');
-    expect(carolLink).toHaveTextContent('Rs 0');
+    expect(carolLink).toHaveTextContent('Rs 0.00');
   });
 
   it('shows the chart loading state and hides positions until loaded', () => {

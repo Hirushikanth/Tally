@@ -179,7 +179,7 @@ describe('LedgerPage', () => {
     const positionCard = screen
       .getByText('Current position')
       .closest('.ledger-summary-card') as HTMLElement;
-    expect(within(positionCard).getByText('+ Rs 50')).toBeInTheDocument();
+    expect(within(positionCard).getByText('+ Rs 50.00')).toBeInTheDocument();
     expect(
       within(positionCard).getByText('Alice should receive this'),
     ).toBeInTheDocument();
@@ -200,11 +200,11 @@ describe('LedgerPage', () => {
     const rows = document.querySelectorAll('.ledger-row');
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent('recorded by Alice');
-    expect(rows[0]).toHaveTextContent('+ Rs 50');
-    expect(rows[0]).toHaveTextContent('running + Rs 50');
+    expect(rows[0]).toHaveTextContent('+ Rs 50.00');
+    expect(rows[0]).toHaveTextContent('running + Rs 50.00');
     expect(rows[1]).toHaveTextContent('recorded by Bob');
-    expect(rows[1]).toHaveTextContent('− Rs 20');
-    expect(rows[1]).toHaveTextContent('running + Rs 30');
+    expect(rows[1]).toHaveTextContent('− Rs 20.00');
+    expect(rows[1]).toHaveTextContent('running + Rs 30.00');
   });
 
   it('preselects a member from the query param', () => {
@@ -222,7 +222,7 @@ describe('LedgerPage', () => {
     const positionCard = screen
       .getByText('Current position')
       .closest('.ledger-summary-card') as HTMLElement;
-    expect(within(positionCard).getByText('− Rs 50')).toBeInTheDocument();
+    expect(within(positionCard).getByText('− Rs 50.00')).toBeInTheDocument();
     expect(
       within(positionCard).getByText('Bob owes this'),
     ).toBeInTheDocument();

@@ -284,8 +284,9 @@ export function TripDashboardPage() {
             />
           ) : categories.length === 0 ? (
             <p className="overview-empty">
-              No shared spending yet. Add an expense and the breakdown will
-              appear here.
+              {canWrite
+                ? 'No shared spending yet. Add an expense and the breakdown will appear here.'
+                : 'No shared spending recorded yet.'}
             </p>
           ) : (
             <>
@@ -335,7 +336,9 @@ export function TripDashboardPage() {
             />
           ) : recentEvents.length === 0 ? (
             <p className="overview-empty">
-              No activity yet. Add an expense, loan, or payment to see it here.
+              {canWrite
+                ? 'No activity yet. Add an expense, loan, or payment to see it here.'
+                : 'Nothing has been recorded in this trip yet.'}
             </p>
           ) : (
             <div className="latest-list">
