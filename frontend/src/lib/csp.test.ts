@@ -133,6 +133,38 @@ describe('Content-Security-Policy deployment configs', () => {
     }
   });
 
+  it('emits companion security headers on Vercel and every SPA nginx location', () => {
+    const vercelHeaders = (vercelConfig.headers ?? []).find(
+      (header) => header.source === '/(.*)',
+    )?.headers;
+    expect(vercelHeaders).toBeDefined();
+
+    const companionHeaders: [string, string][] = [
+      ['X-Content-Type-Options', 'nosniff'],
+      ['Referrer-Policy', 'no-referrer'],
+    ];
+
+    for (const [key, value] of companionHeaders) {
+      expect(
+        vercelHeaders?.some(
+          (entry) =>
+            entry.key.toLowerCase() === key.toLowerCase() &&
+            entry.value === value,
+        ),
+      ).toBe(true);
+    }
+
+    const blocks = nginxLocationBlocks().filter((block) =>
+      block.body.includes('add_header Cache-Control'),
+    );
+    expect(blocks).toHaveLength(3);
+    for (const block of blocks) {
+      for (const [key, value] of companionHeaders) {
+        expect(block.body).toContain(`add_header ${key} "${value}" always;`);
+      }
+    }
+  });
+
   it('uses an external same-origin theme script instead of an inline script', () => {
     const scriptTags = [...indexHtml.matchAll(/<script\b[^>]*>/g)].map(
       (match) => match[0],
