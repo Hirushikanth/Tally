@@ -131,7 +131,67 @@ local-browser proof below. Live replay on the deployed stack is C.3 (WP6).
 
 ## Results — live re-verification (C.3)
 
-PENDING — executes only after the v1.1.1 deploy against the production stack.
+**Deploy context (2026-12-18):** PR #52 `Dev → main` merged (`b29b1be`);
+deploy run [50277040084](https://github.com/Hirushikanth/Tally/actions/runs/50277040084)
+green (secrets gate 7/7, `prisma migrate deploy` — *no pending migrations*,
+Render API live, Vercel CLI **69.4.0** confirmed in logs, smoke journey
+passed); CI-on-main run
+[50277039954](https://github.com/Hirushikanth/Tally/actions/runs/50277039954)
+green at the same SHA. Production: API `https://tally-api-f95d.onrender.com`
+(`200`), SPA `https://tally-spa.vercel.app` (`200`).
+
+All evidence below is **LIVE** (deployed production stack; real Chromium
+1.66.0 headless for browser rows). Non-destructive: fresh `v111c3*` test
+accounts/trips only, all test trips left **archived**, nothing deleted.
+
+### Security half (API + headers) — 28/28 PASS
+
+| Check | Observed (LIVE) |
+|---|---|
+| Health | `200` with expected body |
+| SPA security headers | Strict CSP (same-origin + Sentry ingest only), `nosniff`, `Referrer-Policy: no-referrer`, HSTS preload |
+| API Helmet headers | Full helmet set on `/health` (nosniff, COOP/CORP, frame protections, no reflection) |
+| CORS allowed origin | Allowlist value echoed for `tally-spa.vercel.app`; preflight `204` with correct methods/headers |
+| CORS disallowed origin | **No `access-control-allow-origin` at all** (fail-closed, no reflection), preflight included |
+| Unauthenticated | `401` uniform shape on `/trips` and trip-scoped routes |
+| Refresh rotation / logout replay | Rotation issues a new token; old token `401`; after logout the replayed token `401` (revoked) |
+| Security-question recovery | Wrong answers `401`; complete correct answer set → reset token; reset revokes all active refresh sessions; reset token is single-use (replay `401`) |
+| Denied reads (V111-05) | All 9 trip-scoped read routes: non-member and unknown-trip → byte-identical `404 "Trip not found"` (no data); unauthenticated → `401` |
+| Role/status writes | VIEWER write `403`; archived-write `409 "Trip is archived and read-only"` |
+| Masked 400 | Uniform validation shape only — no stack/SQL/Prisma internals |
+
+Informational, matching documented residuals: pre-logout access tokens stay
+valid until natural expiry (SEC-08 accepted trade-off); Vercel's static-host
+`access-control-allow-origin: *` on the SPA root is a platform header — the
+API's own CORS is fail-closed.
+
+### Behavioral half (real browser, V111-01..08) — 8/8 PASS
+
+| Case | Observed (LIVE) |
+|---|---|
+| V111-01 | Subtitle `13 activities in <trip>` (never "expenses"); sidebar chip `13 activities`; trip card `2 travelers · 13 activities` |
+| V111-02 | `Recording payment…` live region during pending; exactly **one** success toast; inline confirmation `Payment recorded: <Member> → <Owner> Rs 53,900.00` persists after toast dismissal |
+| V111-03 | Unknown and duplicate add-member 409s → one uniform non-disclosing toast; API bodies identical after normalizing per-request `timestamp`/`requestId` |
+| V111-04 | VIEWER and archived states show read-only copy with no impossible CTA (dashboard, Expenses, Settle); archived banner present; settled DOM re-verified |
+| V111-05 | Non-member deep-link: API `404 "Trip not found"`; SPA generic error card with Retry; trip data never appears in DOM (no flash) |
+| V111-06 | LKR `Rs 103,000.00`-style grouping and `USD 150.00`, always two fraction digits, correct currency per trip across dashboard/Expenses/ledger (53/53 + 8/8 values valid) |
+| V111-07 | 390×844 light+dark: adjustment input full wrapper width (83% of dialog), `-1000.00` and `-1234567.89` fully visible, no horizontal overflow |
+| V111-08 | Pending: `Loading activities…` subtitle, skeletons, `…` figures — no digit counts or fake zeros; success: `14 activities in <trip>`, real amounts |
+
+New observations recorded in [FIX_PLAN.md](FIX_PLAN.md) (OBS-05..07, none
+blocking): stale sidebar activity count until trips refetch after a settle
+payment; a transient non-archived empty-state copy on first load of the
+archived viewer Expenses view (settled DOM correct); the Vercel static-host
+`ACAO: *` informational.
+
+### Additive data footprint (append-only, documented per plan)
+
+- **Security lane:** 2 accounts (`v111c3-1797590618854-{a,b}@example.com`), 1
+  LKR trip (owner + VIEWER member, 1 shared expense) — left ARCHIVED.
+- **Browser lane:** 3 accounts (`v111c3b-20261218-1049-{owner,member,outsider}@example.com`),
+  3 trips (LKR with 14 events incl. a recorded settlement, USD with 1 event,
+  empty LKR) — **all left ARCHIVED**.
+- No pre-existing data was read-modified or deleted; no journal rows removed.
 
 ## Results — maintainer human checks (C.4)
 
