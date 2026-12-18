@@ -15,6 +15,7 @@ import {
   SunIcon,
 } from '@/components/common/icons';
 import { MORE_SHEET_BACKGROUND_SELECTORS } from '@/lib/backgroundInert';
+import { activityCountLabel } from '@/lib/utils';
 import { useDialog } from '@/hooks/useDialog';
 import './Sidebar.css';
 
@@ -103,7 +104,7 @@ export function Sidebar() {
           >
             <span className="sidebar-trip-name">{trip.name}</span>
             <span className="sidebar-trip-meta">
-              {totalEvents > 0 ? `${totalEvents} exp` : trip.currency}
+              {totalEvents > 0 ? activityCountLabel(totalEvents) : trip.currency}
             </span>
           </button>
         );

@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { IsInt, IsOptional, Min } from 'class-validator';
+import { IsInt, IsOptional, Max, Min } from 'class-validator';
 import { DEFAULT_PAGE, DEFAULT_PAGE_SIZE } from '../constants';
 
 export class PaginationQueryDto {
@@ -7,6 +7,7 @@ export class PaginationQueryDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  @Max(1000000)
   page?: number = DEFAULT_PAGE;
 
   // pageSize is NOT capped here — resolvePagination() silently caps it at

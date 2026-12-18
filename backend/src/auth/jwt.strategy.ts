@@ -20,6 +20,10 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
       secretOrKey: configService.getOrThrow<string>('JWT_SECRET'),
+      // Pin verification to the one algorithm we sign with so a token cannot
+      // select a different verification path via its own header (alg:none,
+      // RS256 confusion, etc.).
+      algorithms: ['HS256'],
     });
   }
 

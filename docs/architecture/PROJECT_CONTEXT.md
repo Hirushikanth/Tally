@@ -283,7 +283,7 @@ This is the **only** path by which a Posting is ever created — no admin panel,
 
 - **Balance:** `LedgerService.getTripBalances` computes `SUM(Posting.amount)` per member live from Postings via a Prisma `groupBy`; there is no stored balance cache.
 - **Ledger view:** `LedgerService.getMemberLedger` paginates `Posting` filtered by `memberId`, joined to `BusinessEvent`, with running balances derived from the live aggregate; `getTripLedger` exposes the unified journal.
-- **Trip summary:** `GET /trips/:tripId/summary` (VIEWER+, archived trips readable; `401` unauthenticated; `403` non-member/left-member/unknown trip via `RolesGuard`) returns `{ tripId, totalSpent, categories: [{ category, amount }], recentEvents }`. `backend/src/trips/trip-summary.ts` mirrors the former frontend spending rules: only `SHARED_EXPENSE` adds spending; refunds reduce only when the original is a `SHARED_EXPENSE` (refund category if present, else original); categories normalize like the frontend known labels/fallback, non-positive totals drop, sorted amount descending then category. `recentEvents` are the newest 5 full event payloads ordered `createdAt DESC, id DESC`. The read path is read-only with one minimal-column aggregation query and one limited recent-events query.
+- **Trip summary:** `GET /trips/:tripId/summary` (readable on archived trips by any active member; `401` unauthenticated; uniform `404` `"Trip not found"` with no trip data for unknown trips, cross-team users, non-members, and departed members via `TripReadGuard`) returns `{ tripId, totalSpent, categories: [{ category, amount }], recentEvents }`. `backend/src/trips/trip-summary.ts` mirrors the former frontend spending rules: only `SHARED_EXPENSE` adds spending; refunds reduce only when the original is a `SHARED_EXPENSE` (refund category if present, else original); categories normalize like the frontend known labels/fallback, non-positive totals drop, sorted amount descending then category. `recentEvents` are the newest 5 full event payloads ordered `createdAt DESC, id DESC`. The read path is read-only with one minimal-column aggregation query and one limited recent-events query.
 - **Event payloads:** `GET /trips/:tripId/events` items, `GET /trips/:tripId/events/:id`, and summary `recentEvents` include an additive `refundedTotal` (cumulative refund amount for that event, `0` when none), computed with one batched `groupBy` for lists and an aggregate for detail via the shared `events/event-payload.ts`; write endpoint responses are otherwise unchanged.
 - **Deterministic ordering and indexes:** event lists, summary recent events, member ledger, and trip ledger order by `createdAt DESC, id DESC`. Migration `20261217090000_add_read_path_indexes` backs event and member-ledger reads with composite descending indexes while preserving `BusinessEvent(tripId, type)` and `Posting(businessEventId)`. Trip-ledger reads join through trip members (no `Posting.tripId` denormalization at current scale; see the Phase 3 plan completion record for the EXPLAIN finding).
 - **Settlement suggestions:** computed on demand by the pure `SettlementSuggestionService.computeSuggestedSettlements` (greedy min-cash-flow) from current balances; it reads balances but never writes Postings or BusinessEvents.
@@ -291,10 +291,14 @@ This is the **only** path by which a Posting is ever created — no admin panel,
 ### 10.4 Permissions Model
 
 Roles are ordered ascending by privilege: `VIEWER < MEMBER < ADMIN < OWNER`.
-`RolesGuard` reads `@RequireRole(...)` on the controller handler, requires an
-active membership (`leftAt` is null), and enforces the minimum role; services
-add trip-aware checks (owner-only archive/leave rules, zero-balance leave,
-archived-trip read-only).
+Trip-scoped reads require any active membership (VIEWER is the read floor) and
+use `TripReadGuard` (with the equivalent trips-service check for trip detail):
+unknown trips, cross-team users, non-members, and departed members receive the
+same `404` `"Trip not found"` with no trip data, while unauthenticated callers
+get `401`. Writes use `@RequireRole(...)` + `RolesGuard` to require an active
+membership (`leftAt` is null) and enforce the minimum role (`403` for an active
+member denied a privileged write); services add trip-aware checks (owner-only
+archive/leave rules, zero-balance leave, archived-trip read-only `409`).
 
 | Role | View trip/events/ledger | Create events (`shared-expense`, `loan`, `cash-movement`, `refund`) | Create `ADJUSTMENT` | Add members | Leave trip (self) | Archive trip |
 |---|---|---|---|---|---|---|
@@ -304,9 +308,9 @@ archived-trip read-only).
 | Viewer | Yes | No | No | No | Yes (zero balance) | No |
 
 - `POST /trips/:tripId/members` requires ADMIN+; it resolves an existing user by email, refuses assigning OWNER, and returns a uniform conflict for unknown accounts and already-active duplicate members; re-adding a departed member re-joins them. There is no member-removal endpoint in current code; members can only self-leave via `POST /trips/:tripId/members/leave` (VIEWER+, owner blocked, non-zero balance rejected with 400, plus the DB leave-zero trigger).
-- Trip creation (`POST /trips`) is available to any authenticated user, who becomes the trip OWNER. Listing/reading trips requires active membership.
+- Trip creation (`POST /trips`) is available to any authenticated user, who becomes the trip OWNER. Trip list returns only active memberships; every trip-scoped read returns the uniform `404` `"Trip not found"` with no trip data to unknown trips, cross-team users, non-members, and departed members (unauthenticated stays `401`).
 - `POST /trips/:id/archive` is OWNER-only and sets `Trip.status = ARCHIVED` (idempotent); it is not a delete. There are no hard-delete endpoints for trips, members, or events, and archived trips reject trip-scoped writes with 409 `Trip is archived and read-only` while remaining readable.
-- Unauthenticated requests are rejected with 401 by `JwtAuthGuard`; missing/insufficient membership role is rejected with 403 by `RolesGuard` (or a service exception).
+- Unauthenticated requests are rejected with 401 by `JwtAuthGuard`. Denied trip-scoped reads (unknown trip, cross-team, non-member, departed member) return the uniform 404 `"Trip not found"` with no trip data via `TripReadGuard` or the trips service; active-member writes below the required role stay 403 via `RolesGuard` (or a service exception), and archived writes stay 409.
 - **Frontend role/status behavior:** `frontend/src/lib/permissions.ts` mirrors `VIEWER < MEMBER < ADMIN < OWNER` and treats missing/departed members or archived trips as no write access. Trip pages show the shared `ArchivedTripBanner` read-only notice and gate controls/modals by role and status; archived trips hide all writes while reads stay available. The dashboard header wires `ArchiveTripModal` (OWNER, active, confirmation via `useArchiveTrip`), `LeaveTripModal` (non-OWNER, active, zero-balance guidance and server `400` surfacing via `useLeaveTrip`), `RefundModal` (MEMBER+, active, remaining cap from `refundedTotal`), and `AdjustBalancesModal` (ADMIN+, signed per-member allocations, live zero-sum validation, never sends `amount`). `ExpensesPage` offers refund from eligible event details and admin adjustments; `EventDetailsModal` shows refund status/action and falls back to event postings for adjustment detail. These checks are UX convenience; backend guards remain authoritative.
 
 ### 10.5 Backend Folder Structure
@@ -428,10 +432,11 @@ Routes: `/login`, `/register`, `/forgot-password`, `/settings`, `/trips`,
 | DTO validation (`ValidationPipe`: whitelist, forbid non-whitelisted, transform) | Missing `amount` or unknown field | 400 Bad Request, validation message(s) |
 | Authentication (`JwtAuthGuard` / auth service) | Missing/expired JWT, invalid credentials | 401 Unauthorized |
 | Authorization (`RolesGuard` / service checks) | Viewer attempts a write; non-owner archives | 403 Forbidden |
+| Denied trip read (`TripReadGuard` / trips service) | Unknown trip, cross-team user, non-member, departed member on any trip-scoped read | 404 Not Found — uniform `"Trip not found"`, no trip data (unauthenticated stays 401) |
 | Domain conflicts (`HttpException` from services) | Archived trip write; duplicate email/active member; non-zero-balance leave | 400/409 as thrown (`409` for archived trip `Trip is archived and read-only` and uniqueness conflicts) |
 | Posting Engine (`PostingEngineError` / subclasses) | Zero-sum failure, single refund over original amount, invalid input | 422 Unprocessable Entity |
 | Prisma known request error | `P2002` unique violation; `P2025` missing record; `P2003`/`P2014` relation/constraint violation | `P2002` → 409; `P2025` → 404; `P2003`/`P2014` → 400 |
-| Not found (`NotFoundException`) | Invalid `tripId`/`memberId`/event | 404 Not Found |
+| Not found (`NotFoundException`) | Invalid `tripId`/`memberId`/event; denied trip reads return uniform `Trip not found` | 404 Not Found |
 | Unknown/unhandled error or raw DB trigger rejection | Bug bypassing service validation; constraint trigger fires | 500 Internal Server Error; message masked to `Internal server error` when `NODE_ENV=production`; logged with path/timestamp/requestId and reported to Sentry if configured |
 
 A single global `AllExceptionsFilter` is registered via `APP_FILTER` in

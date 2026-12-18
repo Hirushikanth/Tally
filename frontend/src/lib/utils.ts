@@ -1,19 +1,21 @@
 /**
  * Format a minor-unit integer amount to display currency.
- * Backend stores amounts in minor units (e.g. 84200 = Rs 842.00 for LKR).
- * LKR uses 2 decimal places; we display without paise for cleanliness.
+ * Backend stores amounts in integer minor units (e.g. 84200 = Rs 842.00 for
+ * LKR). Display is the final presentation step only: every currency shows
+ * international grouping and two fraction digits ("Rs 103,000.00",
+ * "USD 150.00"); no money math ever uses formatted strings.
  */
 export function formatAmount(minorUnits: number, currency = 'LKR'): string {
   const major = minorUnits / 100;
-  // For LKR, show as "Rs X,XXX" with no decimals if whole number
+  const formatted = major.toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
   if (currency === 'LKR') {
-    if (Number.isInteger(major)) {
-      return `Rs ${major.toLocaleString('en-IN')}`;
-    }
-    return `Rs ${major.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    return `Rs ${formatted}`;
   }
-  // Generic fallback
-  return `${currency} ${major.toLocaleString('en-IN', { minimumFractionDigits: 2 })}`;
+  // Generic fallback: code prefix, same grouping and fraction digits.
+  return `${currency} ${formatted}`;
 }
 
 /** Compact currency prefix for amount inputs (falls back to the currency code). */
@@ -77,4 +79,13 @@ export function eventTypeLabel(type: string): string {
     ADJUSTMENT: 'Adjustment',
   };
   return map[type] ?? type;
+}
+
+/**
+ * Label a count of all business events (expenses, settlements, loans,
+ * repayments, refunds, adjustments) as activities, with correct
+ * singular/plural. Counts stay all-event counts; only the label changes.
+ */
+export function activityCountLabel(count: number): string {
+  return `${count} ${count === 1 ? 'activity' : 'activities'}`;
 }

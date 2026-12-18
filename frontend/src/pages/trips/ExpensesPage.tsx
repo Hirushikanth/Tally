@@ -14,7 +14,7 @@ import { LoadingState, Skeleton } from '@/components/common/Skeleton';
 import { ReceiptIcon } from '@/components/common/icons';
 import { EventDetailsModal } from '@/components/events/EventDetailsModal';
 import { useUIStore } from '@/store/ui.store';
-import { eventTypeLabel, formatAmount, formatDate } from '@/lib/utils';
+import { eventTypeLabel, formatAmount, formatDate, activityCountLabel } from '@/lib/utils';
 import { categoryColor, normalizeCategoryLabel } from '@/lib/categories';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import type { BusinessEvent } from '@/api/types';
@@ -96,7 +96,11 @@ export function ExpensesPage() {
         <div>
           <h1 className="expenses-title">All Expenses</h1>
           <p className="expenses-sub">
-            {totalEvents} expense{totalEvents !== 1 ? 's' : ''} in {trip?.name ?? '…'}
+            {isLoading
+              ? 'Loading activities…'
+              : isError
+                ? 'Activities unavailable'
+                : `${activityCountLabel(totalEvents)} in ${trip?.name ?? '…'}`}
           </p>
         </div>
         {(canWrite || moreActions.length > 0) && (
@@ -149,7 +153,13 @@ export function ExpensesPage() {
             className="expenses-empty"
             icon={<ReceiptIcon size={24} />}
             title="No expenses yet"
-            description="Add your first expense to start tracking this trip's spending."
+            description={
+              canWrite
+                ? "Add your first expense to start tracking this trip's spending."
+                : trip?.status === 'ARCHIVED'
+                  ? 'This trip is archived and read-only. Nothing has been recorded in it yet.'
+                  : 'Members with edit access can record expenses and other activity here.'
+            }
             action={
               canWrite ? (
                 <Button

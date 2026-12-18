@@ -132,7 +132,7 @@ export function AdjustBalancesModal({
                   >
                     {member.user.name}
                   </label>
-                  <div className="amount-input-wrap split-input-field">
+                  <div className="amount-input-wrap split-input-field split-input-field--signed">
                     <span className="amount-prefix" aria-hidden="true">
                       {currencySymbol(currency)}
                     </span>

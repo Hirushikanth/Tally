@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { BrandMark } from '@/components/common/BrandMark';
+import { ToastContainer } from '@/components/layout/ToastContainer';
 import './AuthPages.css';
 
 interface AuthLayoutProps {
@@ -35,6 +36,7 @@ export function AuthLayout({ children }: AuthLayoutProps) {
 
         <div className="auth-card glass">{children}</div>
       </div>
+      <ToastContainer />
     </div>
   );
 }

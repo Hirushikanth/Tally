@@ -20,7 +20,12 @@ type JwtExpiresIn = NonNullable<JwtModuleOptions['signOptions']>['expiresIn'];
       useFactory: (config: ConfigService) => ({
         secret: config.getOrThrow<string>('JWT_SECRET'),
         signOptions: {
-          expiresIn: config.get<string>('JWT_EXPIRES_IN', '7d') as JwtExpiresIn,
+          algorithm: 'HS256',
+          // Must match the validated env default (env.validation.ts: '15m').
+          expiresIn: config.get<string>(
+            'JWT_EXPIRES_IN',
+            '15m',
+          ) as JwtExpiresIn,
         },
       }),
     }),

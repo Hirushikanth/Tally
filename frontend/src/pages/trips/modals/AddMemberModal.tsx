@@ -5,7 +5,7 @@ import { useAddMember } from '@/hooks/useMembers';
 import { useUIStore } from '@/store/ui.store';
 import { Button } from '@/components/common/Button';
 import { Modal } from '@/components/common/Modal';
-import { getApiErrorMessage } from '@/api/errors';
+import { getAddMemberErrorMessage } from '@/api/errors';
 import './Modals.css';
 
 const schema = z.object({
@@ -41,7 +41,7 @@ export function AddMemberModal({ open, tripId, onClose }: Props) {
       onClose();
     } catch (err) {
       addToast({
-        message: getApiErrorMessage(err, 'Could not add member'),
+        message: getAddMemberErrorMessage(err),
         type: 'error',
       });
     }

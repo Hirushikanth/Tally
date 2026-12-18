@@ -20,5 +20,6 @@ export class CreateTripDto {
 
   @IsString()
   @IsOptional()
+  @MaxLength(10)
   currency?: string;
 }

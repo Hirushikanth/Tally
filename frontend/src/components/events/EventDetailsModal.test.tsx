@@ -67,7 +67,7 @@ describe('EventDetailsModal', () => {
     expect(screen.getByText('Paid by')).toBeInTheDocument();
     // Alice appears in the header, the payer row and the split list
     expect(screen.getAllByText('Alice').length).toBeGreaterThanOrEqual(2);
-    expect(screen.getAllByText('Rs 100').length).toBeGreaterThanOrEqual(2); // total + paid row
+    expect(screen.getAllByText('Rs 100.00').length).toBeGreaterThanOrEqual(2); // total + paid row
     expect(screen.getByText(/Split equally/)).toBeInTheDocument();
 
     // Bob and Carol each owe a third; the remainder lands on the payer's share
@@ -102,8 +102,8 @@ describe('EventDetailsModal', () => {
     // Both payers listed with the exact amounts they paid
     expect(screen.getAllByText('Alice').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Bob').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText('Rs 60')).toBeInTheDocument();
-    expect(screen.getByText('Rs 40')).toBeInTheDocument();
+    expect(screen.getByText('Rs 60.00')).toBeInTheDocument();
+    expect(screen.getByText('Rs 40.00')).toBeInTheDocument();
     expect(screen.getByText(/Split by exact amounts/)).toBeInTheDocument();
   });
 
@@ -137,7 +137,7 @@ describe('EventDetailsModal', () => {
     expect(screen.getByRole('heading', { name: 'Loan details' })).toBeInTheDocument();
     expect(screen.getAllByText('Bob').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('Carol')).toBeInTheDocument();
-    expect(screen.getAllByText('Rs 50').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Rs 50.00').length).toBeGreaterThanOrEqual(1);
   });
 
   it('shows a settlement as payer → receiver', () => {
@@ -156,7 +156,7 @@ describe('EventDetailsModal', () => {
 
     expect(screen.getByText('Carol')).toBeInTheDocument();
     expect(screen.getAllByText('Alice').length).toBeGreaterThanOrEqual(1);
-    expect(screen.getAllByText('Rs 30').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Rs 30.00').length).toBeGreaterThanOrEqual(1);
   });
 
   it('shows refund details', () => {
@@ -177,8 +177,8 @@ describe('EventDetailsModal', () => {
       (content: string, el: Element | null): boolean =>
         Boolean(el?.classList.contains('event-detail-flow-sentence') && content.includes('refund of')),
     );
-    expect(sentence.textContent).toContain('Rs 40');
-    expect(sentence.textContent).toContain('Rs 100');
+    expect(sentence.textContent).toContain('Rs 40.00');
+    expect(sentence.textContent).toContain('Rs 100.00');
   });
 
   it('formats adjustment allocations in the trip currency', () => {
@@ -226,7 +226,7 @@ describe('EventDetailsModal', () => {
 
     expect(screen.getByText('Refunded so far')).toBeInTheDocument();
     expect(screen.getByText('Still refundable')).toBeInTheDocument();
-    expect(screen.getAllByText('Rs 60').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText('Rs 60.00').length).toBeGreaterThanOrEqual(1);
 
     const refund = screen.getByRole('button', { name: 'Refund' });
     await user.click(refund);
@@ -328,8 +328,8 @@ describe('EventDetailsModal', () => {
       ],
     });
 
-    expect(screen.getByText('+ Rs 50')).toBeInTheDocument();
-    expect(screen.getByText('− Rs 50')).toBeInTheDocument();
+    expect(screen.getByText('+ Rs 50.00')).toBeInTheDocument();
+    expect(screen.getByText('− Rs 50.00')).toBeInTheDocument();
     expect(screen.getByText('Details derived from the ledger.')).toBeInTheDocument();
   });
 });

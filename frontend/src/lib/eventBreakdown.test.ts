@@ -27,7 +27,7 @@ describe('buildBreakdown', () => {
     const summary = buildBreakdown(makeSharedExpense(), 'LKR');
 
     expect(summary.method).toBe('Split equally');
-    expect(summary.subline).toContain('Rs 4,000 each');
+    expect(summary.subline).toContain('Rs 4,000.00 each');
     expect(summary.subline.endsWith('1 person')).toBe(true);
     expect(summary.subline).not.toContain('1 people');
   });
@@ -44,7 +44,7 @@ describe('buildBreakdown', () => {
     );
 
     expect(summary.method).toBe('Split equally');
-    expect(summary.subline).toContain('Rs 1,000 each');
+    expect(summary.subline).toContain('Rs 1,000.00 each');
     expect(summary.subline.endsWith('4 people')).toBe(true);
   });
 

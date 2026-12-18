@@ -124,6 +124,9 @@ describe('ExpensesPage', () => {
     expect(
       screen.getByText('We could not load expenses for this trip.'),
     ).toBeInTheDocument();
+    expect(screen.getByText('Activities unavailable')).toBeInTheDocument();
+    expect(screen.queryByText(/0 activit/)).toBeNull();
+    expect(screen.queryByText(/\d+ activit/)).toBeNull();
     expect(screen.queryByText('No expenses yet')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Retry' }));
@@ -336,6 +339,68 @@ describe('ExpensesPage', () => {
     expect(fetchNextPage).toHaveBeenCalledOnce();
   });
 
+  it('counts all business events as activities and shows no count while loading', () => {
+    mockedUseTrip.mockReturnValue({
+      data: mockTrip({ id: 't1', name: 'Kandy → Ella' }),
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    // Mixed activity mirroring the live simulation: 5 shared expenses +
+    // 4 settlements, 1 loan, 1 repayment, 1 refund, 1 adjustment = 13 events.
+    const types = [
+      'SHARED_EXPENSE',
+      'SHARED_EXPENSE',
+      'SHARED_EXPENSE',
+      'SHARED_EXPENSE',
+      'SHARED_EXPENSE',
+      'SETTLEMENT',
+      'SETTLEMENT',
+      'SETTLEMENT',
+      'SETTLEMENT',
+      'LOAN',
+      'REPAYMENT',
+      'REFUND',
+      'ADJUSTMENT',
+    ] as const;
+    const items = types.map((type, index) =>
+      makeEvent({ id: `e${index + 1}`, type, notes: `Entry ${index + 1}` }),
+    );
+    mockedUseInfiniteEvents.mockReturnValue({
+      data: {
+        pages: [{ items, page: 1, pageSize: 50, total: 13, totalPages: 1 }],
+      },
+      isLoading: false,
+      isError: false,
+      isFetchingNextPage: false,
+      hasNextPage: false,
+      fetchNextPage: vi.fn(),
+      refetch: vi.fn(),
+    } as never);
+    const { unmount } = renderExpensesPage();
+
+    expect(
+      screen.getByText('13 activities in Kandy → Ella'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/13 expense/)).toBeNull();
+    unmount();
+
+    // While the activity list is still loading, no count is shown at all.
+    mockedUseInfiniteEvents.mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      isError: false,
+      isFetchingNextPage: false,
+      hasNextPage: false,
+      fetchNextPage: vi.fn(),
+      refetch: vi.fn(),
+    } as never);
+    renderExpensesPage();
+
+    expect(screen.getByText('Loading activities…')).toBeInTheDocument();
+    expect(screen.queryByText(/0 activit/)).toBeNull();
+  });
+
   it('opens the details modal when an expense row is clicked', async () => {
     const user = userEvent.setup();
     mockedUseTrip.mockReturnValue({
@@ -454,10 +519,16 @@ describe('ExpensesPage', () => {
       isError: false,
       refetch: vi.fn(),
     } as never);
-    const { unmount } = renderExpensesPage();
+    const writerRender = renderExpensesPage();
+    expect(screen.getByText('No expenses yet')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Add your first expense to start tracking this trip's spending.",
+      ),
+    ).toBeInTheDocument();
     // Header action plus the empty-state action.
     expect(screen.getAllByRole('button', { name: 'Add expense' })).toHaveLength(2);
-    unmount();
+    writerRender.unmount();
 
     mockedUseTrip.mockReturnValue({
       data: mockTrip({ id: 't1', members: [mockMember({ role: 'VIEWER' })] }),
@@ -465,10 +536,58 @@ describe('ExpensesPage', () => {
       isError: false,
       refetch: vi.fn(),
     } as never);
-    renderExpensesPage();
+    const viewerRender = renderExpensesPage();
     expect(screen.getByText('No expenses yet')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Members with edit access can record expenses and other activity here.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Add your first expense/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Add expense' })).not.toBeInTheDocument();
+    viewerRender.unmount();
   });
+
+  it.each(['OWNER', 'ADMIN', 'MEMBER', 'VIEWER'] as const)(
+    'shows the archived read-only empty copy and no Add expense for a %s',
+    (role) => {
+      mockedUseInfiniteEvents.mockReturnValue({
+        data: { pages: [{ items: [], page: 1, pageSize: 50, total: 0, totalPages: 0 }] },
+        isLoading: false,
+        isError: false,
+        isFetchingNextPage: false,
+        hasNextPage: false,
+        fetchNextPage: vi.fn(),
+        refetch: vi.fn(),
+      } as never);
+      mockedUseTrip.mockReturnValue({
+        data: mockTrip({
+          id: 't1',
+          status: 'ARCHIVED',
+          members: [mockMember({ role })],
+        }),
+        isLoading: false,
+        isError: false,
+        refetch: vi.fn(),
+      } as never);
+
+      renderExpensesPage();
+
+      expect(screen.getByText('No expenses yet')).toBeInTheDocument();
+      expect(
+        screen.getByText(
+          'This trip is archived and read-only. Nothing has been recorded in it yet.',
+        ),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Add expense' })).not.toBeInTheDocument();
+      expect(
+        screen.queryByText(
+          'Members with edit access can record expenses and other activity here.',
+        ),
+      ).toBeNull();
+      expect(screen.queryByText(/Add your first expense/)).toBeNull();
+    },
+  );
 
   it('shows the read-only banner and hides write controls on archived trips while keeping reads', () => {
     mockedUseTrip.mockReturnValue({

@@ -44,6 +44,7 @@ export class RegisterDto {
   name: string;
 
   @IsEmail()
+  @MaxLength(254)
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? normalizeEmail(value) : value,
   )
@@ -65,6 +66,7 @@ export class RegisterDto {
 
 export class LoginDto {
   @IsEmail()
+  @MaxLength(254)
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? normalizeEmail(value) : value,
   )
@@ -72,11 +74,13 @@ export class LoginDto {
 
   @IsString()
   @IsNotEmpty()
+  @MaxLength(128)
   password: string;
 }
 
 export class ForgotPasswordDto {
   @IsEmail()
+  @MaxLength(254)
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? normalizeEmail(value) : value,
   )
@@ -86,16 +90,19 @@ export class ForgotPasswordDto {
 export class SecurityAnswerDto {
   @IsString()
   @IsNotEmpty()
+  @MaxLength(100)
   questionId: string;
 
   @IsString()
   @IsNotEmpty()
+  @MaxLength(200)
   @Transform(trim)
   answer: string;
 }
 
 export class VerifyAnswersDto {
   @IsEmail()
+  @MaxLength(254)
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? normalizeEmail(value) : value,
   )
@@ -112,6 +119,7 @@ export class VerifyAnswersDto {
 export class ResetPasswordDto {
   @IsString()
   @IsNotEmpty()
+  @MaxLength(256)
   token: string;
 
   @IsString()
@@ -124,6 +132,7 @@ export class ResetPasswordDto {
 export class ChangePasswordDto {
   @IsString()
   @IsNotEmpty()
+  @MaxLength(128)
   currentPassword: string;
 
   @IsString()
@@ -136,6 +145,7 @@ export class ChangePasswordDto {
 export class UpdateSecurityQuestionsDto {
   @IsString()
   @IsNotEmpty()
+  @MaxLength(128)
   currentPassword: string;
 
   @IsArray()
@@ -149,11 +159,13 @@ export class UpdateSecurityQuestionsDto {
 export class RefreshDto {
   @IsString()
   @IsNotEmpty()
+  @MaxLength(256)
   refreshToken: string;
 }
 
 export class LogoutDto {
   @IsString()
   @IsNotEmpty()
+  @MaxLength(256)
   refreshToken: string;
 }

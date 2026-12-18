@@ -5,7 +5,9 @@
 #   - main is protected: CI must pass on PRs before merge (the deploy relies
 #     on ci.yml having run green).
 #   - Secrets: RENDER_API_KEY, RENDER_SERVICE_ID, VERCEL_ORG_ID,
-#     VERCEL_PROJECT_ID, VERCEL_TOKEN, DATABASE_URL_OWNER, API_URL.
+#     VERCEL_PROJECT_ID, VERCEL_TOKEN, DATABASE_URL_OWNER, API_URL. All are
+#     checked up front; a missing secret skips deploy instead of failing
+#     mid-pipeline.
 #   See docs/operations/DEPLOYMENT.md for provisioning steps.
 
 name: Deploy
@@ -36,10 +38,16 @@ jobs:
         env:
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
           RENDER_SERVICE_ID: ${{ secrets.RENDER_SERVICE_ID }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           DATABASE_URL_OWNER: ${{ secrets.DATABASE_URL_OWNER }}
           API_URL: ${{ secrets.API_URL }}
         run: |
-          if [ -z "$RENDER_API_KEY" ] || [ -z "$RENDER_SERVICE_ID" ] || [ -z "$DATABASE_URL_OWNER" ] || [ -z "$API_URL" ]; then
+          if [ -z "$RENDER_API_KEY" ] || [ -z "$RENDER_SERVICE_ID" ] \
+            || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ] \
+            || [ -z "$VERCEL_TOKEN" ] || [ -z "$DATABASE_URL_OWNER" ] \
+            || [ -z "$API_URL" ]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Deploy secrets not configured; deployment skipped. See docs/operations/DEPLOYMENT.md."
           else
@@ -144,7 +152,10 @@ jobs:
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-        run: npx vercel@latest --prod --yes --token "$VERCEL_TOKEN"
+        # Version pinned deliberately (69.4.0, used by the last successful
+        # production deploy); bump via an explicit reviewed change after a
+        # successful release.
+        run: npx vercel@69.4.0 --prod --yes --token "$VERCEL_TOKEN"
 
       - name: Smoke test live stack
         if: steps.secrets-check.outputs.configured == 'true'

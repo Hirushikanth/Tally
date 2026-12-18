@@ -27,7 +27,10 @@ services:
       pnpm build
     startCommand: cd backend && node dist/main
     healthCheckPath: /health
-    autoDeploy: true
+    # Production deploys flow exclusively through the GitHub pipeline
+    # (migrate → Render API trigger → Vercel), so the branch-push trigger must
+    # stay off; verified live in WP6.
+    autoDeploy: false
     envVars:
       - key: NODE_ENV
         value: production

@@ -11,6 +11,7 @@ import { StateMessage } from '@/components/common/StateMessage';
 import { LoadingState, Skeleton } from '@/components/common/Skeleton';
 import { MapIcon } from '@/components/common/icons';
 import { getApiErrorMessage } from '@/api/errors';
+import { activityCountLabel } from '@/lib/utils';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import type { Trip, TripStatus } from '@/api/types';
 import './modals/Modals.css';
@@ -255,9 +256,7 @@ function TripCard({ trip, index }: { trip: Trip; index: number }) {
           <span className="trip-card-sep" aria-hidden="true">
             ·
           </span>
-          <span>
-            {eventCount} expense{eventCount !== 1 ? 's' : ''}
-          </span>
+          <span>{activityCountLabel(eventCount)}</span>
         </div>
       </Link>
     </article>

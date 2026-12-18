@@ -15,6 +15,9 @@ import { useAddMember } from '@/hooks/useMembers';
 
 const mockedUseAddMember = vi.mocked(useAddMember);
 
+const UNIFORM_CONFLICT_COPY =
+  "We couldn't add this person. Check the email address and whether they're already in this trip.";
+
 function axiosError(message: string, status = 400) {
   return new AxiosError(
     'Request failed',
@@ -73,7 +76,7 @@ describe('AddMemberModal', () => {
     rejectAdd(axiosError('User is already a member of this trip', 409));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'User is already a member of this trip',
+      UNIFORM_CONFLICT_COPY,
     );
     expect(screen.getByRole('dialog', { name: 'Add member' })).toBeInTheDocument();
     expect(submit).toBeEnabled();
@@ -84,6 +87,65 @@ describe('AddMemberModal', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
     expect(trigger).toHaveFocus();
+  });
+
+  it('uses identical non-disclosing copy for different 409 response bodies', async () => {
+    const user = userEvent.setup();
+    const bodies = [
+      'User could not be added to this trip',
+      'User is already a member of this trip',
+    ];
+    const surfacedMessages: string[] = [];
+
+    for (const body of bodies) {
+      useUIStore.setState({ toasts: [] });
+      mockedUseAddMember.mockReset();
+      mockedUseAddMember.mockReturnValue({
+        mutateAsync: vi.fn().mockRejectedValue(axiosError(body, 409)),
+      } as never);
+
+      const { unmount } = render(<Harness />);
+      await user.click(screen.getByRole('button', { name: 'Open add member' }));
+      await user.type(
+        screen.getByLabelText('Email address'),
+        'tally.alice@example.com',
+      );
+      await user.click(screen.getByRole('button', { name: 'Add member' }));
+
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent(UNIFORM_CONFLICT_COPY);
+      expect(alert).not.toHaveTextContent(body);
+      const toastMessages = useUIStore
+        .getState()
+        .toasts.map((toast) => toast.message);
+      expect(toastMessages).toEqual([UNIFORM_CONFLICT_COPY]);
+      surfacedMessages.push(alert.textContent ?? '');
+      unmount();
+    }
+
+    expect(surfacedMessages).toHaveLength(2);
+    expect(surfacedMessages[0]).toBe(surfacedMessages[1]);
+  });
+
+  it('surfaces non-409 errors through the fallback error mapping', async () => {
+    const user = userEvent.setup();
+    mockedUseAddMember.mockReturnValue({
+      mutateAsync: vi
+        .fn()
+        .mockRejectedValue(axiosError('You do not have permission', 403)),
+    } as never);
+
+    render(<Harness />);
+    await user.click(screen.getByRole('button', { name: 'Open add member' }));
+    await user.type(
+      screen.getByLabelText('Email address'),
+      'tally.alice@example.com',
+    );
+    await user.click(screen.getByRole('button', { name: 'Add member' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'You do not have permission',
+    );
   });
 
   it('closes on a successful submit and restores focus to the trigger', async () => {

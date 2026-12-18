@@ -323,6 +323,19 @@
   padding-left: 48px;
 }
 
+/* Adjustment-only sizing: signed values like -1000.00 need visible content
+   width. The generic split field reserves right padding for a unit suffix
+   (percentages/shares) that the adjust modal never renders, so this modifier
+   drops it and widens the field while keeping the native number-spinner
+   clear. Do not apply to Add expense split fields. */
+.amount-input-wrap.split-input-field--signed {
+  width: 156px;
+}
+
+.amount-input-wrap.split-input-field--signed .split-number-input {
+  padding-right: 24px;
+}
+
 .split-input-unit {
   position: absolute;
   right: 12px;
@@ -468,6 +481,10 @@
   }
 
   .split-input-field {
+    width: 100%;
+  }
+
+  .amount-input-wrap.split-input-field--signed {
     width: 100%;
   }
 }

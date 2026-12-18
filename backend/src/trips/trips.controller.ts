@@ -13,6 +13,7 @@ import { MemberRole } from '@prisma/client';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { RequireRole } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
+import { TripReadGuard } from '../auth/trip-read.guard';
 import { AuthenticatedUser } from '../auth/jwt.strategy';
 import { CreateTripDto } from './trips.dto';
 import { TripsService } from './trips.service';
@@ -37,9 +38,9 @@ export class TripsController {
     return this.tripsService.findUserTrips(req.user.userId);
   }
 
-  /** GET /trips/:id/summary — spending summary and recent events (VIEWER+) */
+  /** GET /trips/:id/summary — spending summary and recent events (members) */
   @Get(':id/summary')
-  @RequireRole(MemberRole.VIEWER)
+  @UseGuards(TripReadGuard)
   getSummary(@Param('id') id: string) {
     return this.tripsService.getTripSummary(id);
   }
