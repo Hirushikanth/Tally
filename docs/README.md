@@ -17,20 +17,24 @@ the app, start with the root [README](../README.md).
 
 ## Planning records
 
-These documents record the implementation, hardening, redesign, and readiness
-plans. Historical planning records intentionally retain earlier plans and
-terminology; the core references above describe current behavior.
+Active planning records for the current cycle. Completed plans and historical
+records have been archived in [`docs/archive/`](archive/README.md); they
+intentionally retain earlier plans and terminology, while the core references
+above describe current behaviour.
 
 | Document | Purpose |
 |---|---|
-| [Development Timeline](planning/DEVELOPMENT_TIMELINE.md) | Historical record — phase-by-phase implementation schedule and critical path |
-| [Production Hardening](planning/PRODUCTION_HARDENING.md) | Historical record — hardening phases H1–H11, audits, and verification records |
-| [Frontend Redesign](planning/FRONTEND_REDESIGN.md) | Design system record — Paper & Copper / Night Teal decisions, accessibility coverage, and follow-up backlog |
-| [v1.1 Readiness Remediation Plan](planning/FEATURE_READINESS_PLAN.md) | Phase 0 decisions and Phase 1–5 correctness, security, documentation, product-surface, and launch-readiness plan |
-| [Phase 2 Documentation Reconciliation Plan](planning/PHASE2_DOCUMENTATION_PLAN.md) | Executed 2026-12-16 — baseline drift audit, work packages, verification, and acceptance mapping; merged into `Dev` (`554dad4`) |
-| [Phase 3 Product Surface Plan](planning/PHASE3_PRODUCT_SURFACE_PLAN.md) | Executed 2026-12-16/17 — archive/leave UI, refund/adjustment UI, read-path indexes, trip summary, shared share-resolution vectors; merged into `Dev` (`5db76a2`); local verification passed, live checks pending |
-| [Phase 4 Frontend Finish Plan](planning/PHASE4_FRONTEND_FINISH_PLAN.md) | Executed 2026-12-17 — manual a11y audit, audit fixes, design-system consistency, expanded axe coverage, Playwright Tier 1 visual/real-browser axe regression, WP6 docs close-out; merged into `Dev` via PR #34 (`1507279`); maintainer screen-reader/device checks pending (folded into Phase 5 sign-off) |
-| [Phase 5 Launch Readiness Plan](planning/PHASE5_LAUNCH_READINESS_PLAN.md) | **COMPLETED 2026-12-18** — v1.1.0 released: cold-start notice (L-2), read-only demo seed (L-3), Sentry enabled (L-1), `Dev` → `main` deploy + live verification, WP4 Neon backup/restore drills, README/static coverage badge (L-4)/screenshots, tag `v1.1.0` @ `749e58a` + [GitHub release](https://github.com/Hirushikanth/Tally/releases/tag/v1.1.0); two launch defects fixed (F-1 refund advisory lock, F-2 SPA fallback); human SR/VC/N checks **DEFERRED** (L-5; owner: maintainer; before v1.1.1 planning), LQ-07/LQ-13/LQ-17 pending, 3 advisory exceptions accepted |
+| [v1.1.1 Scope and Backlog](planning/V1.1.1_SCOPE.md) | Docs archive complete 2026-12-18; remaining live-simulation findings (V111-01–08) and security review register (SEC-01–18) documented only — no fixes, no commits |
+
+## Archived records
+
+Completed implementation, hardening, redesign, readiness, and QA records are
+kept unchanged under [`docs/archive/`](archive/README.md):
+
+| Group | Contents |
+|---|---|
+| [Archived planning records](archive/README.md#planning) | Development timeline, production hardening H1–H11, frontend redesign, v1.1 readiness plan, Phase 2–5 plans |
+| [Archived QA records](archive/README.md#testing) | Manual testing artifacts for phases 1, 3, 4, and 5 |
 
 Status: Phase 0 decisions are resolved. The v1.1 Phase 1 remediation is
 implemented (D1–D6; local manual verification passed on 2026-12-16, not live

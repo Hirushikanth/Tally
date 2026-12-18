@@ -228,7 +228,7 @@ posture and accepted trade-offs).
 > (total JS 534 kB raw, initial-load 103.4 kB gzip, under the 550 kB / 130 kB
 > warning thresholds). Local Phase 3 manual browser verification passed 19/19
 > on 2026-12-17 after the modal portal fix (see
-> [MANUAL_TEST_REPORT.md](../testing/manual/phase-3/MANUAL_TEST_REPORT.md)).
+> [MANUAL_TEST_REPORT.md](../archive/testing/manual/phase-3/MANUAL_TEST_REPORT.md)).
 > Deployed/live manual browser smoke and live Neon/Render/Vercel checks were
 > **not** performed.
 
@@ -290,8 +290,8 @@ posture and accepted trade-offs).
 > container, using committed per-platform baselines (64 PNGs Linux + 64 PNGs
 > macOS, ~18 MB). `.github/workflows/visual.yml` is manual-only and has not
 > been dispatched on GitHub (workflow requires existence on `main`). Details:
-> [MANUAL_TEST_REPORT.md](../testing/manual/phase-4/MANUAL_TEST_REPORT.md),
-> [FIX_PLAN.md](../testing/manual/phase-4/FIX_PLAN.md), D8 in
+> [MANUAL_TEST_REPORT.md](../archive/testing/manual/phase-4/MANUAL_TEST_REPORT.md),
+> [FIX_PLAN.md](../archive/testing/manual/phase-4/FIX_PLAN.md), D8 in
 > [DECISIONS.md](../DECISIONS.md). A post-close-out real-user walkthrough on
 > 2026-12-17 logged defects N-09 (Add expense modal stale member/draft state)
 > and N-10 (`1 people` copy); both since **fixed + re-tested** locally on this
@@ -325,7 +325,7 @@ posture and accepted trade-offs).
       — Evidence: live v1.1.0 verification LQ-14 responsive/keyboard PASS (48 layout checks, zero horizontal overflow, modal/More-sheet trap/Escape/focus restore, emulated 390 touch targets ≥44 px), LQ-15 real Edge + axe-core 4.14.1 0 violations on live login/trips/dashboard light+dark, LQ-16 reduced-motion PASS; CSP/header unchanged on final deploy run 50134631637 (LQ-03 PASS); WP0 nginx CSP baseline + Playwright 128/16 recorded.
 - [x] Resolve walkthrough findings N-09 (Add expense modal stale member/draft
       state) and N-10 (`1 people` copy), logged 2026-12-17 in
-      [FIX_PLAN.md](../testing/manual/phase-4/FIX_PLAN.md); fixed + re-tested
+      [FIX_PLAN.md](../archive/testing/manual/phase-4/FIX_PLAN.md); fixed + re-tested
       locally on 2026-12-17 in `b9d04ee` (N-09: reset on open, participant sync,
       removed-member pruning, regression tests) and `a98cf09` (N-10: singular
       copy, 3 tests) — full frontend suite 397 tests pass, lint and `tsc -b`
@@ -336,7 +336,7 @@ posture and accepted trade-offs).
 > **Prior local evidence (not a v1.1 live verification):** Phase 1 local
 > manual verification passed on **2026-12-16** — **36/36 cases**, run against
 > local dev and local Docker Compose stacks only. Report:
-> [MANUAL_TEST_REPORT.md](../testing/manual/phase-1/MANUAL_TEST_REPORT.md).
+> [MANUAL_TEST_REPORT.md](../archive/testing/manual/phase-1/MANUAL_TEST_REPORT.md).
 > Do not treat this as covering the v1.1.0 live deployment.
 
 On the deployed v1.1.0 stack, in a fresh browser profile (ticked only where
@@ -452,7 +452,7 @@ evidence exists in the phase-5 records; deferred items are listed below):
 
 ### Accepted advisory exceptions (dependency audit)
 
-`pnpm audit --prod` after the Stage A dependency patch reports **3 remaining high advisories**, accepted/deferred as non-runtime-reachable follow-ups (audit evidence: [phase-5 README](../testing/manual/phase-5/README.md); deferral rationale and fixes: [FIX_PLAN.md](../testing/manual/phase-5/FIX_PLAN.md) "Deferred / follow-ups"):
+`pnpm audit --prod` after the Stage A dependency patch reports **3 remaining high advisories**, accepted/deferred as non-runtime-reachable follow-ups (audit evidence: [phase-5 README](../archive/testing/manual/phase-5/README.md); deferral rationale and fixes: [FIX_PLAN.md](../archive/testing/manual/phase-5/FIX_PLAN.md) "Deferred / follow-ups"):
 
 - **`zod` — GHSA-mrhx-c7xc-m3w5** (`<4.6.6`; prod path `backend>zod`): fix requires the zod v3 → v4 major migration; backend validates trusted env config at startup and frontend validation is client-side, so not runtime-reachable as an attack vector.
 - **`deepmerge-ts` — GHSA-ggr8-5vv4-36mx** (`<8.0.0`; prod path `backend>prisma>@prisma/config>deepmerge-ts`): exact-pinned by Prisma; `@prisma/config` is CLI/config-time only, not loaded by the running server.

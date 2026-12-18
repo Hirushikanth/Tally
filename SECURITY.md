@@ -190,7 +190,7 @@ curl -sI "localhost:8080$ASSET" | grep -i '^content-security-policy:'
 
 ## Hardening context
 
-For what the project does about attacks, see `docs/planning/PRODUCTION_HARDENING.md`
+For what the project does about attacks, see `docs/archive/planning/PRODUCTION_HARDENING.md`
 (Helmet/CORS/rate limiting/Prisma error mapping, refresh-token rotation,
 DB-enforced financial invariants). For the invariants themselves, see
 `docs/accounting/ACCOUNTING.md`. Deliberate trade-offs and divergences are

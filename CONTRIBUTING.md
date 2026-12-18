@@ -56,7 +56,7 @@ a human-signed commit; normal runs upload the HTML report/diffs. GitHub only
 allows dispatching a `workflow_dispatch` workflow that exists on the default
 branch, so it becomes dispatchable once this workflow is on `main`. See
 [D8](docs/DECISIONS.md) and the
-[Phase 4 plan](docs/planning/PHASE4_FRONTEND_FINISH_PLAN.md).
+[Phase 4 plan](docs/archive/planning/PHASE4_FRONTEND_FINISH_PLAN.md).
 
 ### Visual regression snapshots
 

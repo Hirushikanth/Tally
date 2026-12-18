@@ -512,13 +512,13 @@ verified code HEAD `eac917f` (plus this docs close-out commit). Not merged to
   `frontend/e2e/__screenshots__/{linux,darwin}` and added manual-only
   `.github/workflows/visual.yml` (`workflow_dispatch`, `update_snapshots`,
   `contents: read`, uploads artifacts, never commits). Recorded as
-  [D8](../DECISIONS.md).
+  [D8](../../DECISIONS.md).
 - **WP6 — Documentation close-out:** updated
   [FRONTEND_REDESIGN.md](FRONTEND_REDESIGN.md),
-  [docs/README.md](../README.md), [PROJECT_CONTEXT.md](../architecture/PROJECT_CONTEXT.md),
-  [ARCHITECTURE.md](../architecture/ARCHITECTURE.md),
-  [DECISIONS.md](../DECISIONS.md) (D8 + Phase 4 notes),
-  [RELEASE_CHECKLIST.md](../operations/RELEASE_CHECKLIST.md), [CONTRIBUTING.md](../../CONTRIBUTING.md),
+  [docs/README.md](../../README.md), [PROJECT_CONTEXT.md](../../architecture/PROJECT_CONTEXT.md),
+  [ARCHITECTURE.md](../../architecture/ARCHITECTURE.md),
+  [DECISIONS.md](../../DECISIONS.md) (D8 + Phase 4 notes),
+  [RELEASE_CHECKLIST.md](../../operations/RELEASE_CHECKLIST.md), [CONTRIBUTING.md](../../../CONTRIBUTING.md),
   and the Phase 4 manual-test README/FIX_PLAN/report.
 
 ### Local evidence (2026-12-17, Node 24)

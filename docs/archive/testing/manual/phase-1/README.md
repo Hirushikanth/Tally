@@ -35,5 +35,5 @@ never against a shared, staging, or production database.
 ## Related
 
 - [v1.1 Phase 1 readiness plan](../../../planning/FEATURE_READINESS_PLAN.md)
-- [Decisions](../../../DECISIONS.md) — D1–D7 accepted decisions and Phase 1 divergence log
-- [Release Checklist](../../../operations/RELEASE_CHECKLIST.md) — re-baselined to v1.1.0 in Phase 2
+- [Decisions](../../../../DECISIONS.md) — D1–D7 accepted decisions and Phase 1 divergence log
+- [Release Checklist](../../../../operations/RELEASE_CHECKLIST.md) — re-baselined to v1.1.0 in Phase 2

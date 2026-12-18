@@ -74,4 +74,4 @@ database — never a shared, staging, or production database.
 - [Phase 4 Frontend Finish Plan](../../../planning/PHASE4_FRONTEND_FINISH_PLAN.md)
 - [Phase 3 Manual Testing](../phase-3/README.md)
 - [Phase 1 Manual Testing](../phase-1/README.md)
-- [Testing conventions](../../README.md)
+- [Testing conventions](../../../../testing/README.md)

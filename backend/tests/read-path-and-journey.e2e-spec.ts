@@ -10,7 +10,7 @@ import { PrismaService } from '../src/common/prisma/prisma.service';
 
 /**
  * Phase 9 E2E: full user journey + read path (balances, ledger, settlements)
- * + additional rejection paths, per docs/planning/DEVELOPMENT_TIMELINE.md
+ * + additional rejection paths, per docs/archive/planning/DEVELOPMENT_TIMELINE.md
  * Phase 9 and docs/architecture/PROJECT_CONTEXT.md §14 (Definition of Done).
  * Runs against the real tally_test PostgreSQL database.
  */

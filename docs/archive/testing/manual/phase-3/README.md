@@ -33,5 +33,5 @@ database.
 ## Related
 
 - [Phase 3 Product Surface Plan](../../../planning/PHASE3_PRODUCT_SURFACE_PLAN.md) — scope, implementation record, and remaining manual/live checks
-- [Release Checklist](../../../operations/RELEASE_CHECKLIST.md) — v1.1.0 release gates including manual browser smoke
+- [Release Checklist](../../../../operations/RELEASE_CHECKLIST.md) — v1.1.0 release gates including manual browser smoke
 - [Manual Testing — Phase 1](../phase-1/README.md) — prior phase plan and report

@@ -12,7 +12,7 @@
 > [`docs/architecture/ARCHITECTURE.md`](ARCHITECTURE.md),
 > [`backend/prisma/schema.prisma`](../../backend/prisma/schema.prisma) (the
 > single authoritative database schema), [`docs/DECISIONS.md`](../DECISIONS.md),
-> and [`SECURITY.md`](../../SECURITY.md). `docs/planning/DEVELOPMENT_TIMELINE.md`
+> and [`SECURITY.md`](../../SECURITY.md). `docs/archive/planning/DEVELOPMENT_TIMELINE.md`
 > is kept as historical planning context.
 > If any statement in this document ever conflicts with `docs/accounting/ACCOUNTING.md`
 > specifically, `docs/accounting/ACCOUNTING.md` wins — it is the accounting constitution.
@@ -548,7 +548,7 @@ visual snapshots and real-browser axe scans (WCAG 2 A/AA, both themes, 64 Tier 1
 view states, 0 critical/serious), using per-platform baselines (`linux/` CI,
 `darwin/` local). The design applies consistently across auth, trips,
 dashboard, expenses, balances, settle up, ledger, and settings. See
-[Frontend Redesign](../planning/FRONTEND_REDESIGN.md) for the full record and
+[Frontend Redesign](../archive/planning/FRONTEND_REDESIGN.md) for the full record and
 remaining backlog (Tier 2 snapshots, optional trip-list summary, PWA notes).
 Visual polish is layered onto proven components rather than built
 simultaneously with accounting behavior.
@@ -570,7 +570,7 @@ A feature, or the project as a whole, is not complete until:
 
 ## 15. Roadmap Reference
 
-See `docs/planning/DEVELOPMENT_TIMELINE.md` for the full phase-by-phase implementation schedule (~10 weeks, 12 phases). Critical path: Foundation → Posting Engine → Persistence Layer → Core Domain APIs → Business Event APIs → Read Path → Frontend Features → Testing & QA → Deployment. The Posting Engine (Phase 1) is the highest-priority phase in the entire project — it has zero external dependencies, is the fastest thing to get provably correct, and everything else in the system is built on top of it being right first.
+See `docs/archive/planning/DEVELOPMENT_TIMELINE.md` for the full phase-by-phase implementation schedule (~10 weeks, 12 phases). Critical path: Foundation → Posting Engine → Persistence Layer → Core Domain APIs → Business Event APIs → Read Path → Frontend Features → Testing & QA → Deployment. The Posting Engine (Phase 1) is the highest-priority phase in the entire project — it has zero external dependencies, is the fastest thing to get provably correct, and everything else in the system is built on top of it being right first.
 
 ---
 
