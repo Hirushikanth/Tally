@@ -45,17 +45,18 @@ input simulation report at
   baselines verified (30 expected diffs, zero unexpected), committed
   `872b06a` signed, pushed; confirming visual run 50275909641 green with
   zero diffs. See MANUAL_TEST_REPORT evidence sections.
-- **WP6 (2026-12-18): DEPLOYED + C.3 VERIFIED; close-out in progress.**
-  PR #51 merged `feat/v1.1.1` → `Dev` (`d52006d`); PR #52 merged
-  `Dev → main` (`b29b1be`) — production deploy run 50277040084 green
-  (secrets 7/7, migrations no-op, Render live, pinned `vercel@69.4.0`
-  confirmed, smoke journey passed) and CI-on-main run 50277039954 green.
-  C.3 live verification complete: **28/28 security checks and 8/8 V111
-  browser replays PASS against production** (all test trips archived,
-  footprint documented). Register live-evidence cells closed except the
-  three maintainer console rows. Remaining: **C.4 maintainer checks
-  (SR-01–05, VC-07/09, VC-08/N-07)**, tag `v1.1.1`, GitHub release, and
-  the completion record.
+- **WP6 (2026-12-19): COMPLETE — v1.1.1 released.** Full sequence executed
+  with maintainer confirmation at each gate: PR #51/#52 released v1.1.1 to
+  production (deploy 50277040084, CI-on-main green); C.3 live verification
+  28/28 security + 8/8 V111 PASS; C.4 executed on a real iPhone — found
+  C4-03 (High, privacy), C4-01, C4-02; fixes committed with regression
+  tests and paired baselines, CI green at `742ebf3`, deployed via PR
+  #55/#56 (deploy 50472578519 at `992c7ac`, CI-on-main green). Maintainer
+  close-out dispositions (2026-12-19): C4-01/02/03 accepted without a
+  device re-test (not a claimed device pass); N-07 landscape acceptance,
+  SR-01–05, and SEC-16/09 provider protections deferred with owners — see
+  RELEASE_CHECKLIST v1.1.1 sign-off. Tag `v1.1.1` + GitHub release executed
+  at close-out on the records-complete main tip.
 
 - **C.4 real-device mobile pass (2026-12-19): EXECUTED — NOT A CLEAN PASS.**
   On the deployed v1.1.1 stack with the real iPhone 17 (iOS 27.3) through
