@@ -57,6 +57,34 @@ input simulation report at
   (SR-01–05, VC-07/09, VC-08/N-07)**, tag `v1.1.1`, GitHub release, and
   the completion record.
 
+- **C.4 real-device mobile pass (2026-12-19): EXECUTED — NOT A CLEAN PASS.**
+  On the deployed v1.1.1 stack with the real iPhone 17 (iOS 27.3) through
+  iPhone Mirroring on macOS 27.2.1: findings **C4-03** (High, privacy — the
+  previous account's cached trips shown after sign-out/sign-in until reload),
+  **C4-01** (iOS Safari auto-zoom on 14 px form inputs) and **C4-02**
+  (BalanceChart amount ellipsis) opened;
+  **N-07 confirmed** at 844×390 with the acceptance decision left open with
+  the maintainer; archived read-only banner/no write controls, modal internal
+  scroll, and outsider deep-link 404 error card verified. **SR-01–05 not
+  executed** (maintainer decision to wrap up at mobile-only checks); the
+  on-screen keyboard overlay is not observable through Mirroring. Provider
+  console read-only checks: SEC-09 verified (scanning + push protection
+  enabled, 0 alerts), SEC-13 app-owned surface verified (GitHub artifact
+  downloads auth-gated; Vercel/Neon/Sentry consoles not inspected), **SEC-16
+  open** (no branch protection on `main`; `Production` Environment unprotected
+  and not referenced by `deploy.yml`). Tag, GitHub release and the completion
+  record remain open. See MANUAL_TEST_REPORT C.4, FIX_PLAN C4 findings, and
+  SECURITY_REVIEW provider-console section.
+- **C.4 fix pass (2026-12-19, local commits pushed to `feat/v1.1.1`):**
+  C4-03 (clear React Query cache on login/logout), C4-01 (iOS-only 16 px form
+  controls) and C4-02 (narrow BalanceChart amount column) fixed with 5 new
+  tests; frontend 57 files / 430 tests, lint and build green. Commits
+  `d21393c` (code/tests/darwin baselines), `e7d8138` (docs), `2e6aa6a`
+  (Linux baselines); Linux generation run 50468955928 produced exactly the 6
+  expected 390 px PNG diffs and confirming run 50469393487 was green (128
+  passed / 16 skipped, zero visual diffs). Not deployed or re-tested on the
+  real iPhone — C.4 stays open.
+
 Evidence kinds used throughout, never conflated: **local**, **emulated**,
 **automated**, **live** (deployed stack), **provider-console**. Nothing is
 pre-checked; deferred items stay visibly deferred.
