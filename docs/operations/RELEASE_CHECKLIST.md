@@ -515,15 +515,54 @@ migrations**. Evidence: `docs/testing/manual/v1.1.1-release/`.
 
 ### 5. Manual QA (C.4 — deferred maintainer checks, owner: maintainer)
 
+**2026-12-19 status:** the real-iPhone mobile pass was executed against the
+deployed v1.1.1 SPA (iPhone 17, iOS 27.3, via iPhone Mirroring on macOS
+27.2.1) and is **not a clean pass** — findings **C4-03** (High, privacy:
+cached prior-account trip shown after sign-out/sign-in until reload),
+**C4-01** and **C4-02** opened, SR-01–05 not executed, N-07 acceptance
+decision open, provider protections incomplete. Details in MANUAL_TEST_REPORT
+C.4, FIX_PLAN C4-01/C4-02/C4-03/C4-OBS-01/02, and SECURITY_REVIEW
+"Provider-console checks executed (2026-12-19)". No C.4 box is ticked.
+
+**2026-12-19 follow-up (local only):** C4-03 (cache clear on login/logout),
+C4-01 (iOS 16 px form controls) and C4-02 (narrow BalanceChart amount column)
+are fixed in the working tree with regression tests and 6 refreshed darwin
+390 px baselines — **not yet committed, deployed or re-tested on the real
+iPhone**; all C.4 boxes stay open until that re-test passes. See
+MANUAL_TEST_REPORT "C.4 fix pass (local, 2026-12-19)".
+
 - [ ] SR-01–SR-05 (screen reader / keyboard) re-run against the deployed
       v1.1.1 stack; record device/browser/reader versions.
+      — **NOT EXECUTED** (maintainer decision 2026-12-19 to wrap up C.4 at the
+      real-device mobile checks only; no real screen-reader pass recorded).
 - [ ] VC-07 / VC-09 (real-device visual) re-run against the deployed v1.1.1
       stack.
+      — **EXECUTED 2026-12-19 — not passing.** Real iPhone 17 / iOS 27.3:
+      C4-01 iOS Safari input auto-zoom (14 px form inputs, persists after
+      close) and C4-02 BalanceChart amount ellipsis; VC-07 only partially
+      verified (no exhaustive 44-pt measurement); on-screen keyboard overlay
+      not observable via iPhone Mirroring (hardware keyboard attached).
 - [ ] VC-08 / N-07 (deep-link / mobile flows) re-run against the deployed
       v1.1.1 stack.
+      — **EXECUTED 2026-12-19 — partial.** Internal modal scroll, archived
+      read-only banner/no write controls, and outsider deep-link 404 error
+      card verified on the real device; **N-07 confirmed** at 844×390 pt
+      (desktop rail, truncated sidebar labels, compressed main) — acceptance
+      decision open with the maintainer. The outsider sign-in flow also
+      exposed **C4-03 (High, privacy)**: the owner's cached trip list was
+      shown to the newly signed-in outsider until reload. Landscape nav/toast
+      safe-area placement not directly observed.
 - [ ] Maintainer provider-console checks: secret-scanning toggles
       (SEC-09), provider artifact/bucket visibility (SEC-13), branch
       protection / protected production Environment (SEC-16).
+      — **PARTIALLY EXECUTED 2026-12-19 (read-only `gh`) — not passing.**
+      SEC-09: secret scanning + push protection enabled, 0 open alerts
+      (non-provider patterns and validity checks disabled). SEC-13: no
+      app-owned buckets; GitHub Actions artifact downloads are auth-gated
+      (metadata list public); Vercel/Neon/Sentry consoles not inspected.
+      SEC-16 **open**: `main` is not branch-protected, the `Production`
+      Environment has no protection rules, and `deploy.yml` has no
+      `environment:` key.
 
 ### 6. Release
 
