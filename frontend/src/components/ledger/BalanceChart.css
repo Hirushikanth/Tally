@@ -204,7 +204,7 @@
 @media (max-width: 560px) {
   .balance-chart {
     --zc-name-w: 92px;
-    --zc-amount-w: 78px;
+    --zc-amount-w: clamp(104px, 32vw, 124px);
     --zc-gap: 6px;
     padding: var(--space-5);
   }

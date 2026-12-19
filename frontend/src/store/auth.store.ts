@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type { AuthResponse } from '@/api/types';
+import { queryClient } from '@/lib/queryClient';
 
 interface AuthUser {
   id: string;
@@ -28,6 +29,10 @@ export const useAuthStore = create<AuthState>()(
       isAuthenticated: false,
 
       login: (response: AuthResponse) => {
+        // Start every signed-in session with an empty cache so cached data
+        // from any previous account can never render for the new account
+        // (C4-03). setAuth is token refresh only and must keep the cache.
+        queryClient.clear();
         set({
           user: response.user,
           token: response.accessToken,
@@ -46,6 +51,9 @@ export const useAuthStore = create<AuthState>()(
       },
 
       logout: () => {
+        // Covers both the explicit sign-out button and forced 401 sign-out:
+        // drop all cached queries from the departing account (C4-03).
+        queryClient.clear();
         set({
           user: null,
           token: null,

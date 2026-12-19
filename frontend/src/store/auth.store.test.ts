@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthStore } from '@/store/auth.store';
+import { queryClient } from '@/lib/queryClient';
 import { mockAuthResponse } from '@/test/fixtures';
 
 beforeEach(() => {
@@ -9,6 +10,7 @@ beforeEach(() => {
     refreshToken: null,
     isAuthenticated: false,
   });
+  queryClient.clear();
   localStorage.clear();
 });
 
@@ -38,6 +40,37 @@ describe('auth.store', () => {
     expect(s.token).toBeNull();
     expect(s.refreshToken).toBeNull();
     expect(s.isAuthenticated).toBe(false);
+  });
+
+  // C4-03: cached queries from one account must never be served to the next.
+  it('logout clears the query cache so the next account sees no prior data', () => {
+    useAuthStore.getState().login(mockAuthResponse);
+    queryClient.setQueryData(['trips'], [
+      { id: 'owner-trip', name: 'Owner trip', description: 'private' },
+    ]);
+    queryClient.setQueryData(['trips', 'owner-trip', 'summary'], {
+      totalSpent: 100000,
+    });
+
+    useAuthStore.getState().logout();
+
+    expect(queryClient.getQueryData(['trips'])).toBeUndefined();
+    expect(queryClient.getQueryData(['trips', 'owner-trip', 'summary'])).toBeUndefined();
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+  });
+
+  it('login clears the query cache before the new account loads its own data', () => {
+    queryClient.setQueryData(['trips'], [{ id: 'owner-trip' }]);
+    useAuthStore.getState().login(mockAuthResponse);
+    expect(queryClient.getQueryData(['trips'])).toBeUndefined();
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+  });
+
+  it('setAuth (token refresh) keeps cached queries', () => {
+    useAuthStore.getState().login(mockAuthResponse);
+    queryClient.setQueryData(['trips'], [{ id: 'my-trip' }]);
+    useAuthStore.getState().setAuth(mockAuthResponse);
+    expect(queryClient.getQueryData(['trips'])).toEqual([{ id: 'my-trip' }]);
   });
 
   it('updateUser replaces the user', () => {

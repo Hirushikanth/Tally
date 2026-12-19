@@ -193,14 +193,172 @@ archived viewer Expenses view (settled DOM correct); the Vercel static-host
   empty LKR) — **all left ARCHIVED**.
 - No pre-existing data was read-modified or deleted; no journal rows removed.
 
-## Results — maintainer human checks (C.4)
+## Results — maintainer human checks (C.4) — real iPhone (2026-12-19)
 
-| Case | Result | Evidence |
+**Kind:** live (deployed production stack, `https://tally-spa.vercel.app`) on
+the maintainer's real iPhone through iPhone Mirroring on macOS 27.2.1.
+**Status:** real-device mobile pass executed; **not a clean pass** — three
+real-device findings opened (C4-03 High, C4-01, C4-02), SR-01–05 not executed,
+N-07 acceptance decision left open, provider console checks partially passing.
+The C.4 boxes in the release checklist stay open.
+
+### Environment and method
+
+- **Device:** iPhone 17 (model MG464LL/A), **iOS 27.3**, system Safari on
+  iOS 27.3 (Safari build number is not shown in Settings → About). Captured
+  from Settings → General → About: `c4-evidence/device-iphone17-ios27.3.png`.
+- **Viewing path:** real iPhone screen mirrored by iPhone Mirroring on
+  macOS 27.2.1 (host display 1470×956 pt, captures 2×). Portrait mirror window
+  325×717 pt (captures 650×1434 px); wide/landscape checks used the mirrored
+  phone window sized to **844×390 pt** (capture 1688×780 px) and **928×717 pt**
+  (capture 1856×1434 px). Those wide checks are real-device rendering at the
+  named viewport sizes through window sizing, **not** physical device rotation.
+- **Evidence folder (base):**
+  `/private/var/folders/68/ts25dd2s4ml3c9y0kh6gnwbh0000gn/T/opencode/c4-evidence/`
+  — all files named in this section live there.
+- **Dedicated data only:** `tally.c4.20261219-1235.{owner,member,viewer,outsider}@example.com`
+  (see footprint at the end).
+- **Method limits (recorded honestly):** the iPhone Mirroring session had the
+  Mac hardware keyboard attached, so the **iOS on-screen keyboard never
+  appeared** — keyboard-overlay behaviour could not be directly observed.
+  iPhone Mirroring does not carry iOS VoiceOver speech; a macOS VoiceOver +
+  Safari pass was started but stopped before any app reading was recorded, so
+  **SR-01–SR-05 have no evidence and are not claimed**. No systematic
+  44-pt measurement of every control was taken.
+
+### Case results
+
+| Case | Result | Observed on the real iPhone |
 |---|---|---|
-| SR-01–SR-05 | DEFERRED (owner: maintainer, 2026-12-18) | re-run after v1.1.1 UI changes |
-| VC-07/VC-09 | DEFERRED (owner: maintainer, 2026-12-18) | re-run after v1.1.1 UI changes |
-| VC-08/N-07 | DEFERRED (owner: maintainer, 2026-12-18) | re-run after v1.1.1 UI changes |
+| SR-01–SR-05 | **NOT EXECUTED** (owner: maintainer) | Maintainer decision 2026-12-19: wrap up C.4 at the real-device mobile checks only; no real screen-reader pass was recorded. Remains open. |
+| VC-07 | **PARTIAL — not fully verified** | Portrait (325×717 pt window): header clears the Dynamic Island/status bar, bottom nav (Trips / Overview / Expenses / Settle / More) sits above the home indicator, no control overlap. All five tabs were reachable; no accidental tab activation observed. One tap sequence did not register on the bottom nav while the page was scrolled and worked after resetting to top/reload — treated as a mirror-input/scroll-position artefact, not counted as an app defect. No exhaustive ≥44-pt measurement was performed (design token `--touch-target: 44px`, `frontend/src/index.css:109`, is code-only evidence). |
+| VC-09 | **FAIL — C4-01, C4-02** | Glass blur / sheet scrims, bottom sheets and modal height rendered on real iOS Safari (`more-sheet.png`, `event-tap.png`, `expense-detail.png`, `expense-detail-scroll.png`). **C4-01:** focusing a form input triggers iOS Safari auto-zoom (14 px inputs) and the zoom persists after keyboard dismiss/modal close (`emailfocus.png`, `signedout.png`, `modal-keyboard.png`, `modal-after-done.png`, `after-close-zoom.png`). **C4-02:** BalanceChart amounts ellipsize in portrait (`overview-loaded.png`, `chart-crop.png`). Software-keyboard overlay not observable (method limit above). |
+| VC-08 / N-07 | **PARTIAL — N-07 confirmed; acceptance decision open** | At **844×390 pt** the desktop sidebar rail appears (breakpoint is `max-width: 820px`), ~150 pt wide with truncated trip chips (`C4 Verifi…  3 activities`) and compressed main content — N-07 reproduced on the real device window (`landscape-844x390-balances-light.png`); the 928×717 pt window shows the expected desktop rail (`wide-928x717-balances-light.png`). At 766×391 pt the bottom nav returns (`landscape-expenses-loaded.png`). Add-expense modal in landscape scrolls internally to its footer and Cancel closes it (`landscape-add-expense-modal*.png`). Archived read-only banner and absence of write controls verified across Overview / Expenses / Settle / More (`portrait-archived-*.png`). Outsider deep-link shows only the generic error card, no trip data (`portrait-outsider-deeplink-404.png`; API `404 "Trip not found"`). Landscape nav/toast safe-area placement was not directly observed (no toast surfaced in that pass). |
+
+### VC-09 findings detail
+
+- **C4-01 — iOS Safari input auto-zoom.** `.form-input` / `.form-select` /
+  `.form-textarea` use `font-size: var(--text-ui)` = **14 px**
+  (`frontend/src/index.css:476–487`, `--text-ui: 14px` at `index.css:100`),
+  below iOS Safari's 16 px focus-zoom threshold. Reproduced on the login
+  screen and the Add expense modal; after dismissing the accessory keyboard
+  bar and closing the modal the zoom persisted and clipped the page
+  horizontally until reload. Logged in `FIX_PLAN.md` as C4-01.
+- **C4-02 — BalanceChart amount ellipsis.** At the ≤560 px breakpoint the
+  chart sets `--zc-amount-w: 78px` (`BalanceChart.css:205–210`) and
+  `.zc-amount` is 12 px with `overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap` (`BalanceChart.css:114–125, 221–223`), so real iPhone
+  portrait shows `+ Rs 300.…` / `− Rs 300.…` (`overview-loaded.png`,
+  `chart-crop.png`). The rest of the dashboard rendered correctly: `Spent
+  together Rs 1,000.00`, `You are owed Rs 300.00`, Food `Rs 1,000.00`, Latest
+  list, loan/expense detail modals (`event-tap.png`, `expense-detail.png`).
+  Logged in `FIX_PLAN.md` as C4-02.
+
+### Other real-device flows exercised
+
+- Expenses list + detail modal open/close (`expenses-loaded.png`,
+  `expense-detail.png`, `expense-detail-scroll.png`); Settle up suggestion and
+  recorded payment (`settle-loaded.png`, `payment-modal.png`, `payment-after.png`);
+  after recording, Overview showed `spent`, square state and Balances all
+  square (`overview-settled.png`, `balances-light.png`); More sheet
+  (`more-sheet.png`); theme switch to Paper & Copper light (`light-theme.png`);
+  Home Screen round trip and back to Safari (`cmd1-se.png`, `back-safari.png`).
+- Outsider account verified read-only: own trip list empty, deep-link
+  `/trips/cmxu2c8j2000hi21jus2c0zhf` → generic "Something went wrong / We could
+  not load this trip. / Retry" card and API `404 "Trip not found"`.
+- **C4-03 (new finding, discovered during the outsider sign-in flow) — stale
+  previous-account data shown after account switch.** After signing out the
+  owner and signing in as the outsider in the same tab, the Trips page
+  rendered the **owner's cached archived trip** (`C4 Verification 20261219`,
+  `C4 mobile verification`, `3 travelers · 3 activities`) — see
+  `outsider-signed-in-stale-owner-trips.png` (also shows the residual login
+  zoom from C4-01). A manual reload showed the correct empty state
+  (`outsider-reloaded-empty.png`). The API is correct for the outsider (`GET
+  /trips` → `[]`, `GET /trips/:id` → `404 "Trip not found"`); the cause is
+  client-side React Query cache not cleared on logout/auth change
+  (`frontend/src/components/layout/Sidebar.tsx:61–74`,
+  `frontend/src/store/auth.store.ts:48–55`, 2-minute `staleTime` in
+  `frontend/src/main.tsx:24–31`). Logged as **C4-03 (High, privacy)** in
+  `FIX_PLAN.md`.
+- Archived trip (`cmxu2c8j2000hi21jus2c0zhf`, `POST /trips/:id/archive` → 200,
+  `status: ARCHIVED`): Overview / Expenses / Settle / More show the "This trip
+  is archived and read-only" banner with no Add expense / Record payment
+  controls; Expenses reads `3 activities in C4 Verification 20261219` including
+  the recorded settlement; Settle shows the read-only "Everyone is square"
+  card (`portrait-archived-overview2.png`, `portrait-archived-expenses2.png`,
+  `portrait-archived-settle2.png`, `portrait-archived-more.png`).
+
+### Additive data footprint (append-only, 2026-12-19)
+
+- 4 accounts: `tally.c4.20261219-1235.{owner,member,viewer,outsider}@example.com`.
+- Trip **C4 Verification 20261219** (`cmxu2c8j2000hi21jus2c0zhf`, LKR): 3
+  travelers (owner/member/viewer); 1 shared expense Rs 1,000.00 (Food, equal
+  owner+member); 1 loan Rs 200.00 (Transport, member→owner); 1 recorded
+  settlement Rs 300.00 (member→owner); **ARCHIVED**.
+- Trip **C4 VoiceOver 20261219** (`cmxu461kg001hi21jexno1601`, LKR): created
+  for the screen-reader pass that was **not** completed; 3 travelers; same two
+  seed events (no payment/settlement); **ARCHIVED**.
+- No journal rows deleted; no real user data touched; both test trips left
+  archived.
+
+## Results — C.4 fix pass (local, 2026-12-19)
+
+**Kind:** local (source changes + unit/CSS-contract tests + local Playwright
+pixel baselines). Committed and pushed to `feat/v1.1.1` (`d21393c` code/tests/
+darwin baselines, `e7d8138` docs, `2e6aa6a` Linux baselines) on 2026-12-19;
+not deployed or re-tested on the real iPhone — the real-device C.4 result
+above stands until a re-test runs against the deployed build.
+
+| Finding | Local change | Regression evidence |
+|---|---|---|
+| C4-03 (High) | Singleton `queryClient` moved to `frontend/src/lib/queryClient.ts`; `useAuthStore.login()` and `logout()` call `queryClient.clear()` (`frontend/src/store/auth.store.ts`), so both explicit sign-out and forced 401 sign-out drop the departing account's cached queries; `setAuth()` (token refresh) leaves the cache intact. | `frontend/src/store/auth.store.test.ts`: logout clears cached `['trips']`/trip-detail data, login clears stale cache, `setAuth` retains cache (3 new tests) |
+| C4-01 (Medium) | iOS-only `@supports (-webkit-touch-callout: none)` rule in `frontend/src/index.css` sets `.form-input`, `.form-select`, `.form-textarea`, `textarea.form-input` to `16px` (above iOS Safari's focus-zoom threshold); desktop/mobile web CSS untouched. | `frontend/src/lib/mobileCssFixes.test.ts` contract test; lint/build green |
+| C4-02 (Low–Medium) | `frontend/src/components/ledger/BalanceChart.css` ≤560 px breakpoint now uses `--zc-amount-w: clamp(104px, 32vw, 124px)` (name column stays 92 px), so signed LKR amounts fit at 390 px. | `frontend/src/lib/mobileCssFixes.test.ts` contract test; 390 px light/dark dashboard/balances/archived-trip Playwright renders show full amounts (`+ Rs 3,920.00`, `− Rs 3,680.00`, …); **6 darwin + 6 Linux 390 px baselines refreshed** (Linux: visual run 50468955928 at `e7d8138`, baseline commit `2e6aa6a`, confirming run 50469393487 green with zero diffs) |
+
+Local gates (Node **v24.22.1**, frontend workspace):
+
+- `pnpm --filter frontend lint` — pass.
+- `pnpm --filter frontend test` — **57 files / 430 tests passed** (five new
+  tests: three cache-clear store tests + two CSS contract tests).
+- `pnpm --filter frontend test:coverage` — pass (94.22% statements / 89.89%
+  branches / 97.19% functions / 96.61% lines). One earlier coverage run hit a
+  single transient timeout in a `ForgotPasswordPage` axe test; the rerun was
+  clean (not related to these changes).
+- `pnpm --filter frontend build` — pass.
+- `pnpm --filter frontend e2e` before baseline refresh — 122 passed,
+  16 skipped, exactly 6 expected mismatches (darwin 390 px × light/dark ×
+  dashboard/balances/archived-trip); after `e2e:update` — **128 passed,
+  16 skipped**, only the 6 darwin PNGs changed.
+
+- Linux baselines: visual run
+  [50468955928](https://github.com/Hirushikanth/Tally/actions/runs/50468955928)
+  (`update_snapshots=true`, SHA `e7d8138`) — SUCCESS; artifact
+  `visual-snapshots-linux` (64 PNGs) differed from committed Linux baselines
+  in **exactly the 6 expected 390 px PNGs** (light/dark × dashboard, balances,
+  archived-trip), the other 58 byte-identical; signed commit `2e6aa6a`
+  `fix(frontend): refresh linux visual baselines for C.4 fixes` pushed;
+  confirming run
+  [50469393487](https://github.com/Hirushikanth/Tally/actions/runs/50469393487)
+  (no update flag, SHA `2e6aa6a`) — **SUCCESS, zero visual diffs**.
+
+**Still required before C.4 can close:** deploy the fix commit, re-run
+C4-01/C4-02/C4-03 on the real iPhone against the deployed build, and resolve
+C4-OBS-01/C4-OBS-02 (N-07 acceptance, SR-01–05).
 
 ## Findings summary
 
-PENDING — mirrored from [FIX_PLAN.md](FIX_PLAN.md) at close-out.
+Status at 2026-12-19 (mirrored from [FIX_PLAN.md](FIX_PLAN.md)):
+
+- **C4 findings:** C4-03 (High — privacy: previous account's cached data shown
+  after sign-out → sign-in), C4-01 (Medium — iOS Safari auto-zoom with 14 px
+  form inputs), C4-02 (Low–Medium — BalanceChart amount ellipsis on real
+  iPhone portrait). **Fixed locally on 2026-12-19 with regression tests,
+  pending commit/deploy and real-device re-test.** Until that re-test passes,
+  C4-03 remains release-blocking under the FIX_PLAN gate.
+- **Open observations/decisions:** C4-OBS-01 (N-07 confirmed at 844×390;
+  desktop rail acceptance decision with maintainer), C4-OBS-02 (SR-01–05 not
+  executed; on-screen keyboard overlay and 44-pt measurement gaps).
+- **Release close-out:** C.4 is **not** a clean pass; SR-01–05, VC-07/VC-09,
+  VC-08/N-07 stay open in the release checklist. Provider-console checks
+  (SEC-09/13/16) are recorded in
+  [SECURITY_REVIEW.md](SECURITY_REVIEW.md#provider-console-checks-executed-2026-12-19-read-only-via-gh).
