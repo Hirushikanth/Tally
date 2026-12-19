@@ -341,9 +341,18 @@ Local gates (Node **v24.22.1**, frontend workspace):
   [50469393487](https://github.com/Hirushikanth/Tally/actions/runs/50469393487)
   (no update flag, SHA `2e6aa6a`) — **SUCCESS, zero visual diffs**.
 
-**Still required before C.4 can close:** deploy the fix commit, re-run
+**Still required before C.4 can close:** ~~deploy the fix commit, re-run
 C4-01/C4-02/C4-03 on the real iPhone against the deployed build, and resolve
-C4-OBS-01/C4-OBS-02 (N-07 acceptance, SR-01–05).
+C4-OBS-01/C4-OBS-02 (N-07 acceptance, SR-01–05)~~ — resolved by maintainer
+dispositions on 2026-12-19: fixes deployed (PR #55/#56, deploy run
+[50472578519](https://github.com/Hirushikanth/Tally/actions/runs/50472578519)
+green at `992c7ac`, CI-on-main
+[50472578488](https://github.com/Hirushikanth/Tally/actions/runs/50472578488)
+green, health 200/200); C4-01/02/03 **accepted without a device re-test**
+(maintainer-accepted evidence on regression tests + CI + deployed smoke —
+not a claimed device pass); N-07 acceptance **deferred to the next release**;
+SR-01–05 **explicit deferral**; SEC-16/SEC-09 provider protections
+**deferred with owner**. See RELEASE_CHECKLIST v1.1.1 sign-off.
 
 ## Findings summary
 
@@ -352,13 +361,17 @@ Status at 2026-12-19 (mirrored from [FIX_PLAN.md](FIX_PLAN.md)):
 - **C4 findings:** C4-03 (High — privacy: previous account's cached data shown
   after sign-out → sign-in), C4-01 (Medium — iOS Safari auto-zoom with 14 px
   form inputs), C4-02 (Low–Medium — BalanceChart amount ellipsis on real
-  iPhone portrait). **Fixed locally on 2026-12-19 with regression tests,
-  pending commit/deploy and real-device re-test.** Until that re-test passes,
-  C4-03 remains release-blocking under the FIX_PLAN gate.
+  iPhone portrait). **Fixed 2026-12-19 with regression tests, deployed to
+  production (`992c7ac`, deploy run 50472578519, CI-on-main 50472578488),
+  and accepted by maintainer disposition without a device re-test** —
+  maintainer-accepted evidence, not a claimed device pass.
 - **Open observations/decisions:** C4-OBS-01 (N-07 confirmed at 844×390;
-  desktop rail acceptance decision with maintainer), C4-OBS-02 (SR-01–05 not
-  executed; on-screen keyboard overlay and 44-pt measurement gaps).
-- **Release close-out:** C.4 is **not** a clean pass; SR-01–05, VC-07/VC-09,
-  VC-08/N-07 stay open in the release checklist. Provider-console checks
-  (SEC-09/13/16) are recorded in
-  [SECURITY_REVIEW.md](SECURITY_REVIEW.md#provider-console-checks-executed-2026-12-19-read-only-via-gh).
+  desktop-rail acceptance **deferred to the next release**, owner:
+  maintainer), C4-OBS-02 (SR-01–05 not executed — **explicit deferral**;
+  on-screen keyboard overlay and 44-pt measurement gaps).
+- **Release close-out:** C.4 completed 2026-12-19 with maintainer
+  dispositions: C4-01/02/03 accepted (see above), VC-07/09 executed on the
+  real device, VC-08 verified with N-07 deferred, SR-01–05 explicit
+  deferral, provider protections (SEC-09/13/16) deferred with owner — see
+  RELEASE_CHECKLIST v1.1.1 sign-off. Deferred items are recorded as
+  deferrals, never as passes.
