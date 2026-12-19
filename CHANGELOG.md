@@ -46,6 +46,17 @@ v1.1.0.
 - **Slow-request notice on auth pages:** the cold-start notice now mounts in
   the auth layout too (it previously rendered only inside the app shell);
   Expenses shows a truthful error subtitle in the events-error state.
+- **Cross-account cache privacy (C4-03, found in the release device pass):**
+  the React Query cache is cleared on login and logout (kept on token
+  refresh), so a shared tab or device never shows the previous account's
+  cached trips or data after an account switch — previously the prior
+  owner's trip list rendered until a reload.
+- **iOS form-input zoom (C4-01):** form controls use a 16 px font on iOS
+  (`@supports (-webkit-touch-callout: none)`), so Safari no longer
+  auto-zooms and horizontally clips the page when an input is focused.
+- **BalanceChart portrait amounts (C4-02):** the ≤560 px amount column uses
+  `clamp(104px, 32vw, 124px)`, so signed grouped amounts
+  (`+ Rs 3,920.00`) render fully on phone portrait instead of ellipsizing.
 
 ### Security
 
@@ -93,6 +104,11 @@ empty-state copy on first load of the archived viewer Expenses view; pino
 redaction breadth, base-image digest pinning, automated secret scanning,
 and a global-guard drift test — all recorded with owners in
 `docs/testing/manual/v1.1.1-release/FIX_PLAN.md` and `SECURITY_REVIEW.md`.
+Deferred at sign-off (maintainer decisions 2026-12-19): the N-07
+landscape-rail acceptance decision, the SR-01–05 screen-reader/keyboard
+evidence gap, and SEC-16/SEC-09 provider protections (branch protection,
+protected `Production` Environment, secret-scanning toggles) — recorded as
+deferrals with owners, never as passes.
 
 ## [v1.1.0] — 2026-12-17
 

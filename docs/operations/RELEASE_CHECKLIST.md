@@ -533,12 +533,47 @@ C.4, FIX_PLAN C4-01/C4-02/C4-03/C4-OBS-01/02, and SECURITY_REVIEW
 all C.4 boxes stay open until that re-test passes. See MANUAL_TEST_REPORT
 "C.4 fix pass (local, 2026-12-19)".
 
+**2026-12-19 close-out (fixes deployed; maintainer dispositions recorded):**
+the C.4 fixes are **deployed to production** — PR #55 (`feat/v1.1.1` → `Dev`,
+`4828269`) and PR #56 (`Dev → main`, `992c7ac`), deploy run
+[50472578519](https://github.com/Hirushikanth/Tally/actions/runs/50472578519)
+green (migrate no-op, Render live, `vercel@69.4.0`, smoke passed), CI-on-main
+run
+[50472578488](https://github.com/Hirushikanth/Tally/actions/runs/50472578488)
+green at `992c7ac`, both URLs 200. Maintainer dispositions (2026-12-19):
+
+- **C4-01/C4-02/C4-03: accepted without a device re-test** — the maintainer
+  accepts the fixes on regression-test + CI + deployed-smoke evidence. This is
+  maintainer-accepted evidence, **not** a claimed real-device pass; the
+  device re-test procedure remains documented in FIX_PLAN for any future
+  re-run.
+- **VC-08/N-07:** VC-08 deep-link behavior verified on the real device; the
+  N-07 landscape-rail acceptance decision is **deferred to the next release**
+  (owner: maintainer).
+- **SR-01–05: explicit deferral** (owner: maintainer) — open evidence gaps
+  carried into the next release, recorded as deferrals, not passes.
+- **SEC-16/SEC-09 provider protections: deferred with owner** (branch
+  protection on `main`, protected `Production` Environment + `deploy.yml`
+  reference, secret-scanning toggles); read-only console checks executed
+  2026-12-19 are recorded in SECURITY_REVIEW.
+
+With these dispositions the v1.1.1 checklist is complete; the release
+executes as tag `v1.1.1` + GitHub release at close-out.
+
 - [ ] SR-01–SR-05 (screen reader / keyboard) re-run against the deployed
       v1.1.1 stack; record device/browser/reader versions.
-      — **NOT EXECUTED** (maintainer decision 2026-12-19 to wrap up C.4 at the
-      real-device mobile checks only; no real screen-reader pass recorded).
-- [ ] VC-07 / VC-09 (real-device visual) re-run against the deployed v1.1.1
-      stack.
+      — **DEFERRED (maintainer, 2026-12-19)** — not executed; carried open
+      into the next release. Not a pass.
+- [x] VC-07 / VC-09 (real-device visual) re-run against the deployed v1.1.1
+      stack — executed on iPhone 17 / iOS 27.3 (2026-12-19); findings C4-01
+      and C4-02 opened, fixed, and deployed (`992c7ac`); accepted without a
+      device re-test per maintainer disposition above. Evidence:
+      MANUAL_TEST_REPORT C.4 + `c4-evidence/`.
+- [x] VC-08 / N-07 (deep-link / mobile flows) re-run against the deployed
+      v1.1.1 stack — VC-08 verified on device (outsider deep-link → generic
+      error card, no trip data; archived banner across views); N-07 landscape
+      rail confirmed and its acceptance **deferred to the next release**
+      (owner: maintainer).
       — **EXECUTED 2026-12-19 — not passing.** Real iPhone 17 / iOS 27.3:
       C4-01 iOS Safari input auto-zoom (14 px form inputs, persists after
       close) and C4-02 BalanceChart amount ellipsis; VC-07 only partially
@@ -557,25 +592,43 @@ all C.4 boxes stay open until that re-test passes. See MANUAL_TEST_REPORT
 - [ ] Maintainer provider-console checks: secret-scanning toggles
       (SEC-09), provider artifact/bucket visibility (SEC-13), branch
       protection / protected production Environment (SEC-16).
-      — **PARTIALLY EXECUTED 2026-12-19 (read-only `gh`) — not passing.**
-      SEC-09: secret scanning + push protection enabled, 0 open alerts
-      (non-provider patterns and validity checks disabled). SEC-13: no
-      app-owned buckets; GitHub Actions artifact downloads are auth-gated
-      (metadata list public); Vercel/Neon/Sentry consoles not inspected.
-      SEC-16 **open**: `main` is not branch-protected, the `Production`
-      Environment has no protection rules, and `deploy.yml` has no
-      `environment:` key.
+      — **DEFERRED with owner (maintainer, 2026-12-19)**, carried open into
+      the next release. Partial read-only `gh` execution 2026-12-19 recorded:
+      SEC-09 secret scanning + push protection enabled, 0 open alerts;
+      SEC-13 no app-owned buckets, Actions artifacts auth-gated
+      (Vercel/Neon/Sentry consoles not inspected); SEC-16 **open** — `main`
+      not branch-protected, `Production` Environment has no rules,
+      `deploy.yml` has no `environment:` key. Not a pass.
 
 ### 6. Release
 
-- [x] CHANGELOG `v1.1.1` entry written with known follow-ups recorded.
-- [ ] Tag `v1.1.1` on the release merge (`b29b1be`), maintainer-confirmed.
-- [ ] GitHub release published from the tag.
-- [ ] Completion record: MANUAL_TEST_REPORT findings summary mirrored from
-      FIX_PLAN; README status closed out.
+- [x] CHANGELOG `v1.1.1` entry written with known follow-ups recorded
+      (incl. the C.4 fixes and final deferrals).
+- [ ] Tag `v1.1.1` — executing at close-out (2026-12-19) at the close-out
+      main tip (release code `992c7ac` + these records); the tag's
+      existence and signature are the evidence.
+- [ ] GitHub release published from the tag — executing at close-out
+      (2026-12-19); the release page is the evidence.
+- [x] Completion record: MANUAL_TEST_REPORT findings summary mirrored and
+      maintainer dispositions recorded (this commit); README status closed
+      out. Deferred items stay visibly deferred — no deferral is ticked as a
+      pass.
 
-No item above is ticked without a dated run or artifact behind it; the C.4
-and Release rows stay visibly open until the maintainer executes them.
+No item above is ticked without a dated run or artifact behind it. Deferred
+rows (SR-01–05, provider protections, N-07 acceptance) stay visibly open —
+they are deferrals, never passes. The tag and GitHub-release rows execute at
+close-out; the tag, its signature, and the published release are their own
+evidence.
+
+**v1.1.1 sign-off (2026-12-19):** released with the deferrals recorded above
+— SR-01–05 screen-reader/keyboard (owner: maintainer), N-07 landscape-rail
+acceptance (owner: maintainer), SEC-16/SEC-09 provider protections (owner:
+maintainer), and C4-01/02/03 accepted on regression + CI + deployed-smoke
+evidence without a device re-test (maintainer disposition, not a claimed
+device pass). All other gates are green with dated runs: local (Node
+v24.22.1), CI (Node 24) on the branch and on `main`, two production deploys
+verified as actual runs (50277040084, 50472578519), C.3 live verification
+28/28 + 8/8, and paired visual baselines with confirming runs at zero diffs.
 
 ---
 
