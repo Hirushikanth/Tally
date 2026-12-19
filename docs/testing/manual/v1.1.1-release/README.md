@@ -75,12 +75,15 @@ input simulation report at
   and not referenced by `deploy.yml`). Tag, GitHub release and the completion
   record remain open. See MANUAL_TEST_REPORT C.4, FIX_PLAN C4 findings, and
   SECURITY_REVIEW provider-console section.
-- **C.4 local fix pass (2026-12-19, uncommitted):** C4-03 (clear React Query
-  cache on login/logout), C4-01 (iOS-only 16 px form controls) and C4-02
-  (narrow BalanceChart amount column) fixed with 5 new tests; frontend 57
-  files / 430 tests, lint and build green; 6 darwin 390 px visual baselines
-  refreshed (Linux counterparts pending dispatch after push). Not deployed or
-  re-tested on the real iPhone — C.4 stays open.
+- **C.4 fix pass (2026-12-19, local commits pushed to `feat/v1.1.1`):**
+  C4-03 (clear React Query cache on login/logout), C4-01 (iOS-only 16 px form
+  controls) and C4-02 (narrow BalanceChart amount column) fixed with 5 new
+  tests; frontend 57 files / 430 tests, lint and build green. Commits
+  `d21393c` (code/tests/darwin baselines), `e7d8138` (docs), `2e6aa6a`
+  (Linux baselines); Linux generation run 50468955928 produced exactly the 6
+  expected 390 px PNG diffs and confirming run 50469393487 was green (128
+  passed / 16 skipped, zero visual diffs). Not deployed or re-tested on the
+  real iPhone — C.4 stays open.
 
 Evidence kinds used throughout, never conflated: **local**, **emulated**,
 **automated**, **live** (deployed stack), **provider-console**. Nothing is

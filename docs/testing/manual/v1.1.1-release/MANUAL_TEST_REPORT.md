@@ -304,15 +304,16 @@ The C.4 boxes in the release checklist stay open.
 ## Results — C.4 fix pass (local, 2026-12-19)
 
 **Kind:** local (source changes + unit/CSS-contract tests + local Playwright
-pixel baselines). Not committed, deployed, or re-tested on the real iPhone —
-the real-device C.4 result above stands until a re-test runs against the
-deployed build.
+pixel baselines). Committed and pushed to `feat/v1.1.1` (`d21393c` code/tests/
+darwin baselines, `e7d8138` docs, `2e6aa6a` Linux baselines) on 2026-12-19;
+not deployed or re-tested on the real iPhone — the real-device C.4 result
+above stands until a re-test runs against the deployed build.
 
 | Finding | Local change | Regression evidence |
 |---|---|---|
 | C4-03 (High) | Singleton `queryClient` moved to `frontend/src/lib/queryClient.ts`; `useAuthStore.login()` and `logout()` call `queryClient.clear()` (`frontend/src/store/auth.store.ts`), so both explicit sign-out and forced 401 sign-out drop the departing account's cached queries; `setAuth()` (token refresh) leaves the cache intact. | `frontend/src/store/auth.store.test.ts`: logout clears cached `['trips']`/trip-detail data, login clears stale cache, `setAuth` retains cache (3 new tests) |
 | C4-01 (Medium) | iOS-only `@supports (-webkit-touch-callout: none)` rule in `frontend/src/index.css` sets `.form-input`, `.form-select`, `.form-textarea`, `textarea.form-input` to `16px` (above iOS Safari's focus-zoom threshold); desktop/mobile web CSS untouched. | `frontend/src/lib/mobileCssFixes.test.ts` contract test; lint/build green |
-| C4-02 (Low–Medium) | `frontend/src/components/ledger/BalanceChart.css` ≤560 px breakpoint now uses `--zc-amount-w: clamp(104px, 32vw, 124px)` (name column stays 92 px), so signed LKR amounts fit at 390 px. | `frontend/src/lib/mobileCssFixes.test.ts` contract test; 390 px light/dark dashboard/balances/archived-trip Playwright renders show full amounts (`+ Rs 3,920.00`, `− Rs 3,680.00`, …); **6 darwin 390 px baselines refreshed** — Linux counterparts pending dispatched baseline workflow after push |
+| C4-02 (Low–Medium) | `frontend/src/components/ledger/BalanceChart.css` ≤560 px breakpoint now uses `--zc-amount-w: clamp(104px, 32vw, 124px)` (name column stays 92 px), so signed LKR amounts fit at 390 px. | `frontend/src/lib/mobileCssFixes.test.ts` contract test; 390 px light/dark dashboard/balances/archived-trip Playwright renders show full amounts (`+ Rs 3,920.00`, `− Rs 3,680.00`, …); **6 darwin + 6 Linux 390 px baselines refreshed** (Linux: visual run 50468955928 at `e7d8138`, baseline commit `2e6aa6a`, confirming run 50469393487 green with zero diffs) |
 
 Local gates (Node **v24.22.1**, frontend workspace):
 
@@ -329,8 +330,18 @@ Local gates (Node **v24.22.1**, frontend workspace):
   dashboard/balances/archived-trip); after `e2e:update` — **128 passed,
   16 skipped**, only the 6 darwin PNGs changed.
 
-**Still required before C.4 can close:** commit/push per maintainer approval,
-deploy, refresh the 6 Linux baselines via the dispatched workflow, re-run
+- Linux baselines: visual run
+  [50468955928](https://github.com/Hirushikanth/Tally/actions/runs/50468955928)
+  (`update_snapshots=true`, SHA `e7d8138`) — SUCCESS; artifact
+  `visual-snapshots-linux` (64 PNGs) differed from committed Linux baselines
+  in **exactly the 6 expected 390 px PNGs** (light/dark × dashboard, balances,
+  archived-trip), the other 58 byte-identical; signed commit `2e6aa6a`
+  `fix(frontend): refresh linux visual baselines for C.4 fixes` pushed;
+  confirming run
+  [50469393487](https://github.com/Hirushikanth/Tally/actions/runs/50469393487)
+  (no update flag, SHA `2e6aa6a`) — **SUCCESS, zero visual diffs**.
+
+**Still required before C.4 can close:** deploy the fix commit, re-run
 C4-01/C4-02/C4-03 on the real iPhone against the deployed build, and resolve
 C4-OBS-01/C4-OBS-02 (N-07 acceptance, SR-01–05).
 

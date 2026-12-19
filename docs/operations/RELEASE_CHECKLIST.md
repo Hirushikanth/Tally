@@ -524,12 +524,14 @@ decision open, provider protections incomplete. Details in MANUAL_TEST_REPORT
 C.4, FIX_PLAN C4-01/C4-02/C4-03/C4-OBS-01/02, and SECURITY_REVIEW
 "Provider-console checks executed (2026-12-19)". No C.4 box is ticked.
 
-**2026-12-19 follow-up (local only):** C4-03 (cache clear on login/logout),
-C4-01 (iOS 16 px form controls) and C4-02 (narrow BalanceChart amount column)
-are fixed in the working tree with regression tests and 6 refreshed darwin
-390 px baselines — **not yet committed, deployed or re-tested on the real
-iPhone**; all C.4 boxes stay open until that re-test passes. See
-MANUAL_TEST_REPORT "C.4 fix pass (local, 2026-12-19)".
+**2026-12-19 follow-up (fixes pushed, not yet deployed/re-tested):** C4-03
+(cache clear on login/logout), C4-01 (iOS 16 px form controls) and C4-02
+(narrow BalanceChart amount column) are fixed and pushed on `feat/v1.1.1`
+(`d21393c`, `e7d8138`, `2e6aa6a`) with regression tests and 6 darwin + 6 Linux
+390 px baselines refreshed (generation run 50468955928; confirming run
+50469393487 green) — **not yet deployed or re-tested on the real iPhone**;
+all C.4 boxes stay open until that re-test passes. See MANUAL_TEST_REPORT
+"C.4 fix pass (local, 2026-12-19)".
 
 - [ ] SR-01–SR-05 (screen reader / keyboard) re-run against the deployed
       v1.1.1 stack; record device/browser/reader versions.
