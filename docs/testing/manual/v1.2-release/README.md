@@ -26,7 +26,25 @@ frontend baseline evidence is recorded in [FRONTEND_BASELINE.md](FRONTEND_BASELI
   commands are in [PERFORMANCE_BASELINE.md](PERFORMANCE_BASELINE.md). No
   frontend numbers are claimed here; the frontend artifact is still marked
   pending until its lane closes.
-- **WP1–WP7: NOT STARTED.** No query-batching optimization, read-index
+- **WP1 (2026-12-20): COMPLETED — query-count proof RECORDED (automated +
+  local evidence).** New cardinality-independent integration suite
+  (16 tests) locks all 11 read routes to their exact constant query counts
+  across small and representative datasets; `attachRefundedTotals` regression
+  cases (empty page, mixed refund sources, 50-event page) added; the
+  post-guard `trip.findUnique` on balances/suggestions/trip-ledger was
+  analyzed, proven existence-only, and **kept** — removal would alter the
+  covered direct-service `NotFoundException` contract, so all three are
+  documented "Verified bounded, needed". No N+1 existed and none was
+  manufactured. Suites: **24 suites / 315 tests passed** (posting-engine
+  8/108, integration 8/113 incl. the new suite, e2e 8/94). One transient
+  first-run e2e failure (register 404 in `beforeEach`) passed on isolated and
+  full reruns with no code change — recorded, not suppressed. **Deferred:**
+  the ≤10% benchmark latency no-regression gate could not be confirmed under
+  the unrelated host load during WP1 (counts and response bytes identical,
+  no backend source changed); a quiet-host rerun is owed and is folded into
+  the WP2 lane's verification. Details in
+  [WP1_QUERY_PROOF.md](WP1_QUERY_PROOF.md).
+- **WP2–WP7: NOT STARTED.** No read-index
   migration, bounded read model, cache policy, frontend loading change,
   optimistic UI, or integrated report has been executed.
 
@@ -40,6 +58,7 @@ pre-checked; pending and deferred items remain visibly pending.
 |---|---|
 | [PERFORMANCE_BASELINE.md](PERFORMANCE_BASELINE.md) | Backend WP0 baseline evidence: environment, migrations/install, fixture footprint, instrumentation, benchmark tables, database/index sizes, route/query inventory, anomaly observations, backend suite results |
 | [FRONTEND_BASELINE.md](FRONTEND_BASELINE.md) | Frontend WP0 baseline evidence (commit `51b7d00`): both bundle flavors, per-route first-visit bytes, emulated Web Vitals, lazy-image/static-cache inventory |
+| [WP1_QUERY_PROOF.md](WP1_QUERY_PROOF.md) | WP1 query-count proof evidence (commit `e8f4150`): cardinality-independent suite results, per-route inventory dispositions, `trip.findUnique` decision proofs, suite results, benchmark caveat |
 
 ## Related
 
