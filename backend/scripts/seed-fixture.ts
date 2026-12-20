@@ -1153,7 +1153,7 @@ async function readDatasetCounts(
   };
 }
 
-async function seedDataset(
+export async function seedDataset(
   prisma: PrismaClient,
   key: FixtureDatasetKey,
   passwordHash: string,
