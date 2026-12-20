@@ -45,6 +45,24 @@ export interface MemberLedgerEntryDto {
   };
 }
 
+interface MemberLedgerPageRow {
+  postingId: string;
+  amount: number;
+  createdAt: Date;
+  runningBalance: bigint | number;
+  eventId: string;
+  eventType: string;
+  eventNotes: string | null;
+  eventCategory: string | null;
+  eventAmount: number;
+  eventCreatedAt: Date;
+  eventCreatedById: string;
+  eventRefundOfId: string | null;
+  creatorId: string;
+  creatorName: string;
+  creatorEmail: string;
+}
+
 @Injectable()
 export class LedgerService {
   constructor(private readonly prisma: PrismaService) {}
@@ -110,9 +128,11 @@ export class LedgerService {
    * Returns a member's ledger: all postings where memberId = X, globally
    * newest-first, with each entry's running balance (computed chronologically
    * up to and including that posting).
-   * Paginated — running balances stay exact on every page (the sum of all
-   * postings newer than the window is subtracted from the current balance
-   * while walking the page backwards in time).
+   * Paginated — running balances stay exact on every page via a PostgreSQL
+   * window sum (`createdAt DESC, id DESC`, current row through all older rows),
+   * so no transfer of all newer postings is needed. The reported
+   * currentBalance still comes from the independent SUM(Posting.amount) over
+   * the whole member journal.
    */
   async getMemberLedger(
     tripId: string,
@@ -143,42 +163,50 @@ export class LedgerService {
     }
 
     const { page, pageSize, skip } = resolvePagination(query);
-    const orderBy: Prisma.PostingOrderByWithRelationInput[] = [
-      { createdAt: 'desc' },
-      { id: 'desc' },
-    ];
 
-    const [total, postings, newerPostings, finalSum] = await Promise.all([
+    const [total, pageRows, finalSum] = await Promise.all([
       this.prisma.posting.count({ where: { memberId } }),
-      this.prisma.posting.findMany({
-        where: { memberId },
-        orderBy,
-        skip,
-        take: pageSize,
-        include: {
-          businessEvent: {
-            include: {
-              createdBy: {
-                select: {
-                  id: true,
-                  name: true,
-                  email: true,
-                },
-              },
-            },
-          },
-        },
-      }),
-      // Amounts of every posting strictly newer than this page's window.
-      // Subtracting their sum from currentBalance gives the running balance
-      // immediately after the newest posting in the window.
-      // take: 0 is valid and returns an empty array when skip === 0.
-      this.prisma.posting.findMany({
-        where: { memberId },
-        orderBy,
-        select: { amount: true },
-        take: skip,
-      }),
+      // One set-based window read: runningBalance at each page row is the sum
+      // of that posting and every chronologically older posting (equivalent
+      // to currentBalance minus all strictly newer postings). The window is
+      // computed on Posting only; event/creator joins happen after LIMIT/OFFSET.
+      this.prisma.$queryRaw<MemberLedgerPageRow[]>(Prisma.sql`
+        WITH "page" AS (
+          SELECT
+            p."id" AS "postingId",
+            p."amount" AS "amount",
+            p."createdAt" AS "createdAt",
+            p."businessEventId" AS "businessEventId",
+            SUM(p."amount") OVER (
+              ORDER BY p."createdAt" DESC, p."id" DESC
+              ROWS BETWEEN CURRENT ROW AND UNBOUNDED FOLLOWING
+            ) AS "runningBalance"
+          FROM "Posting" p
+          WHERE p."memberId" = ${memberId}
+          ORDER BY p."createdAt" DESC, p."id" DESC
+          LIMIT ${pageSize} OFFSET ${skip}
+        )
+        SELECT
+          page."postingId" AS "postingId",
+          page."amount" AS "amount",
+          page."createdAt" AS "createdAt",
+          page."runningBalance" AS "runningBalance",
+          e."id" AS "eventId",
+          e."type"::text AS "eventType",
+          e."notes" AS "eventNotes",
+          e."category" AS "eventCategory",
+          e."amount" AS "eventAmount",
+          e."createdAt" AS "eventCreatedAt",
+          e."createdById" AS "eventCreatedById",
+          e."refundOfId" AS "eventRefundOfId",
+          u."id" AS "creatorId",
+          u."name" AS "creatorName",
+          u."email" AS "creatorEmail"
+        FROM "page" page
+        JOIN "BusinessEvent" e ON e."id" = page."businessEventId"
+        JOIN "User" u ON u."id" = e."createdById"
+        ORDER BY page."createdAt" DESC, page."postingId" DESC
+      `),
       // True current position of the member — independent of the page window.
       this.prisma.posting.aggregate({
         where: { memberId },
@@ -187,30 +215,27 @@ export class LedgerService {
     ]);
 
     const currentBalance = finalSum._sum.amount ?? 0;
-    let runningBalance =
-      currentBalance - newerPostings.reduce((sum, p) => sum + p.amount, 0);
-    const entries: MemberLedgerEntryDto[] = postings.map((posting) => {
-      const entry = {
-        postingId: posting.id,
-        amount: posting.amount,
-        createdAt: posting.createdAt,
-        runningBalance,
-        businessEvent: {
-          id: posting.businessEvent.id,
-          type: posting.businessEvent.type,
-          notes: posting.businessEvent.notes,
-          category: posting.businessEvent.category,
-          amount: posting.businessEvent.amount,
-          createdAt: posting.businessEvent.createdAt,
-          createdById: posting.businessEvent.createdById,
-          createdBy: posting.businessEvent.createdBy,
-          refundOfId: posting.businessEvent.refundOfId,
+    const entries: MemberLedgerEntryDto[] = pageRows.map((row) => ({
+      postingId: row.postingId,
+      amount: row.amount,
+      createdAt: row.createdAt,
+      runningBalance: Number(row.runningBalance),
+      businessEvent: {
+        id: row.eventId,
+        type: row.eventType,
+        notes: row.eventNotes,
+        category: row.eventCategory,
+        amount: row.eventAmount,
+        createdAt: row.eventCreatedAt,
+        createdById: row.eventCreatedById,
+        createdBy: {
+          id: row.creatorId,
+          name: row.creatorName,
+          email: row.creatorEmail,
         },
-      };
-      // Next entry is chronologically earlier, so undo this posting's amount.
-      runningBalance -= posting.amount;
-      return entry;
-    });
+        refundOfId: row.eventRefundOfId,
+      },
+    }));
 
     return {
       memberId: member.id,

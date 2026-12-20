@@ -25,6 +25,33 @@ export type EventPayloadWithRefundedTotal = EventPayload & {
 };
 
 /**
+ * Compact event-list row shape: every field used by list row rendering plus
+ * refunded totals, omitting full postings (and their member/user duplication)
+ * and large display metadata. Full detail remains on GET /events/:id.
+ */
+export const COMPACT_EVENT_PAYLOAD_SELECT = {
+  id: true,
+  tripId: true,
+  type: true,
+  notes: true,
+  category: true,
+  amount: true,
+  createdById: true,
+  createdAt: true,
+  refundOfId: true,
+  createdBy: { select: { id: true, name: true, email: true } },
+  refundOf: { select: { id: true, type: true, amount: true } },
+} satisfies Prisma.BusinessEventSelect;
+
+export type CompactEventPayload = Prisma.BusinessEventGetPayload<{
+  select: typeof COMPACT_EVENT_PAYLOAD_SELECT;
+}>;
+
+export type CompactEventPayloadWithRefundedTotal = CompactEventPayload & {
+  refundedTotal: number;
+};
+
+/**
  * Attach the cumulative refunded amount to each returned event using a single
  * grouped query over the page's event IDs (never N+1).
  */

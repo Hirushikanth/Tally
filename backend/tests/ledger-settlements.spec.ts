@@ -214,6 +214,7 @@ describe('Phase 5 — Read Path & Debt Simplification', () => {
           count: jest.fn(),
           aggregate: jest.fn(),
         },
+        $queryRaw: jest.fn(),
         $transaction: jest.fn((promises) => Promise.all(promises)),
       };
 
@@ -276,16 +277,23 @@ describe('Phase 5 — Read Path & Debt Simplification', () => {
     });
 
     describe('getMemberLedger', () => {
-      const event = (id: string, createdAt: Date) => ({
-        id,
-        type: 'SHARED_EXPENSE',
-        notes: null,
-        category: null,
-        amount: 4000,
-        createdAt,
-        createdById: 'u1',
-        createdBy: { id: 'u1', name: 'Alice', email: 'a@t.com' },
-        refundOfId: null,
+      const rawRow = (overrides: Record<string, unknown>) => ({
+        postingId: 'p1',
+        amount: 0,
+        createdAt: new Date('2026-01-01T10:00:00Z'),
+        runningBalance: 0n,
+        eventId: 'e1',
+        eventType: 'SHARED_EXPENSE',
+        eventNotes: null,
+        eventCategory: null,
+        eventAmount: 4000,
+        eventCreatedAt: new Date('2026-01-01T10:00:00Z'),
+        eventCreatedById: 'u1',
+        eventRefundOfId: null,
+        creatorId: 'u1',
+        creatorName: 'Alice',
+        creatorEmail: 'a@t.com',
+        ...overrides,
       });
 
       it('returns paginated postings newest-first with accurately computed running balances', async () => {
@@ -301,34 +309,36 @@ describe('Phase 5 — Read Path & Debt Simplification', () => {
         const createdDate1 = new Date('2026-01-01T10:00:00Z');
         const createdDate2 = new Date('2026-01-02T10:00:00Z');
 
-        const p1 = {
-          id: 'p1',
+        const p1Row = rawRow({
+          postingId: 'p1',
           amount: 8000,
           createdAt: createdDate1,
-          businessEvent: {
-            ...event('e1', createdDate1),
-            notes: 'Hotel',
-            category: 'Accommodation',
-            amount: 10000,
-          },
-        };
-        const p2 = {
-          id: 'p2',
+          runningBalance: 8000n,
+          eventId: 'e1',
+          eventNotes: 'Hotel',
+          eventCategory: 'Accommodation',
+          eventAmount: 10000,
+          eventCreatedAt: createdDate1,
+        });
+        const p2Row = rawRow({
+          postingId: 'p2',
           amount: -2000,
           createdAt: createdDate2,
-          businessEvent: {
-            ...event('e2', createdDate2),
-            createdById: 'u2',
-            createdBy: { id: 'u2', name: 'Bob', email: 'bob@test.com' },
-            notes: 'Dinner',
-            category: 'Food',
-          },
-        };
+          runningBalance: 6000n,
+          eventId: 'e2',
+          eventNotes: 'Dinner',
+          eventCategory: 'Food',
+          eventAmount: 4000,
+          eventCreatedAt: createdDate2,
+          eventCreatedById: 'u2',
+          creatorId: 'u2',
+          creatorName: 'Bob',
+          creatorEmail: 'bob@test.com',
+        });
 
-        // Page window query returns descending order; newer-sum probe is empty on page 1.
-        mockPrisma.posting.findMany
-          .mockResolvedValueOnce([p2, p1])
-          .mockResolvedValueOnce([]);
+        // One window query returns the page rows already carrying running
+        // balances; no separate newer-postings transfer is issued.
+        mockPrisma.$queryRaw.mockResolvedValueOnce([p2Row, p1Row]);
 
         const result = await service.getMemberLedger('trip-1', 'm1');
 
@@ -338,28 +348,38 @@ describe('Phase 5 — Read Path & Debt Simplification', () => {
         expect(result.total).toBe(2);
         expect(result.page).toBe(1);
         expect(result.pageSize).toBe(50);
-
-        expect(mockPrisma.posting.findMany).toHaveBeenNthCalledWith(
-          1,
-          expect.objectContaining({
-            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-            skip: 0,
-            take: 50,
-          }),
-        );
-        expect(mockPrisma.posting.findMany).toHaveBeenNthCalledWith(
-          2,
-          expect.objectContaining({
-            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-            take: 0,
-          }),
-        );
+        expect(mockPrisma.$queryRaw).toHaveBeenCalledTimes(1);
+        expect(mockPrisma.posting.findMany).not.toHaveBeenCalled();
 
         expect(result.items).toHaveLength(2);
-        expect(result.items[0].postingId).toBe('p2');
-        expect(result.items[0].runningBalance).toBe(6000);
+        expect(result.items[0]).toEqual({
+          postingId: 'p2',
+          amount: -2000,
+          createdAt: createdDate2,
+          runningBalance: 6000,
+          businessEvent: {
+            id: 'e2',
+            type: 'SHARED_EXPENSE',
+            notes: 'Dinner',
+            category: 'Food',
+            amount: 4000,
+            createdAt: createdDate2,
+            createdById: 'u2',
+            createdBy: {
+              id: 'u2',
+              name: 'Bob',
+              email: 'bob@test.com',
+            },
+            refundOfId: null,
+          },
+        });
         expect(result.items[1].postingId).toBe('p1');
         expect(result.items[1].runningBalance).toBe(8000);
+        expect(result.items[1].businessEvent.createdBy).toEqual({
+          id: 'u1',
+          name: 'Alice',
+          email: 'a@t.com',
+        });
       });
 
       it('returns newest entries on page 1 and composes correctly across pages', async () => {
@@ -373,55 +393,47 @@ describe('Phase 5 — Read Path & Debt Simplification', () => {
         });
 
         const created = new Date('2026-01-01T10:00:00Z');
-        const p3 = {
-          id: 'p3',
-          amount: 1000,
-          createdAt: created,
-          businessEvent: event('e3', created),
-        };
-        const p2 = {
-          id: 'p2',
-          amount: -2000,
-          createdAt: created,
-          businessEvent: event('e2', created),
-        };
-        const p1 = {
-          id: 'p1',
-          amount: 8000,
-          createdAt: created,
-          businessEvent: event('e1', created),
-        };
+        const row = (
+          postingId: string,
+          amount: number,
+          runningBalance: bigint,
+        ) =>
+          rawRow({
+            postingId,
+            amount,
+            createdAt: created,
+            runningBalance,
+            eventId: postingId.replace('p', 'e'),
+            eventCreatedAt: created,
+          });
 
-        // Page 1 (newest window) = [p3, p2]; nothing newer than the window.
-        mockPrisma.posting.findMany
-          .mockResolvedValueOnce([p3, p2])
-          .mockResolvedValueOnce([]);
+        // Page 1 (newest window) = [p3, p2].
+        mockPrisma.$queryRaw.mockResolvedValueOnce([
+          row('p3', 1000, 7000n),
+          row('p2', -2000, 6000n),
+        ]);
         const pageOne = await service.getMemberLedger('trip-1', 'm1', {
           page: 1,
           pageSize: 2,
         });
         expect(pageOne.items.map((i) => i.postingId)).toEqual(['p3', 'p2']);
-        expect(pageOne.items.map((i) => i.runningBalance)).toEqual([7000, 6000]);
+        expect(pageOne.items.map((i) => i.runningBalance)).toEqual([
+          7000, 6000,
+        ]);
 
-        mockPrisma.posting.findMany.mockReset();
-        // Page 2 = only p1; newer-sum probe = p3 + p2 = -1000.
-        mockPrisma.posting.findMany
-          .mockResolvedValueOnce([p1])
-          .mockResolvedValueOnce([{ amount: 1000 }, { amount: -2000 }]);
+        // Page 2 = only p1; the window query carries its running balance
+        // directly (currentBalance 7000, older posting sum 8000).
+        mockPrisma.$queryRaw.mockResolvedValueOnce([
+          row('p1', 8000, 8000n),
+        ]);
         const pageTwo = await service.getMemberLedger('trip-1', 'm1', {
           page: 2,
           pageSize: 2,
         });
-        expect(mockPrisma.posting.findMany).toHaveBeenNthCalledWith(
-          2,
-          expect.objectContaining({
-            orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-            take: 2,
-          }),
-        );
+        expect(mockPrisma.$queryRaw).toHaveBeenCalledTimes(2);
         expect(pageTwo.items).toHaveLength(1);
         expect(pageTwo.items[0].postingId).toBe('p1');
-        expect(pageTwo.items[0].runningBalance).toBe(8000); // 7000 - (-1000)
+        expect(pageTwo.items[0].runningBalance).toBe(8000);
         expect(pageTwo.currentBalance).toBe(7000);
       });
 

@@ -6,9 +6,13 @@ import {
 import { BusinessEventType } from '@prisma/client';
 import { PrismaService } from '../common/prisma/prisma.service';
 import { resolvePagination, paginate } from '../common/pagination/paginate';
-import { PaginationQueryDto } from '../common/pagination/pagination.dto';
 import { EventsRepository } from './events.repository';
-import { attachRefundedTotals, EVENT_PAYLOAD_INCLUDE } from './event-payload';
+import {
+  attachRefundedTotals,
+  COMPACT_EVENT_PAYLOAD_SELECT,
+  EVENT_PAYLOAD_INCLUDE,
+} from './event-payload';
+import { COMPACT_VIEW } from '../common/constants';
 import { assertTripWritable } from '../trips/trip-writable';
 import {
   computeSharedExpensePostings,
@@ -24,6 +28,7 @@ import {
   CreateCashMovementDto,
   CreateRefundDto,
   CreateAdjustmentDto,
+  ListEventsQueryDto,
 } from './dto/events.dto';
 
 export const REFUNDABLE_SOURCE_TYPES: readonly BusinessEventType[] = [
@@ -277,8 +282,33 @@ export class EventsService {
     });
   }
 
-  async findTripEvents(tripId: string, query: PaginationQueryDto = {}) {
+  async findTripEvents(tripId: string, query: ListEventsQueryDto = {}) {
     const { page, pageSize, skip } = resolvePagination(query);
+    if (query.view === COMPACT_VIEW) {
+      const [total, compactItems] = await Promise.all([
+        this.prisma.businessEvent.count({ where: { tripId } }),
+        this.prisma.businessEvent.findMany({
+          where: { tripId },
+          select: COMPACT_EVENT_PAYLOAD_SELECT,
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          skip,
+          take: pageSize,
+        }),
+      ]);
+
+      const compactItemsWithRefundedTotals = await attachRefundedTotals(
+        this.prisma,
+        compactItems,
+      );
+
+      return paginate(
+        compactItemsWithRefundedTotals,
+        total,
+        page,
+        pageSize,
+      );
+    }
+
     const [total, items] = await Promise.all([
       this.prisma.businessEvent.count({ where: { tripId } }),
       this.prisma.businessEvent.findMany({

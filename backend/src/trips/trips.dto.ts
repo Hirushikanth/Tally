@@ -1,5 +1,12 @@
 import { Transform } from 'class-transformer';
-import { IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import {
+  IsIn,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
+import { COMPACT_VIEW } from '../common/constants';
 
 function trimIfString(value: unknown): unknown {
   return typeof value === 'string' ? value.trim() : value;
@@ -22,4 +29,10 @@ export class CreateTripDto {
   @IsOptional()
   @MaxLength(10)
   currency?: string;
+}
+
+export class ListTripsQueryDto {
+  @IsOptional()
+  @IsIn([COMPACT_VIEW])
+  view?: typeof COMPACT_VIEW;
 }

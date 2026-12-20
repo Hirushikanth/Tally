@@ -3,14 +3,15 @@ import {
   NotFoundException,
   ForbiddenException,
 } from '@nestjs/common';
-import { MemberRole, TripStatus } from '@prisma/client';
+import { MemberRole, Prisma, TripStatus } from '@prisma/client';
 import { PrismaService } from '../common/prisma/prisma.service';
 import {
   attachRefundedTotals,
   EVENT_PAYLOAD_INCLUDE,
 } from '../events/event-payload';
 import { CreateTripDto } from './trips.dto';
-import { summarizeSpending } from './trip-summary';
+import { summarizeCategoryTotals } from './trip-summary';
+import { COMPACT_VIEW } from '../common/constants';
 
 const SUMMARY_RECENT_EVENTS_LIMIT = 5;
 
@@ -41,7 +42,47 @@ export class TripsService {
     return trip;
   }
 
-  async findUserTrips(userId: string) {
+  async findUserTrips(userId: string, view?: typeof COMPACT_VIEW) {
+    if (view === COMPACT_VIEW) {
+      const trips = await this.prisma.trip.findMany({
+        where: {
+          members: {
+            some: {
+              userId,
+              leftAt: null,
+            },
+          },
+        },
+        select: {
+          id: true,
+          name: true,
+          description: true,
+          currency: true,
+          status: true,
+          createdAt: true,
+          createdById: true,
+          _count: {
+            select: {
+              members: { where: { leftAt: null } },
+              businessEvents: true,
+            },
+          },
+        },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      });
+      return trips.map((trip) => ({
+        id: trip.id,
+        name: trip.name,
+        description: trip.description,
+        currency: trip.currency,
+        status: trip.status,
+        createdAt: trip.createdAt,
+        createdById: trip.createdById,
+        memberCount: trip._count.members,
+        activityCount: trip._count.businessEvents,
+      }));
+    }
+
     return this.prisma.trip.findMany({
       where: {
         members: {
@@ -83,20 +124,48 @@ export class TripsService {
   }
 
   async getTripSummary(tripId: string) {
-    const [spendingEvents, recentEvents] = await Promise.all([
-      this.prisma.businessEvent.findMany({
-        where: { tripId },
-        select: {
-          id: true,
-          type: true,
-          amount: true,
-          category: true,
-          refundOfId: true,
-          refundOf: {
-            select: { id: true, type: true, amount: true, category: true },
-          },
-        },
-      }),
+    const [categoryTotals, recentEvents] = await Promise.all([
+      // Set-based signed category aggregate: only SHARED_EXPENSE adds positive
+      // minor units; only REFUNDs of a SHARED_EXPENSE subtract (using the
+      // refund's own category first, then the original source category).
+      // Non-spending event types (LOAN/REPAYMENT/SETTLEMENT/ADJUSTMENT) never
+      // enter this read, and raw categories are grouped here before the
+      // existing JS normalization/merge/sort/drop-then-sum finalization.
+      this.prisma.$queryRaw<
+        Array<{ category: string | null; amount: bigint }>
+      >(Prisma.sql`
+        WITH "spending" AS MATERIALIZED (
+          SELECT
+            e."id" AS "id",
+            e."type" AS "type",
+            e."amount" AS "amount",
+            e."category" AS "category",
+            e."refundOfId" AS "refundOfId"
+          FROM "BusinessEvent" e
+          WHERE e."tripId" = ${tripId}
+            AND e."type" IN ('SHARED_EXPENSE', 'REFUND')
+            AND e."amount" > 0
+        )
+        SELECT
+          "category",
+          SUM("amount")::bigint AS "amount"
+        FROM (
+          SELECT
+            s."category" AS "category",
+            s."amount"::bigint AS "amount"
+          FROM "spending" s
+          WHERE s."type" = 'SHARED_EXPENSE'
+          UNION ALL
+          SELECT
+            COALESCE(r."category", source."category") AS "category",
+            -(r."amount"::bigint) AS "amount"
+          FROM "spending" r
+          JOIN "BusinessEvent" source ON source."id" = r."refundOfId"
+          WHERE r."type" = 'REFUND'
+            AND source."type" = 'SHARED_EXPENSE'
+        ) totals
+        GROUP BY "category"
+      `),
       this.prisma.businessEvent.findMany({
         where: { tripId },
         include: EVENT_PAYLOAD_INCLUDE,
@@ -105,7 +174,7 @@ export class TripsService {
       }),
     ]);
 
-    const { totalSpent, categories } = summarizeSpending(spendingEvents);
+    const { totalSpent, categories } = summarizeCategoryTotals(categoryTotals);
     const recentEventsWithRefundedTotals = await attachRefundedTotals(
       this.prisma,
       recentEvents,

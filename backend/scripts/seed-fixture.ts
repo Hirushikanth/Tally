@@ -24,6 +24,7 @@ import {
   FIXTURE_HOT_TRIP_NAME,
   FIXTURE_PASSWORD_ENV,
   FIXTURE_USER_PREFIX,
+  WP3_DIFFERENTIAL_FIXTURE,
   type FixtureDatasetContract,
   type FixtureDatasetKey,
 } from './fixture-contract';
@@ -41,8 +42,10 @@ interface DatasetRows {
   postings: PostingRow[];
 }
 
+type FixtureReportKey = FixtureDatasetKey | 'differential';
+
 interface DatasetReport {
-  key: FixtureDatasetKey;
+  key: FixtureReportKey;
   action: 'seeded' | 'existing';
   durationMs: number;
   users: number;
@@ -985,6 +988,364 @@ function buildRepresentativeRows(passwordHash: string): DatasetRows {
   return { users, trips, members, events, postings };
 }
 
+function buildDifferentialRows(passwordHash: string): DatasetRows {
+  const contract = WP3_DIFFERENTIAL_FIXTURE;
+  const ownerId = 'v12wp3_owner';
+  const m1UserId = 'v12wp3_m1';
+  const m2UserId = 'v12wp3_m2';
+  const userCreatedAt = new Date('2026-01-01T00:00:00.000Z');
+
+  const users: Prisma.UserCreateManyInput[] = [
+    {
+      id: ownerId,
+      name: 'V12 WP3 Owner',
+      email: contract.email,
+      passwordHash,
+      createdAt: userCreatedAt,
+    },
+    {
+      id: m1UserId,
+      name: 'V12 WP3 Member 1',
+      email: 'v12wp3_diff_m1@example.test',
+      passwordHash,
+      createdAt: userCreatedAt,
+    },
+    {
+      id: m2UserId,
+      name: 'V12 WP3 Member 2',
+      email: 'v12wp3_diff_m2@example.test',
+      passwordHash,
+      createdAt: userCreatedAt,
+    },
+  ];
+
+  const mainTripId = contract.mainTripId;
+  const emptyTripId = contract.emptyTripId;
+  const ledgerTripId = contract.ledgerTripId;
+  const trips: Prisma.TripCreateManyInput[] = [
+    {
+      id: mainTripId,
+      name: 'V12 WP3 Differential Summary Trip',
+      description:
+        'v1.2 WP3 differential fixture (refund edge cases, ties, exclusions)',
+      currency: 'LKR',
+      status: TripStatus.ACTIVE,
+      createdAt: new Date('2026-11-01T00:00:00.000Z'),
+      createdById: ownerId,
+    },
+    {
+      id: emptyTripId,
+      name: 'V12 WP3 Differential Empty Trip',
+      description: 'v1.2 WP3 differential fixture (empty history)',
+      currency: 'LKR',
+      status: TripStatus.ACTIVE,
+      createdAt: new Date('2026-11-02T00:00:00.000Z'),
+      createdById: ownerId,
+    },
+    {
+      id: ledgerTripId,
+      name: 'V12 WP3 Differential Ledger Trip',
+      description: 'v1.2 WP3 differential fixture (1000 tied-boundary events)',
+      currency: 'LKR',
+      status: TripStatus.ACTIVE,
+      createdAt: new Date('2026-11-03T00:00:00.000Z'),
+      createdById: ownerId,
+    },
+  ];
+
+  const memberIds = (tripId: string) => ({
+    owner: `${tripId}_mem_owner`,
+    m1: `${tripId}_mem_m1`,
+    m2: `${tripId}_mem_m2`,
+  });
+  const mainMembers = memberIds(mainTripId);
+  const emptyMembers = memberIds(emptyTripId);
+  const ledgerMembers = memberIds(ledgerTripId);
+
+  const members: Prisma.MemberCreateManyInput[] = [];
+  for (const [tripId, ids, joinedBase] of [
+    [mainTripId, mainMembers, '2026-10-01T00:00:00.000Z'],
+    [emptyTripId, emptyMembers, '2026-10-02T00:00:00.000Z'],
+    [ledgerTripId, ledgerMembers, '2026-10-03T00:00:00.000Z'],
+  ] as const) {
+    const baseMs = Date.parse(joinedBase);
+    members.push(
+      {
+        id: ids.owner,
+        tripId,
+        userId: ownerId,
+        role: MemberRole.OWNER,
+        joinedAt: new Date(baseMs),
+        leftAt: null,
+      },
+      {
+        id: ids.m1,
+        tripId,
+        userId: m1UserId,
+        role: MemberRole.ADMIN,
+        joinedAt: new Date(baseMs + 60_000),
+        leftAt: null,
+      },
+      {
+        id: ids.m2,
+        tripId,
+        userId: m2UserId,
+        role: MemberRole.MEMBER,
+        joinedAt: new Date(baseMs + 120_000),
+        leftAt: null,
+      },
+    );
+  }
+
+  const events: EventRow[] = [];
+  const postings: PostingRow[] = [];
+
+  // ── Main trip: 25 summary edge-case events ──────────────────────────────
+  const mainParticipants = [mainMembers.owner, mainMembers.m1, mainMembers.m2];
+  const mainBaseMs = Date.parse('2026-11-01T00:00:00.000Z');
+  const mainAt = (minutes: number) => new Date(mainBaseMs + minutes * 60_000);
+
+  const addMainEvent = (
+    suffix: string,
+    row: Omit<EventRow, 'id' | 'tripId' | 'createdById'>,
+    drafts: PostingDraft[],
+  ): string => {
+    const id = `${mainTripId}_${suffix}`;
+    events.push(
+      makeEventRow({
+        ...row,
+        id,
+        tripId: mainTripId,
+        createdById: ownerId,
+      }),
+    );
+    postings.push(...buildPostingRows(id, drafts, row.createdAt as Date));
+    return id;
+  };
+
+  const addMainShared = (
+    index: number,
+    suffix: string,
+    category: string | null,
+    amount: number,
+    payerMemberId: string,
+    createdAt = mainAt(index),
+  ) => {
+    const drafts = computeSharedExpensePostings({
+      totalAmount: amount,
+      payers: [{ memberId: payerMemberId, amountPaid: amount }],
+      split: { method: 'EQUAL', participantIds: mainParticipants },
+    });
+    const id = addMainEvent(
+      suffix,
+      {
+        type: BusinessEventType.SHARED_EXPENSE,
+        notes: notesFor(index),
+        category,
+        amount,
+        createdAt,
+        metadata: {
+          payers: [{ memberId: payerMemberId, amountPaid: amount }],
+          split: { method: 'EQUAL', participantIds: mainParticipants },
+        },
+      },
+      drafts,
+    );
+    return { id, amount, drafts };
+  };
+
+  const addMainRefund = (
+    index: number,
+    suffix: string,
+    source: { id: string; amount: number; drafts: PostingDraft[] },
+    refundAmount: number,
+    category: string | null,
+    createdAt = mainAt(index),
+  ): string => {
+    const drafts = computeRefundPostings({
+      refundAmount,
+      originalAmount: source.amount,
+      originalPostings: source.drafts,
+    });
+    return addMainEvent(
+      suffix,
+      {
+        type: BusinessEventType.REFUND,
+        notes: notesFor(index),
+        category,
+        amount: refundAmount,
+        createdAt,
+        refundOfId: source.id,
+        metadata: {
+          refundedOfId: source.id,
+          refundedAmount: source.amount,
+        },
+      },
+      drafts,
+    );
+  };
+
+  // Known categories (Food/food/whitespace) merge case-insensitively.
+  const e00 = addMainShared(0, 'e00', 'Food', 12000, mainMembers.owner);
+  const e01 = addMainShared(1, 'e01', 'food', 9000, mainMembers.m1);
+  const e02 = addMainShared(2, 'e02', 'Transport', 9000, mainMembers.m2);
+  addMainRefund(3, 'e03', e00, 3000, null);
+
+  // Loans and loan refunds must never contribute to the spending summary.
+  const loanDrafts = computeLoanPostings({
+    lenderId: mainMembers.owner,
+    borrowerId: mainMembers.m1,
+    amount: 50000,
+  });
+  const e04Id = addMainEvent(
+    'e04',
+    {
+      type: BusinessEventType.LOAN,
+      notes: notesFor(4),
+      category: 'Food',
+      amount: 50000,
+      createdAt: mainAt(4),
+      metadata: {
+        lenderMemberId: mainMembers.owner,
+        borrowerMemberId: mainMembers.m1,
+      },
+    },
+    loanDrafts,
+  );
+  addMainRefund(
+    5,
+    'e05',
+    { id: e04Id, amount: 50000, drafts: loanDrafts },
+    20000,
+    'Food',
+  );
+
+  // Fully refunded category: Activities nets to zero and is dropped.
+  const e06 = addMainShared(6, 'e06', 'Activities', 9000, mainMembers.owner);
+  addMainRefund(7, 'e07', e06, 9000, null);
+
+  // Refund own category moves the credit to Misc, producing a net-negative
+  // category (Misc 3000 - 9000 = -6000) that must be dropped before totals.
+  const e08 = addMainShared(8, 'e08', 'Shopping', 12000, mainMembers.m1);
+  addMainRefund(9, 'e09', e08, 9000, 'Misc');
+  addMainShared(10, 'e10', 'Misc', 3000, mainMembers.m2);
+
+  // Refund using its own lower-case category merges into Transport.
+  const e11 = addMainShared(11, 'e11', 'Stay', 15000, mainMembers.owner);
+  addMainRefund(12, 'e12', e11, 6000, 'transport');
+
+  // Null category falls back to Other; trimmed/free-form labels preserved.
+  addMainShared(13, 'e13', null, 3000, mainMembers.m1);
+  addMainShared(14, 'e14', '  Custom Tour  ', 6000, mainMembers.m2);
+  addMainShared(15, 'e15', 'Custom Tour', 3000, mainMembers.owner);
+  addMainShared(16, 'e16', 'custom tour', 4500, mainMembers.m1);
+  addMainShared(17, 'e17', ' food ', 4500, mainMembers.m2);
+
+  // Excluded non-spending event types carrying spending-like categories.
+  addMainEvent(
+    'e18',
+    {
+      type: BusinessEventType.REPAYMENT,
+      notes: notesFor(18),
+      category: 'Stay',
+      amount: 2400,
+      createdAt: mainAt(18),
+      metadata: {
+        cashPayerMemberId: mainMembers.m1,
+        cashReceiverMemberId: mainMembers.owner,
+      },
+    },
+    computeCashMovementPostings({
+      cashPayerId: mainMembers.m1,
+      cashReceiverId: mainMembers.owner,
+      amount: 2400,
+    }),
+  );
+  addMainEvent(
+    'e19',
+    {
+      type: BusinessEventType.SETTLEMENT,
+      notes: notesFor(19),
+      category: 'Food',
+      amount: 3000,
+      createdAt: mainAt(19),
+      metadata: {
+        cashPayerMemberId: mainMembers.m2,
+        cashReceiverMemberId: mainMembers.owner,
+      },
+    },
+    computeCashMovementPostings({
+      cashPayerId: mainMembers.m2,
+      cashReceiverId: mainMembers.owner,
+      amount: 3000,
+    }),
+  );
+  const adjustmentPostings: PostingDraft[] = [
+    { memberId: mainMembers.m1, amount: 2100 },
+    { memberId: mainMembers.m2, amount: -2100 },
+  ];
+  addMainEvent(
+    'e20',
+    {
+      type: BusinessEventType.ADJUSTMENT,
+      notes: notesFor(20),
+      category: 'Transport',
+      amount: 2100,
+      createdAt: mainAt(20),
+      metadata: { allocations: adjustmentPostings },
+    },
+    computeAdjustmentPostings({ postings: adjustmentPostings }),
+  );
+
+  // Tied timestamps at the recent-5 boundary (e21/e22 at t+21m, e23/e24 t+22m).
+  addMainRefund(21, 'e21', e08, 3000, null);
+  addMainRefund(22, 'e22', e01, 1500, '  food ');
+  const e23 = addMainShared(23, 'e23', 'Shopping', 6000, mainMembers.owner);
+  addMainRefund(24, 'e24', e23, 1500, null);
+
+  // ── Ledger trip: 1000 events × 3 postings, tied timestamp groups of 8 ───
+  const ledgerEventCount = 1000;
+  const ledgerBaseMs = Date.parse('2026-11-03T00:00:00.000Z');
+  const ledgerParticipantIds = [
+    ledgerMembers.owner,
+    ledgerMembers.m1,
+    ledgerMembers.m2,
+  ];
+  for (let index = 0; index < ledgerEventCount; index++) {
+    const createdAt = new Date(
+      ledgerBaseMs + Math.floor(index / 8) * 60_000,
+    );
+    const amount = 3000 + (index % 97) * 300;
+    const payerMemberId =
+      ledgerParticipantIds[index % ledgerParticipantIds.length];
+    const id = `${ledgerTripId}_e${pad(index, 5)}`;
+    const drafts = computeSharedExpensePostings({
+      totalAmount: amount,
+      payers: [{ memberId: payerMemberId, amountPaid: amount }],
+      split: { method: 'EQUAL', participantIds: ledgerParticipantIds },
+    });
+    events.push(
+      makeEventRow({
+        id,
+        tripId: ledgerTripId,
+        type: BusinessEventType.SHARED_EXPENSE,
+        notes: notesFor(index),
+        category: categoryFor(index),
+        amount,
+        createdById: ownerId,
+        createdAt,
+        metadata: {
+          payers: [{ memberId: payerMemberId, amountPaid: amount }],
+          split: { method: 'EQUAL', participantIds: ledgerParticipantIds },
+        },
+      }),
+    );
+    postings.push(...buildPostingRows(id, drafts, createdAt));
+  }
+
+  return { users, trips, members, events, postings };
+}
+
 const EXPECTED_COUNTS: Record<
   FixtureDatasetKey,
   Omit<DatasetReport, 'key' | 'action' | 'durationMs'>
@@ -1009,6 +1370,20 @@ const EXPECTED_COUNTS: Record<
     hotEvents: 5000,
     hotPostings: 25000,
   },
+};
+
+const EXPECTED_DIFFERENTIAL_COUNTS: Omit<
+  DatasetReport,
+  'key' | 'action' | 'durationMs'
+> = {
+  users: 3,
+  trips: 3,
+  members: 9,
+  events: 1025,
+  postings: 3070,
+  hotMembers: 3,
+  hotEvents: 25,
+  hotPostings: 70,
 };
 
 function loadBackendEnvIfNeeded(): void {
@@ -1045,11 +1420,13 @@ export function assertLocalDatabaseUrl(rawUrl: string): void {
   }
 }
 
+type SeedDatasetArg = FixtureDatasetKey | 'differential';
+
 function parseArgs(argv: string[]): {
-  datasets: FixtureDatasetKey[];
+  datasets: SeedDatasetArg[];
   help: boolean;
 } {
-  const datasets: FixtureDatasetKey[] = [];
+  const datasets: SeedDatasetArg[] = [];
   let help = false;
   for (let index = 0; index < argv.length; index++) {
     const arg = argv[index];
@@ -1062,16 +1439,20 @@ function parseArgs(argv: string[]): {
       index += 1;
       if (!value) {
         throw new Error(
-          '--dataset requires a value: small, representative, all',
+          '--dataset requires a value: small, representative, differential, all',
         );
       }
       if (value === 'all') {
-        datasets.push(...FIXTURE_DATASET_KEYS);
-      } else if (value === 'small' || value === 'representative') {
+        datasets.push(...FIXTURE_DATASET_KEYS, 'differential');
+      } else if (
+        value === 'small' ||
+        value === 'representative' ||
+        value === 'differential'
+      ) {
         datasets.push(value);
       } else {
         throw new Error(
-          `Unknown dataset "${value}" (expected small, representative, all)`,
+          `Unknown dataset "${value}" (expected small, representative, differential, all)`,
         );
       }
       continue;
@@ -1082,7 +1463,7 @@ function parseArgs(argv: string[]): {
     datasets:
       datasets.length > 0
         ? Array.from(new Set(datasets))
-        : FIXTURE_DATASET_KEYS,
+        : [...FIXTURE_DATASET_KEYS, 'differential'],
     help,
   };
 }
@@ -1090,7 +1471,7 @@ function parseArgs(argv: string[]): {
 function printUsage(): void {
   console.log(
     [
-      'Usage: pnpm --filter backend exec tsx scripts/seed-fixture.ts [--dataset small|representative|all]',
+      'Usage: pnpm --filter backend exec tsx scripts/seed-fixture.ts [--dataset small|representative|differential|all]',
       '',
       'Adds v1.2 performance fixture datasets to a LOCAL PostgreSQL database only.',
       'Hard-refuses any DATABASE_URL whose host is not localhost or 127.0.0.1.',
@@ -1243,6 +1624,153 @@ export async function seedDataset(
   };
 }
 
+async function readDifferentialCounts(
+  prisma: PrismaClient,
+): Promise<Omit<DatasetReport, 'key' | 'action' | 'durationMs'>> {
+  const contract = WP3_DIFFERENTIAL_FIXTURE;
+  const [
+    users,
+    trips,
+    members,
+    events,
+    postings,
+    hotMembers,
+    hotEvents,
+    hotPostings,
+  ] = await Promise.all([
+    prisma.user.count({
+      where: { email: { startsWith: contract.emailPrefix } },
+    }),
+    prisma.trip.count({
+      where: { id: { startsWith: contract.tripIdPrefix } },
+    }),
+    prisma.member.count({
+      where: { tripId: { startsWith: contract.tripIdPrefix } },
+    }),
+    prisma.businessEvent.count({
+      where: { tripId: { startsWith: contract.tripIdPrefix } },
+    }),
+    prisma.posting.count({
+      where: {
+        businessEvent: { tripId: { startsWith: contract.tripIdPrefix } },
+      },
+    }),
+    prisma.member.count({
+      where: { tripId: contract.mainTripId, leftAt: null },
+    }),
+    prisma.businessEvent.count({
+      where: { tripId: contract.mainTripId },
+    }),
+    prisma.posting.count({
+      where: { businessEvent: { tripId: contract.mainTripId } },
+    }),
+  ]);
+  return {
+    users,
+    trips,
+    members,
+    events,
+    postings,
+    hotMembers,
+    hotEvents,
+    hotPostings,
+  };
+}
+
+export async function seedDifferentialDataset(
+  prisma: PrismaClient,
+  passwordHash: string,
+): Promise<DatasetReport> {
+  const startedAt = performance.now();
+  const contract = WP3_DIFFERENTIAL_FIXTURE;
+
+  const existingTrip = await prisma.trip.findUnique({
+    where: { id: contract.mainTripId },
+    select: { id: true },
+  });
+  if (existingTrip) {
+    const counts = await readDifferentialCounts(prisma);
+    return {
+      key: 'differential',
+      action: 'existing',
+      durationMs: Math.round((performance.now() - startedAt) * 100) / 100,
+      ...counts,
+    };
+  }
+
+  const rows = buildDifferentialRows(passwordHash);
+  const ownerRow = rows.users[0];
+  const existingOwner = await prisma.user.findUnique({
+    where: { email: ownerRow.email },
+    select: { id: true },
+  });
+  if (existingOwner && existingOwner.id !== ownerRow.id) {
+    throw new Error(
+      'Refusing to seed differential: fixture email already belongs to a different user',
+    );
+  }
+  const usersToInsert = existingOwner
+    ? rows.users.filter((user) => user.id !== existingOwner.id)
+    : rows.users;
+
+  await prisma.$transaction(
+    async (tx) => {
+      if (usersToInsert.length > 0) {
+        await tx.user.createMany({ data: usersToInsert });
+      }
+      await tx.trip.createMany({ data: rows.trips });
+      await tx.member.createMany({ data: rows.members });
+
+      const ledgerStart = rows.events.findIndex(
+        (event) => event.tripId === contract.ledgerTripId,
+      );
+      const sequentialEventCount =
+        ledgerStart === -1 ? rows.events.length : ledgerStart;
+      // Main-trip events include refunds, so insert them in order (sources
+      // before refunds); ledger-trip events are refund-free and chunked.
+      for (let index = 0; index < sequentialEventCount; index++) {
+        await tx.businessEvent.createMany({
+          data: [rows.events[index]],
+        });
+      }
+      for (
+        let index = sequentialEventCount;
+        index < rows.events.length;
+        index += 25
+      ) {
+        await tx.businessEvent.createMany({
+          data: rows.events.slice(index, index + 25),
+        });
+      }
+
+      for (let index = 0; index < rows.postings.length; index += 1000) {
+        await tx.posting.createMany({
+          data: rows.postings.slice(index, index + 1000),
+        });
+      }
+    },
+    { timeout: 180_000, maxWait: 10_000 },
+  );
+
+  const counts = await readDifferentialCounts(prisma);
+  for (const field of Object.keys(EXPECTED_DIFFERENTIAL_COUNTS) as Array<
+    keyof typeof EXPECTED_DIFFERENTIAL_COUNTS
+  >) {
+    if (counts[field] !== EXPECTED_DIFFERENTIAL_COUNTS[field]) {
+      throw new Error(
+        `Fixture verification failed for differential.${field}: expected ${EXPECTED_DIFFERENTIAL_COUNTS[field]}, got ${counts[field]}`,
+      );
+    }
+  }
+
+  return {
+    key: 'differential',
+    action: 'seeded',
+    durationMs: Math.round((performance.now() - startedAt) * 100) / 100,
+    ...counts,
+  };
+}
+
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) {
@@ -1265,7 +1793,10 @@ async function main(): Promise<void> {
   const startedAt = performance.now();
   try {
     for (const key of args.datasets) {
-      const report = await seedDataset(prisma, key, passwordHash);
+      const report =
+        key === 'differential'
+          ? await seedDifferentialDataset(prisma, passwordHash)
+          : await seedDataset(prisma, key, passwordHash);
       console.log(
         [
           `[fixture] dataset=${report.key} action=${report.action}`,

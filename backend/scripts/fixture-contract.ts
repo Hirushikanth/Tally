@@ -38,3 +38,19 @@ export const FIXTURE_DATASET_KEYS: FixtureDatasetKey[] = [
   'small',
   'representative',
 ];
+
+/**
+ * WP3 differential fixture dataset (additive, prefix `v12wp3_`).
+ * Covers summary/ledger edge cases and tied-timestamp page boundaries.
+ */
+export const WP3_DIFFERENTIAL_FIXTURE = {
+  key: 'differential',
+  email: 'v12wp3_diff@example.test',
+  emailPrefix: 'v12wp3_diff',
+  tripIdPrefix: 'v12wp3_',
+  mainTripId: 'v12wp3_main',
+  emptyTripId: 'v12wp3_empty',
+  ledgerTripId: 'v12wp3_ledger',
+} as const;
+
+export type Wp3DifferentialFixture = typeof WP3_DIFFERENTIAL_FIXTURE;

@@ -53,6 +53,50 @@ export function normalizeCategoryLabel(
   return KNOWN_BY_LOWER.get(raw.toLowerCase()) ?? raw;
 }
 
+export interface AggregatedCategoryTotal {
+  category: string | null;
+  amount: number | bigint;
+}
+
+/**
+ * Finalize normalized category totals: drop non-positive categories BEFORE
+ * summing totalSpent, then sort by amount desc and category name.
+ */
+function finalizeCategoryTotals(
+  totals: Map<string, number>,
+): TripSpendingSummary {
+  const categories = [...totals.entries()]
+    .filter(([, amount]) => amount > 0)
+    .map(([category, amount]) => ({ category, amount }))
+    .sort(
+      (a, b) => b.amount - a.amount || a.category.localeCompare(b.category),
+    );
+
+  return {
+    totalSpent: categories.reduce((sum, entry) => sum + entry.amount, 0),
+    categories,
+  };
+}
+
+/**
+ * Summarize pre-aggregated signed raw-category totals (for example the
+ * PostgreSQL set-based aggregate in TripsService). Reuses the same JS
+ * normalization/merge/sort/drop-then-sum rules as `summarizeSpending`:
+ * categories are normalized before merging, so `Food`/`food`/` food ` merge,
+ * free-form labels keep their trimmed value, null/blank becomes `Other`, and
+ * non-positive categories are dropped before summing totalSpent.
+ */
+export function summarizeCategoryTotals(
+  rows: readonly AggregatedCategoryTotal[],
+): TripSpendingSummary {
+  const totals = new Map<string, number>();
+  for (const row of rows) {
+    const category = normalizeCategoryLabel(row.category);
+    totals.set(category, (totals.get(category) ?? 0) + Number(row.amount));
+  }
+  return finalizeCategoryTotals(totals);
+}
+
 /**
  * Summarise what the group actually spent together, mirroring the frontend
  * `summarizeSpending` rules:
@@ -92,15 +136,5 @@ export function summarizeSpending(
     }
   }
 
-  const categories = [...totals.entries()]
-    .filter(([, amount]) => amount > 0)
-    .map(([category, amount]) => ({ category, amount }))
-    .sort(
-      (a, b) => b.amount - a.amount || a.category.localeCompare(b.category),
-    );
-
-  return {
-    totalSpent: categories.reduce((sum, entry) => sum + entry.amount, 0),
-    categories,
-  };
+  return finalizeCategoryTotals(totals);
 }

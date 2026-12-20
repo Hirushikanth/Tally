@@ -21,6 +21,14 @@ import {
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 import { BusinessEventType } from '@prisma/client';
+import { COMPACT_VIEW } from '../../common/constants';
+import { PaginationQueryDto } from '../../common/pagination/pagination.dto';
+
+export class ListEventsQueryDto extends PaginationQueryDto {
+  @IsOptional()
+  @IsIn([COMPACT_VIEW])
+  view?: typeof COMPACT_VIEW;
+}
 
 /** Trim a string value if present; non-strings are left for IsString to reject. */
 function trimIfString(value: unknown): unknown {

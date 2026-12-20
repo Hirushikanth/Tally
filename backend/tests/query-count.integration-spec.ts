@@ -387,6 +387,27 @@ describe('WP1 — query-count regression suite (read routes)', () => {
       },
     },
     {
+      route: 'GET /trips?view=compact',
+      expected: 1,
+      path: () => '/trips?view=compact',
+      assertCardinality: (context, body) => {
+        expect(body).toHaveLength(context.key === 'small' ? 2 : 25);
+        for (const trip of body as Array<Record<string, unknown>>) {
+          expect(trip).not.toHaveProperty('members');
+          expect(trip).not.toHaveProperty('_count');
+          expect(typeof trip.memberCount).toBe('number');
+          expect(typeof trip.activityCount).toBe('number');
+        }
+        const hotTrip = (body as Array<{ id: string }>).find(
+          (trip) => trip.id === context.tripId,
+        );
+        expect(hotTrip).toMatchObject({
+          memberCount: context.key === 'small' ? 3 : 20,
+          activityCount: context.key === 'small' ? 10 : 5000,
+        });
+      },
+    },
+    {
       route: 'GET /trips/:id',
       expected: 2,
       path: (context) => `/trips/${context.tripId}`,
@@ -424,6 +445,47 @@ describe('WP1 — query-count regression suite (read routes)', () => {
       },
     },
     {
+      route: 'GET /trips/:tripId/events?page=1&view=compact',
+      expected: 4,
+      path: (context) =>
+        `/trips/${context.tripId}/events?page=1&view=compact`,
+      assertCardinality: (context, body) => {
+        expect(body.items).toHaveLength(
+          context.key === 'small' ? 10 : 50,
+        );
+        expect(body.total).toBe(context.key === 'small' ? 10 : 5000);
+        for (const item of body.items as Array<Record<string, unknown>>) {
+          expect(item).not.toHaveProperty('postings');
+          expect(item).not.toHaveProperty('metadata');
+          expect(typeof item.refundedTotal).toBe('number');
+          expect(item).toHaveProperty('type');
+          expect(item).toHaveProperty('notes');
+          expect(item).toHaveProperty('category');
+          expect(item).toHaveProperty('amount');
+          expect(item).toHaveProperty('createdAt');
+          expect(item).toHaveProperty('createdBy');
+        }
+        if (context.key === 'representative') {
+          const nonZero = (
+            body.items as Array<{ id: string; refundedTotal: number }>
+          )
+            .filter((item) => item.refundedTotal !== 0)
+            .map((item) => [item.id, item.refundedTotal])
+            .sort();
+          const prefix = context.tripId;
+          const eventId = (index: number) =>
+            `${prefix}_e${String(index).padStart(5, '0')}`;
+          expect(nonZero).toEqual(
+            [
+              [eventId(4950), 4674],
+              [eventId(4951), 3150],
+              [eventId(4971), 1150],
+            ].sort(),
+          );
+        }
+      },
+    },
+    {
       route: 'GET /trips/:tripId/events/:id',
       expected: 3,
       path: (context) =>
@@ -454,8 +516,11 @@ describe('WP1 — query-count regression suite (read routes)', () => {
       },
     },
     {
+      // WP3 lowered 6 -> 5: the window page query replaces the separate page
+      // findMany + newer-postings transfer pair with one raw window read
+      // (guard + member + count + aggregate + window read = 5).
       route: 'GET /trips/:tripId/ledger/members/:memberId?page=1',
-      expected: 6,
+      expected: 5,
       path: (context) =>
         `/trips/${context.tripId}/ledger/members/${context.ownerMemberId}?page=1`,
       assertCardinality: (context, body, facts) => {
@@ -469,8 +534,9 @@ describe('WP1 — query-count regression suite (read routes)', () => {
       },
     },
     {
+      // WP3 lowered 6 -> 5 (same window rewrite as page 1).
       route: 'GET /trips/:tripId/ledger/members/:memberId?page=20',
-      expected: 6,
+      expected: 5,
       path: (context) =>
         `/trips/${context.tripId}/ledger/members/${context.ownerMemberId}?page=20`,
       assertCardinality: (context, body, facts) => {
@@ -752,6 +818,83 @@ describe('WP1 — query-count regression suite (read routes)', () => {
       } finally {
         spy.mockRestore();
       }
+    });
+  });
+
+  describe('compact view contract (WP3)', () => {
+    it('rejects unknown view values and accepts opt-in view=compact on trip and event lists', async () => {
+      const small = contexts.small;
+      await getAs(small.token, '/trips?view=full').expect(400);
+      await getAs(small.token, '/trips?view=verbose').expect(400);
+      await getAs(small.token, '/trips?view=COMPACT').expect(400);
+      await getAs(
+        small.token,
+        `/trips/${small.tripId}/events?page=1&view=full`,
+      ).expect(400);
+      await getAs(
+        small.token,
+        `/trips/${small.tripId}/events?page=1&view=COMPACT`,
+      ).expect(400);
+      await getAs(small.token, '/trips?view=compact').expect(200);
+      await getAs(
+        small.token,
+        `/trips/${small.tripId}/events?page=1&view=compact`,
+      ).expect(200);
+    });
+
+    it('keeps default full payloads unchanged while compact rows match ids and refunded totals', async () => {
+      const small = contexts.small;
+      const trips = await getAs(small.token, '/trips').expect(200);
+      expect(Array.isArray(trips.body)).toBe(true);
+      for (const trip of trips.body as Array<Record<string, unknown>>) {
+        expect(Array.isArray(trip.members)).toBe(true);
+        expect(trip).not.toHaveProperty('memberCount');
+        expect(trip).not.toHaveProperty('activityCount');
+      }
+
+      const fullEvents = await getAs(
+        small.token,
+        `/trips/${small.tripId}/events?page=1`,
+      ).expect(200);
+      const compactEvents = await getAs(
+        small.token,
+        `/trips/${small.tripId}/events?page=1&view=compact`,
+      ).expect(200);
+      expect(compactEvents.body.items.map((item: { id: string }) => item.id)).toEqual(
+        fullEvents.body.items.map((item: { id: string }) => item.id),
+      );
+      const fullTotals = new Map(
+        (
+          fullEvents.body.items as Array<{
+            id: string;
+            refundedTotal: number;
+          }>
+        ).map((item) => [item.id, item.refundedTotal]),
+      );
+      for (const item of compactEvents.body.items as Array<{
+        id: string;
+        refundedTotal: number;
+        postings?: unknown;
+        metadata?: unknown;
+      }>) {
+        expect(item.refundedTotal).toBe(fullTotals.get(item.id));
+        expect(item).not.toHaveProperty('postings');
+        expect(item).not.toHaveProperty('metadata');
+      }
+      for (const item of fullEvents.body.items as Array<
+        Record<string, unknown>
+      >) {
+        expect(Array.isArray(item.postings)).toBe(true);
+        expect(item).toHaveProperty('createdBy');
+        expect(item).toHaveProperty('refundedTotal');
+      }
+
+      const detail = await getAs(
+        small.token,
+        `/trips/${small.tripId}/events/${small.eventId}`,
+      ).expect(200);
+      expect(Array.isArray(detail.body.postings)).toBe(true);
+      expect(detail.body).toHaveProperty('refundedTotal');
     });
   });
 

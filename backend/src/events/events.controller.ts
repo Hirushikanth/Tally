@@ -14,7 +14,6 @@ import { RequireRole } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
 import { TripReadGuard } from '../auth/trip-read.guard';
 import { AuthenticatedUser } from '../auth/jwt.strategy';
-import { PaginationQueryDto } from '../common/pagination/pagination.dto';
 import { EventsService } from './events.service';
 import {
   CreateSharedExpenseDto,
@@ -22,6 +21,7 @@ import {
   CreateCashMovementDto,
   CreateRefundDto,
   CreateAdjustmentDto,
+  ListEventsQueryDto,
 } from './dto/events.dto';
 
 @Controller('trips/:tripId/events')
@@ -89,7 +89,7 @@ export class EventsController {
   @UseGuards(TripReadGuard)
   getEvents(
     @Param('tripId') tripId: string,
-    @Query() query: PaginationQueryDto,
+    @Query() query: ListEventsQueryDto,
   ) {
     return this.eventsService.findTripEvents(tripId, query);
   }
