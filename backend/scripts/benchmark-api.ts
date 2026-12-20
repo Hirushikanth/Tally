@@ -319,12 +319,12 @@ function buildRoutes(targets: {
     },
     {
       route: 'GET /trips/:tripId/ledger/members/:memberId?page=1',
-      expectedSql: 6,
+      expectedSql: 5, // WP3 window rewrite: matches the WP1 suite's locked constant (6 -> 5)
       path: `/trips/${tripId}/ledger/members/${memberId}?page=1`,
     },
     {
       route: 'GET /trips/:tripId/ledger/members/:memberId?page=20',
-      expectedSql: 6,
+      expectedSql: 5, // WP3 window rewrite: matches the WP1 suite's locked constant (6 -> 5)
       path: `/trips/${tripId}/ledger/members/${memberId}?page=20`,
     },
     {
