@@ -1,4 +1,10 @@
 import { expect, type Page } from '@playwright/test';
+import type {
+  BusinessEvent,
+  CompactTrip,
+  Paginated,
+  Trip,
+} from '../../src/api/types';
 import {
   ACTIVE_BALANCES,
   ACTIVE_EVENTS,
@@ -24,33 +30,85 @@ import {
 
 export type ApiFixture = unknown | ((url: URL) => unknown);
 
+function toCompactTrip(trip: Trip): CompactTrip {
+  return {
+    id: trip.id,
+    name: trip.name,
+    description: trip.description,
+    currency: trip.currency,
+    status: trip.status,
+    createdAt: trip.createdAt,
+    createdById: trip.createdById,
+    memberCount: trip.members.length,
+    activityCount: trip._count?.businessEvents ?? 0,
+  };
+}
+
+function toCompactEvent(event: BusinessEvent): BusinessEvent {
+  const { metadata: _metadata, postings: _postings, allocations: _allocations, ...row } =
+    event;
+  return row;
+}
+
+function compactPage(page: Paginated<BusinessEvent>): Paginated<BusinessEvent> {
+  return { ...page, items: page.items.map(toCompactEvent) };
+}
+
+function listFixture<T>(full: T, compact: T): (url: URL) => T {
+  return (url: URL) =>
+    url.searchParams.get('view') === 'compact' ? compact : full;
+}
+
+const TRIPS_COMPACT: CompactTrip[] = TRIPS.map(toCompactTrip);
+
 /**
- * Fixture table keyed by `METHOD /api/path`. Query strings are ignored because
- * every Tier 1 view requests a single fixed page/window of data.
+ * Fixture table keyed by `METHOD /api/path`. Query strings are ignored except
+ * `view=compact`, where list endpoints return their compact payload shapes so
+ * the fixtures match the real API contract.
  */
 export function createApiRoutes(): Record<string, ApiFixture> {
   const routes: Record<string, ApiFixture> = {
-    'GET /api/trips': TRIPS,
+    'GET /api/trips': listFixture(TRIPS, TRIPS_COMPACT),
 
     [`GET /api/trips/${ACTIVE_TRIP_ID}`]: ACTIVE_TRIP,
     [`GET /api/trips/${ACTIVE_TRIP_ID}/summary`]: ACTIVE_SUMMARY,
     [`GET /api/trips/${ACTIVE_TRIP_ID}/ledger/balances`]: ACTIVE_BALANCES,
     [`GET /api/trips/${ACTIVE_TRIP_ID}/settlements/suggestions`]:
       ACTIVE_SUGGESTIONS_RESPONSE,
-    [`GET /api/trips/${ACTIVE_TRIP_ID}/events`]: ACTIVE_EVENTS_PAGE,
+    [`GET /api/trips/${ACTIVE_TRIP_ID}/events`]: listFixture(
+      ACTIVE_EVENTS_PAGE,
+      compactPage(ACTIVE_EVENTS_PAGE),
+    ),
 
     [`GET /api/trips/${ARCHIVED_TRIP_ID}`]: ARCHIVED_TRIP,
     [`GET /api/trips/${ARCHIVED_TRIP_ID}/summary`]: ARCHIVED_SUMMARY,
     [`GET /api/trips/${ARCHIVED_TRIP_ID}/ledger/balances`]: ARCHIVED_BALANCES,
     [`GET /api/trips/${ARCHIVED_TRIP_ID}/settlements/suggestions`]:
       ARCHIVED_SUGGESTIONS_RESPONSE,
-    [`GET /api/trips/${ARCHIVED_TRIP_ID}/events`]: ARCHIVED_EVENTS_PAGE,
+    [`GET /api/trips/${ARCHIVED_TRIP_ID}/events`]: listFixture(
+      ARCHIVED_EVENTS_PAGE,
+      compactPage(ARCHIVED_EVENTS_PAGE),
+    ),
 
     [`GET /api/trips/${SECOND_TRIP_ID}`]: SECOND_TRIP,
-    [`GET /api/trips/${SECOND_TRIP_ID}/events`]: SECOND_EVENTS_PAGE,
+    [`GET /api/trips/${SECOND_TRIP_ID}/events`]: listFixture(
+      SECOND_EVENTS_PAGE,
+      compactPage(SECOND_EVENTS_PAGE),
+    ),
 
     'GET /api/auth/security-questions': SECURITY_QUESTIONS,
   };
+
+  for (const event of ACTIVE_EVENTS) {
+    routes[
+      `GET /api/trips/${ACTIVE_TRIP_ID}/events/${event.id}`
+    ] = event;
+  }
+  for (const event of ARCHIVED_EVENTS) {
+    routes[
+      `GET /api/trips/${ARCHIVED_TRIP_ID}/events/${event.id}`
+    ] = event;
+  }
 
   for (const member of ACTIVE_TRIP.members) {
     routes[

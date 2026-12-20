@@ -1,5 +1,11 @@
 import { apiClient } from './client';
-import type { CreateTripDto, Trip, TripSummaryResponse } from './types';
+import type {
+  CreateTripDto,
+  ListView,
+  Trip,
+  TripListItem,
+  TripSummaryResponse,
+} from './types';
 
 export const tripsApi = {
   createTrip: async (dto: CreateTripDto): Promise<Trip> => {
@@ -7,8 +13,14 @@ export const tripsApi = {
     return data;
   },
 
-  getTrips: async (): Promise<Trip[]> => {
-    const { data } = await apiClient.get<Trip[]>('/trips');
+  getTrips: async (view: ListView = 'compact'): Promise<TripListItem[]> => {
+    if (view === 'compact') {
+      const { data } = await apiClient.get<TripListItem[]>('/trips', {
+        params: { view: 'compact' },
+      });
+      return data;
+    }
+    const { data } = await apiClient.get<TripListItem[]>('/trips');
     return data;
   },
 

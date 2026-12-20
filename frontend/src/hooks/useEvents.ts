@@ -6,35 +6,68 @@ import type {
   CreateCashMovementDto,
   CreateRefundDto,
   CreateAdjustmentDto,
+  ListView,
 } from '@/api/types';
 
 export const DEFAULT_PAGE_SIZE = 50;
 
 export const eventKeys = {
-  list: (tripId: string, page = 1, pageSize = DEFAULT_PAGE_SIZE) =>
-    ['trips', tripId, 'events', page, pageSize] as const,
-  infinite: (tripId: string) => ['trips', tripId, 'events', 'infinite'] as const,
+  list: (
+    tripId: string,
+    page = 1,
+    pageSize = DEFAULT_PAGE_SIZE,
+    view: ListView = 'compact',
+  ) => ['trips', tripId, 'events', 'list', view, page, pageSize] as const,
+  infinite: (tripId: string, view: ListView = 'compact') =>
+    ['trips', tripId, 'events', 'infinite', view] as const,
+  detail: (tripId: string, eventId: string) =>
+    ['trips', tripId, 'events', 'detail', eventId] as const,
 };
 
-/** First page of events. */
-export function useEvents(tripId: string | null) {
+/** First page of events (compact by default). */
+export function useEvents(tripId: string | null, view: ListView = 'compact') {
   return useQuery({
-    queryKey: eventKeys.list(tripId ?? ''),
-    queryFn: () => eventsApi.getEvents(tripId!, { page: 1, pageSize: DEFAULT_PAGE_SIZE }),
+    queryKey: eventKeys.list(tripId ?? '', 1, DEFAULT_PAGE_SIZE, view),
+    queryFn: () =>
+      eventsApi.getEvents(tripId!, {
+        page: 1,
+        pageSize: DEFAULT_PAGE_SIZE,
+        view,
+      }),
     enabled: Boolean(tripId),
   });
 }
 
-/** Load-more pagination — used by ExpensesPage. */
-export function useInfiniteEvents(tripId: string | null) {
+/** Load-more pagination — used by ExpensesPage (compact by default). */
+export function useInfiniteEvents(
+  tripId: string | null,
+  view: ListView = 'compact',
+) {
   return useInfiniteQuery({
-    queryKey: eventKeys.infinite(tripId ?? ''),
+    queryKey: eventKeys.infinite(tripId ?? '', view),
     queryFn: ({ pageParam }) =>
-      eventsApi.getEvents(tripId!, { page: pageParam, pageSize: DEFAULT_PAGE_SIZE }),
+      eventsApi.getEvents(tripId!, {
+        page: pageParam,
+        pageSize: DEFAULT_PAGE_SIZE,
+        view,
+      }),
     initialPageParam: 1,
     getNextPageParam: (lastPage) =>
       lastPage.page < lastPage.totalPages ? lastPage.page + 1 : undefined,
     enabled: Boolean(tripId),
+  });
+}
+
+/** Full event detail — loaded only when a user opens event details. */
+export function useEventDetail(
+  tripId: string | null,
+  eventId: string | null,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: eventKeys.detail(tripId ?? '', eventId ?? ''),
+    queryFn: () => eventsApi.getEventById(tripId!, eventId!),
+    enabled: enabled && Boolean(tripId) && Boolean(eventId),
   });
 }
 

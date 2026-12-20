@@ -55,6 +55,32 @@ describe('TripsListPage', () => {
     expect(activeLink).toHaveTextContent('0 activities');
   });
 
+  it('renders compact trip payloads with the same visible counts', () => {
+    mockedUseTrips.mockReturnValue({
+      data: [
+        {
+          id: 't1',
+          name: 'Compact Trip',
+          description: 'Summary fields only',
+          currency: 'LKR',
+          status: 'ACTIVE',
+          createdAt: '2026-07-01T00:00:00.000Z',
+          createdById: 'u1',
+          memberCount: 4,
+          activityCount: 12,
+        },
+      ],
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    renderWithProviders(<TripsListPage />);
+
+    const link = screen.getByRole('link', { name: /Compact Trip/ });
+    expect(link).toHaveTextContent('4 travelers');
+    expect(link).toHaveTextContent('12 activities');
+  });
+
   it('shows an accessible skeleton grid while trips load', () => {
     mockedUseTrips.mockReturnValue({
       data: undefined,

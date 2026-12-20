@@ -21,3 +21,16 @@ describe('tripsApi.getSummary', () => {
     expect(get).toHaveBeenCalledWith('/trips/t1/summary');
   });
 });
+
+describe('tripsApi.getTrips', () => {
+  it('requests the compact view by default and omits the view param for full', async () => {
+    const get = vi.spyOn(apiClient, 'get').mockResolvedValue({ data: [] } as never);
+
+    await expect(tripsApi.getTrips()).resolves.toEqual([]);
+    expect(get).toHaveBeenCalledWith('/trips', { params: { view: 'compact' } });
+
+    get.mockClear();
+    await expect(tripsApi.getTrips('full')).resolves.toEqual([]);
+    expect(get).toHaveBeenCalledWith('/trips');
+  });
+});

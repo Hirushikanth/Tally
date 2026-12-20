@@ -130,6 +130,24 @@ export interface Trip {
   _count?: { businessEvents: number };
 }
 
+/** Opt-in list response view. Default/full requests omit the view param. */
+export type ListView = 'compact' | 'full';
+
+/** Compact trip-list item (GET /trips?view=compact). */
+export interface CompactTrip {
+  id: string;
+  name: string;
+  description: string | null;
+  currency: string;
+  status: TripStatus;
+  createdAt: string;
+  createdById: string;
+  memberCount: number;
+  activityCount: number;
+}
+
+export type TripListItem = Trip | CompactTrip;
+
 export interface CreateTripDto {
   name: string;
   description?: string;
@@ -284,6 +302,16 @@ export interface BusinessEvent {
   postings?: EventPosting[];
   allocations?: EventAllocation[];
 }
+
+/**
+ * Compact event-list row (GET /trips/:tripId/events?view=compact): row-render
+ * fields plus refundedTotal, without full postings, metadata, or allocations.
+ * Open details loads the full GET /trips/:tripId/events/:id payload.
+ */
+export type CompactBusinessEvent = Omit<
+  BusinessEvent,
+  'metadata' | 'postings' | 'allocations'
+>;
 
 // --- Ledger ---
 

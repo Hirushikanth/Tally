@@ -92,7 +92,10 @@ export function Sidebar() {
   const renderTripList = (variant: 'rail' | 'sheet') => (
     <div className={variant === 'rail' ? 'sidebar-trip-list' : 'more-trip-list'}>
       {trips?.map((trip) => {
-        const totalEvents = trip._count?.businessEvents ?? 0;
+        const totalEvents =
+          'activityCount' in trip
+            ? trip.activityCount
+            : (trip._count?.businessEvents ?? 0);
         const active = trip.id === tripId;
         return (
           <button

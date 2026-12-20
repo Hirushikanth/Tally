@@ -6,6 +6,36 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe('eventsApi list and detail', () => {
+  it('sends view=compact only for the compact event list and omits it for full', async () => {
+    const page = { items: [], page: 1, pageSize: 50, total: 0, totalPages: 0 };
+    const get = vi.spyOn(apiClient, 'get').mockResolvedValue({ data: page } as never);
+
+    await expect(
+      eventsApi.getEvents('t1', { page: 2, pageSize: 10, view: 'compact' }),
+    ).resolves.toEqual(page);
+    expect(get).toHaveBeenCalledWith('/trips/t1/events', {
+      params: { page: 2, pageSize: 10, view: 'compact' },
+    });
+
+    get.mockClear();
+    await expect(
+      eventsApi.getEvents('t1', { page: 2, pageSize: 10, view: 'full' }),
+    ).resolves.toEqual(page);
+    expect(get).toHaveBeenCalledWith('/trips/t1/events', {
+      params: { page: 2, pageSize: 10 },
+    });
+  });
+
+  it('loads a single full event detail by id', async () => {
+    const event = { id: 'e1' };
+    const get = vi.spyOn(apiClient, 'get').mockResolvedValue({ data: event } as never);
+
+    await expect(eventsApi.getEventById('t1', 'e1')).resolves.toEqual(event);
+    expect(get).toHaveBeenCalledWith('/trips/t1/events/e1');
+  });
+});
+
 describe('eventsApi.createAdjustment', () => {
   it('maps allocations to postings without sending a caller-supplied amount', async () => {
     const post = vi

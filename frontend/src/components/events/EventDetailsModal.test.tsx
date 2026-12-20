@@ -1,10 +1,30 @@
-import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { EventDetailsModal } from '@/components/events/EventDetailsModal';
 import { resolveShares } from '@/lib/eventBreakdown';
 import { mockMember } from '@/test/fixtures';
+import { createTestQueryClient } from '@/test/testUtils';
 import type { BusinessEvent } from '@/api/types';
+
+vi.mock('@/api/events', () => ({
+  eventsApi: {
+    getEventById: vi.fn(),
+  },
+}));
+
+import { eventsApi } from '@/api/events';
+
+const mockedGetEventById = vi.mocked(eventsApi.getEventById);
+
+beforeEach(() => {
+  mockedGetEventById.mockReset();
+  // Default: detail stays loading, so tests exercise the passed payload.
+  mockedGetEventById.mockImplementation(
+    () => new Promise<BusinessEvent>(() => {}),
+  );
+});
 
 // Amounts are in minor units: 10000 minor = Rs 100.00
 function makeSharedExpense(overrides: Partial<BusinessEvent> = {}): BusinessEvent {
@@ -43,18 +63,21 @@ function renderModal(
   props: {
     canRefund?: boolean;
     onRefund?: (event: BusinessEvent) => void;
+    currency?: string;
   } = {},
 ) {
   return render(
-    <EventDetailsModal
-      open
-      event={event}
-      currency="LKR"
-      members={members}
-      canRefund={props.canRefund}
-      onRefund={props.onRefund}
-      onClose={() => {}}
-    />,
+    <QueryClientProvider client={createTestQueryClient()}>
+      <EventDetailsModal
+        open
+        event={event}
+        currency={props.currency ?? 'LKR'}
+        members={members}
+        canRefund={props.canRefund}
+        onRefund={props.onRefund}
+        onClose={() => {}}
+      />
+    </QueryClientProvider>,
   );
 }
 
@@ -182,34 +205,55 @@ describe('EventDetailsModal', () => {
   });
 
   it('formats adjustment allocations in the trip currency', () => {
-    render(
-      <EventDetailsModal
-        open
-        event={{
-          id: 'e5',
-          tripId: 't1',
-          type: 'ADJUSTMENT',
-          notes: 'Correction',
-          category: null,
-          amount: 5000,
-          createdById: 'u1',
-          createdAt: '2026-07-02T00:00:00.000Z',
-          refundOfId: null,
-          metadata: {
-            allocations: [
-              { memberId: 'm1', amount: 5000 },
-              { memberId: 'm2', amount: -5000 },
-            ],
-          },
-        }}
-        currency="USD"
-        members={members}
-        onClose={() => {}}
-      />,
+    renderModal(
+      {
+        id: 'e5',
+        tripId: 't1',
+        type: 'ADJUSTMENT',
+        notes: 'Correction',
+        category: null,
+        amount: 5000,
+        createdById: 'u1',
+        createdAt: '2026-07-02T00:00:00.000Z',
+        refundOfId: null,
+        metadata: {
+          allocations: [
+            { memberId: 'm1', amount: 5000 },
+            { memberId: 'm2', amount: -5000 },
+          ],
+        },
+      },
+      { currency: 'USD' },
     );
 
     expect(screen.getByText('+ USD 50.00')).toBeInTheDocument();
     expect(screen.getByText('− USD 50.00')).toBeInTheDocument();
+  });
+
+  it('loads the full event-detail payload when opened from a compact row', async () => {
+    const fullDetail = makeSharedExpense();
+    const compactRow = {
+      id: fullDetail.id,
+      tripId: fullDetail.tripId,
+      type: fullDetail.type,
+      notes: fullDetail.notes,
+      category: fullDetail.category,
+      amount: fullDetail.amount,
+      createdById: fullDetail.createdById,
+      createdAt: fullDetail.createdAt,
+      refundOfId: fullDetail.refundOfId,
+      createdBy: fullDetail.createdBy,
+      refundedTotal: 0,
+    };
+    mockedGetEventById.mockResolvedValueOnce(fullDetail);
+
+    renderModal(compactRow);
+
+    expect(mockedGetEventById).toHaveBeenCalledWith('t1', 'e1');
+    await waitFor(() =>
+      expect(screen.getByText('Paid by')).toBeInTheDocument(),
+    );
+    expect(screen.getByText('Who owes what')).toBeInTheDocument();
   });
 
   it('closes when the close button is pressed', async () => {

@@ -28,6 +28,7 @@ vi.mock('@/api/events', () => ({
     createRefund: vi.fn(),
     createAdjustment: vi.fn(),
     getEvents: vi.fn(),
+    getEventById: vi.fn(),
   },
 }));
 
@@ -53,6 +54,7 @@ import { ledgerApi } from '@/api/ledger';
 const mockedGetTripById = vi.mocked(tripsApi.getTripById);
 const mockedGetSummary = vi.mocked(tripsApi.getSummary);
 const mockedGetEvents = vi.mocked(eventsApi.getEvents);
+const mockedGetEventById = vi.mocked(eventsApi.getEventById);
 const mockedGetBalances = vi.mocked(ledgerApi.getBalances);
 
 const MEMBER = mockMember();
@@ -111,6 +113,7 @@ beforeEach(() => {
   });
   mockedGetTripById.mockResolvedValue(TRIP);
   mockedGetSummary.mockResolvedValue(SUMMARY);
+  mockedGetEventById.mockResolvedValue(EVENT);
   mockedGetBalances.mockResolvedValue({
     tripId: 't1',
     totalSum: 0,
@@ -137,6 +140,7 @@ describe('TripDashboardPage summary query', () => {
     });
     expect(mockedGetSummary).toHaveBeenCalledWith('t1');
     expect(mockedGetEvents).not.toHaveBeenCalled();
+    expect(mockedGetEventById).not.toHaveBeenCalled();
 
     const keys = queryClient.getQueryCache().findAll().map((query) => query.queryKey);
     expect(keys).toEqual(
@@ -148,11 +152,13 @@ describe('TripDashboardPage summary query', () => {
     );
     expect(keys.some((key) => key[2] === 'events')).toBe(false);
 
-    // Event details open from the summary's recentEvents payload alone.
+    // Opening details renders from the recentEvents payload and loads the
+    // full event-detail endpoint for that event.
     await user.click(row);
     expect(
       await screen.findByRole('heading', { name: 'Shared expense details' }),
     ).toBeInTheDocument();
     expect(mockedGetEvents).not.toHaveBeenCalled();
+    expect(mockedGetEventById).toHaveBeenCalledWith('t1', 'e1');
   });
 });

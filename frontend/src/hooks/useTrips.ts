@@ -1,17 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { tripsApi } from '@/api/trips';
-import type { CreateTripDto } from '@/api/types';
+import type { CreateTripDto, ListView } from '@/api/types';
 
 export const tripKeys = {
   all: ['trips'] as const,
+  list: (view: ListView) => ['trips', 'list', view] as const,
   detail: (id: string) => ['trips', id] as const,
   summary: (id: string) => ['trips', id, 'summary'] as const,
 };
 
-export function useTrips() {
+export function useTrips(view: ListView = 'compact') {
   return useQuery({
-    queryKey: tripKeys.all,
-    queryFn: tripsApi.getTrips,
+    queryKey: tripKeys.list(view),
+    queryFn: () => tripsApi.getTrips(view),
   });
 }
 

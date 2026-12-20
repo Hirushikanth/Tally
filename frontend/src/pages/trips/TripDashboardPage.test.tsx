@@ -23,6 +23,7 @@ vi.mock('@/hooks/useTrips', () => ({
 }));
 
 vi.mock('@/hooks/useEvents', () => ({
+  useEventDetail: vi.fn(() => ({ data: undefined })),
   useCreateSharedExpense: () => ({ mutateAsync: vi.fn() }),
   useCreateLoan: () => ({ mutateAsync: vi.fn() }),
   useCreateCashMovement: () => ({ mutateAsync: vi.fn() }),

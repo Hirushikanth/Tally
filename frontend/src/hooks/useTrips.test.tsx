@@ -7,6 +7,7 @@ import type { TripSummaryResponse } from '@/api/types';
 
 vi.mock('@/api/trips', () => ({
   tripsApi: {
+    getTrips: vi.fn(),
     getTripById: vi.fn(),
     getSummary: vi.fn(),
     archiveTrip: vi.fn(),
@@ -14,8 +15,14 @@ vi.mock('@/api/trips', () => ({
 }));
 
 import { tripsApi } from '@/api/trips';
-import { tripKeys, useArchiveTrip, useTripSummary } from '@/hooks/useTrips';
+import {
+  tripKeys,
+  useArchiveTrip,
+  useTrips,
+  useTripSummary,
+} from '@/hooks/useTrips';
 
+const mockedGetTrips = vi.mocked(tripsApi.getTrips);
 const mockedGetSummary = vi.mocked(tripsApi.getSummary);
 const mockedArchiveTrip = vi.mocked(tripsApi.archiveTrip);
 
@@ -36,6 +43,29 @@ function setup() {
 
 afterEach(() => {
   vi.clearAllMocks();
+});
+
+describe('useTrips', () => {
+  it('uses compact view by default and keeps compact/full cache entries separate', async () => {
+    mockedGetTrips.mockResolvedValue([]);
+    const { queryClient, wrapper } = setup();
+
+    const compact = renderHook(() => useTrips(), { wrapper });
+    const full = renderHook(() => useTrips('full'), { wrapper });
+
+    await waitFor(() => {
+      expect(compact.result.current.isSuccess).toBe(true);
+      expect(full.result.current.isSuccess).toBe(true);
+    });
+    expect(mockedGetTrips).toHaveBeenCalledWith('compact');
+    expect(mockedGetTrips).toHaveBeenCalledWith('full');
+    expect(tripKeys.list('compact')).not.toEqual(tripKeys.list('full'));
+    expect(
+      queryClient.getQueryData(tripKeys.list('compact')),
+    ).toEqual([]);
+    expect(queryClient.getQueryData(tripKeys.list('full'))).toEqual([]);
+    expect(queryClient.getQueryCache().findAll()).toHaveLength(2);
+  });
 });
 
 describe('useTripSummary', () => {

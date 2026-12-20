@@ -13,6 +13,7 @@ import type { BusinessEvent } from '@/api/types';
 
 vi.mock('@/hooks/useEvents', () => ({
   useInfiniteEvents: vi.fn(),
+  useEventDetail: vi.fn(() => ({ data: undefined })),
   useCreateSharedExpense: () => ({ mutateAsync: vi.fn() }),
   useCreateLoan: () => ({ mutateAsync: vi.fn() }),
   useCreateCashMovement: () => ({ mutateAsync: vi.fn() }),

@@ -13,7 +13,7 @@ import { MapIcon } from '@/components/common/icons';
 import { getApiErrorMessage } from '@/api/errors';
 import { activityCountLabel } from '@/lib/utils';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
-import type { Trip, TripStatus } from '@/api/types';
+import type { TripListItem, TripStatus } from '@/api/types';
 import './modals/Modals.css';
 import './TripsListPage.css';
 
@@ -228,9 +228,11 @@ export function TripsListPage() {
   );
 }
 
-function TripCard({ trip, index }: { trip: Trip; index: number }) {
-  const memberCount = trip.members.length;
-  const eventCount = trip._count?.businessEvents ?? 0;
+function TripCard({ trip, index }: { trip: TripListItem; index: number }) {
+  const memberCount =
+    'memberCount' in trip ? trip.memberCount : trip.members.length;
+  const eventCount =
+    'activityCount' in trip ? trip.activityCount : (trip._count?.businessEvents ?? 0);
   const statusLabel = STATUS_LABELS[trip.status] ?? trip.status;
 
   return (

@@ -7,6 +7,7 @@ import { MonoAmount } from '@/components/common/MonoAmount';
 import { eventTypeLabel, formatDate, formatAmount } from '@/lib/utils';
 import { categoryColor, normalizeCategoryLabel } from '@/lib/categories';
 import { buildBreakdown } from '@/lib/eventBreakdown';
+import { useEventDetail } from '@/hooks/useEvents';
 import type {
   BusinessEvent,
   TripMember,
@@ -25,7 +26,12 @@ interface Props {
   onClose: () => void;
 }
 
-export function EventDetailsModal({
+export function EventDetailsModal(props: Props) {
+  if (!props.event) return null;
+  return <EventDetailsModalContent {...props} event={props.event} />;
+}
+
+function EventDetailsModalContent({
   open,
   event,
   currency,
@@ -33,51 +39,58 @@ export function EventDetailsModal({
   canRefund = false,
   onRefund,
   onClose,
-}: Props) {
+}: Omit<Props, 'event'> & { event: BusinessEvent }) {
+  // List rows are compact (no postings/metadata); opening details loads the
+  // full event-detail payload, while the passed event stays visible until it
+  // arrives (and as a fallback if detail fetching fails).
+  const detailQuery = useEventDetail(event.tripId, event.id, open);
+  const resolvedEvent =
+    detailQuery.data && detailQuery.data.id === event.id
+      ? detailQuery.data
+      : event;
+
   const memberName = useMemo(() => {
     const map = new Map<string, string>();
     for (const m of members) map.set(m.id, m.user.name);
-    for (const p of event?.postings ?? []) {
+    for (const p of resolvedEvent?.postings ?? []) {
       if (p.member?.user.name) map.set(p.memberId, p.member.user.name);
     }
     return (id: string) => map.get(id) ?? 'Unknown';
-  }, [event, members]);
+  }, [resolvedEvent, members]);
 
-  if (!event) return null;
-
-  const breakdown = buildBreakdown(event, currency);
+  const breakdown = buildBreakdown(resolvedEvent, currency);
 
   return (
-    <Modal open={open} onClose={onClose} title={`${eventTypeLabel(event.type)} details`}>
+    <Modal open={open} onClose={onClose} title={`${eventTypeLabel(resolvedEvent.type)} details`}>
       <div className="event-detail">
         {/* Header */}
         <div className="event-detail-head">
           <div className="event-detail-icon" aria-hidden="true">
             <span
               className="category-dot event-detail-dot"
-              style={{ '--c': categoryColor(event.category) } as CSSProperties}
+              style={{ '--c': categoryColor(resolvedEvent.category) } as CSSProperties}
             />
           </div>
           <div className="event-detail-main">
             <div className="event-detail-title">
-              {event.notes || eventTypeLabel(event.type)}
+              {resolvedEvent.notes || eventTypeLabel(resolvedEvent.type)}
             </div>
             <div className="event-detail-meta">
               <span className="badge event-detail-type">
-                {eventTypeLabel(event.type)}
+                {eventTypeLabel(resolvedEvent.type)}
               </span>
-              {event.category && (
-                <span>{normalizeCategoryLabel(event.category)}</span>
+              {resolvedEvent.category && (
+                <span>{normalizeCategoryLabel(resolvedEvent.category)}</span>
               )}
-              <span>by {event.createdBy?.name ?? 'Unknown'}</span>
-              <span>{formatDate(event.createdAt)}</span>
+              <span>by {resolvedEvent.createdBy?.name ?? 'Unknown'}</span>
+              <span>{formatDate(resolvedEvent.createdAt)}</span>
             </div>
           </div>
         </div>
 
         {/* Summary */}
         <div className="event-detail-total">
-          <MonoAmount value={event.amount} currency={currency} />
+          <MonoAmount value={resolvedEvent.amount} currency={currency} />
           {breakdown.method && (
             <span className="event-detail-total-sub">
               {breakdown.method}
@@ -86,24 +99,24 @@ export function EventDetailsModal({
           )}
         </div>
 
-        {event.type === 'SHARED_EXPENSE' && (
-          <SharedExpenseDetail event={event} memberName={memberName} currency={currency} />
+        {resolvedEvent.type === 'SHARED_EXPENSE' && (
+          <SharedExpenseDetail event={resolvedEvent} memberName={memberName} currency={currency} />
         )}
-        {event.type === 'LOAN' && (
-          <FlowDetail event={event} memberName={memberName} currency={currency} flow="lent to" />
+        {resolvedEvent.type === 'LOAN' && (
+          <FlowDetail event={resolvedEvent} memberName={memberName} currency={currency} flow="lent to" />
         )}
-        {(event.type === 'REPAYMENT' || event.type === 'SETTLEMENT') && (
-          <FlowDetail event={event} memberName={memberName} currency={currency} flow="paid" />
+        {(resolvedEvent.type === 'REPAYMENT' || resolvedEvent.type === 'SETTLEMENT') && (
+          <FlowDetail event={resolvedEvent} memberName={memberName} currency={currency} flow="paid" />
         )}
-        {event.type === 'REFUND' && (
-          <RefundDetail event={event} currency={currency} />
+        {resolvedEvent.type === 'REFUND' && (
+          <RefundDetail event={resolvedEvent} currency={currency} />
         )}
-        {event.type === 'ADJUSTMENT' && (
-          <AdjustmentDetail event={event} memberName={memberName} currency={currency} />
+        {resolvedEvent.type === 'ADJUSTMENT' && (
+          <AdjustmentDetail event={resolvedEvent} memberName={memberName} currency={currency} />
         )}
-        {(event.type === 'SHARED_EXPENSE' || event.type === 'LOAN') && (
+        {(resolvedEvent.type === 'SHARED_EXPENSE' || resolvedEvent.type === 'LOAN') && (
           <RefundSection
-            event={event}
+            event={resolvedEvent}
             currency={currency}
             canRefund={canRefund}
             onRefund={onRefund}

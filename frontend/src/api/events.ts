@@ -6,9 +6,14 @@ import type {
   CreateCashMovementDto,
   CreateRefundDto,
   CreateAdjustmentDto,
+  ListView,
   Paginated,
   PaginationParams,
 } from './types';
+
+export interface GetEventsParams extends PaginationParams {
+  view?: ListView;
+}
 
 export const eventsApi = {
   createSharedExpense: async (
@@ -60,11 +65,26 @@ export const eventsApi = {
 
   getEvents: async (
     tripId: string,
-    params: PaginationParams = {},
+    params: GetEventsParams = {},
   ): Promise<Paginated<BusinessEvent>> => {
+    const { view, ...pagination } = params;
+    const requestParams =
+      view === 'compact'
+        ? { ...pagination, view: 'compact' as const }
+        : pagination;
     const { data } = await apiClient.get<Paginated<BusinessEvent>>(
       `/trips/${tripId}/events`,
-      { params },
+      { params: requestParams },
+    );
+    return data;
+  },
+
+  getEventById: async (
+    tripId: string,
+    eventId: string,
+  ): Promise<BusinessEvent> => {
+    const { data } = await apiClient.get<BusinessEvent>(
+      `/trips/${tripId}/events/${eventId}`,
     );
     return data;
   },
