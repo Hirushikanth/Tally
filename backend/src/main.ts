@@ -8,6 +8,7 @@ import helmet from 'helmet';
 import { randomUUID } from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import { AppModule } from './app.module';
+import { queryDurationMetricsMiddleware } from './common/observability/query-metrics';
 
 type RequestWithId = Request & { id?: string };
 
@@ -22,6 +23,11 @@ export function configureApp(app: NestExpressApplication): void {
   const nodeEnv = config.get<string>('NODE_ENV', 'development');
 
   app.useLogger(app.get(Logger));
+
+  // Test/development-only query counts and total query duration per request.
+  if (nodeEnv !== 'production') {
+    app.use(queryDurationMetricsMiddleware);
+  }
 
   // Request ID: honor an inbound x-request-id, else generate one; echoed
   // back on the response so clients can correlate logs with requests.
