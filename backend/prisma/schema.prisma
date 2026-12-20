@@ -106,6 +106,8 @@ model Trip {
 
   members        Member[]
   businessEvents BusinessEvent[]
+
+  @@index([createdAt(sort: Desc), id(sort: Desc)])
 }
 
 enum TripStatus {
@@ -133,6 +135,8 @@ model Member {
   postings Posting[]
 
   @@unique([tripId, userId])
+  @@index([userId, leftAt, tripId])
+  @@index([tripId, leftAt, joinedAt, id])
 }
 
 // ------------------------------------------------------------
@@ -175,6 +179,7 @@ model BusinessEvent {
 
   @@index([tripId, type])
   @@index([tripId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([refundOfId])
 }
 
 model Attachment {
@@ -202,4 +207,5 @@ model Posting {
 
   @@index([memberId, createdAt(sort: Desc), id(sort: Desc)])
   @@index([businessEventId])
+  @@index([createdAt(sort: Desc), id(sort: Desc)])
 }

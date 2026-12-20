@@ -70,7 +70,7 @@ export class MembersService {
       include: {
         user: { select: { id: true, name: true, email: true } },
       },
-      orderBy: { joinedAt: 'asc' },
+      orderBy: [{ joinedAt: 'asc' }, { id: 'asc' }],
     });
   }
 

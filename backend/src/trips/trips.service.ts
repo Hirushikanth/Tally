@@ -58,7 +58,7 @@ export class TripsService {
         },
         _count: { select: { businessEvents: true } },
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
   }
 
