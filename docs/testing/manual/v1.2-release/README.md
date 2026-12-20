@@ -44,9 +44,30 @@ frontend baseline evidence is recorded in [FRONTEND_BASELINE.md](FRONTEND_BASELI
   no backend source changed); a quiet-host rerun is owed and is folded into
   the WP2 lane's verification. Details in
   [WP1_QUERY_PROOF.md](WP1_QUERY_PROOF.md).
-- **WP2–WP7: NOT STARTED.** No read-index
-  migration, bounded read model, cache policy, frontend loading change,
-  optimistic UI, or integrated report has been executed.
+- **WP2 (2026-12-20): COMPLETED — read-index migration RECORDED (local
+  evidence).** EXPLAIN (ANALYZE, BUFFERS) evidence on the representative
+  fixture accepted all five plan indexes — `Member(userId,leftAt,tripId)`,
+  `Member(tripId,leftAt,joinedAt,id)`, `Trip(createdAt DESC,id DESC)`,
+  `BusinessEvent(refundOfId)`, and the conditional
+  `Posting(createdAt DESC,id DESC)` (representative trip ledger p95
+  14.79 → 3.36 ms, −77%). **Maintainer disposition 2026-12-20: the
+  conditional `Posting` index is KEPT**, accepting the recorded small-trip
+  trade-off (small-trip ledger p95 +2.08 ms absolute in mixed-cardinality
+  databases; 1.9% of that route's 350 ms budget) with a WP7 live-smoke watch
+  item. Migration `20261220124542_add_v1_2_read_indexes` is additive, uses
+  standard `CREATE INDEX` (migrate-deploy compatible, matching the recorded
+  disposition), applied to the local compose DB only; fresh-DB test applied
+  all 15 migrations cleanly; `prisma migrate status` and `migrate diff`
+  clean; deterministic `id` sort tie-breaks added to `findUserTrips` and
+  `getTripMembers` with zero test adjustments; write-path timing shows no
+  material regression (median +7% ≈ +0.2 ms on a ~3 ms write); suites
+  **24/315 passed**; benchmark counts/bytes identical on every route. The
+  strict quiet-host absolute latency gate remains deferred to WP7 (ambient
+  host load); controlled before/after comparisons attribute no regression to
+  the new indexes. Production application awaits the deploy gate. Details in
+  [WP2_INDEX_EVIDENCE.md](WP2_INDEX_EVIDENCE.md).
+- **WP3–WP7: NOT STARTED.** No bounded read model, cache policy, frontend
+  loading change, optimistic UI, or integrated report has been executed.
 
 Evidence kinds used throughout, never conflated: **local**, **emulated**,
 **automated**, **live** (deployed stack), **provider-console**. Nothing is
@@ -59,6 +80,7 @@ pre-checked; pending and deferred items remain visibly pending.
 | [PERFORMANCE_BASELINE.md](PERFORMANCE_BASELINE.md) | Backend WP0 baseline evidence: environment, migrations/install, fixture footprint, instrumentation, benchmark tables, database/index sizes, route/query inventory, anomaly observations, backend suite results |
 | [FRONTEND_BASELINE.md](FRONTEND_BASELINE.md) | Frontend WP0 baseline evidence (commit `51b7d00`): both bundle flavors, per-route first-visit bytes, emulated Web Vitals, lazy-image/static-cache inventory |
 | [WP1_QUERY_PROOF.md](WP1_QUERY_PROOF.md) | WP1 query-count proof evidence (commit `e8f4150`): cardinality-independent suite results, per-route inventory dispositions, `trip.findUnique` decision proofs, suite results, benchmark caveat |
+| [WP2_INDEX_EVIDENCE.md](WP2_INDEX_EVIDENCE.md) | WP2 read-index evidence (commit `f1672ac`): per-index EXPLAIN before/after and dispositions, migration SQL verbatim, fresh/current-db migrate results, index sizes, write-path timing, benchmark comparison, `Posting`-index trade-off record |
 
 ## Related
 
