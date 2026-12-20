@@ -26,6 +26,7 @@ above describe current behaviour.
 |---|---|
 | [v1.1.1 Scope and Backlog](planning/V1.1.1_SCOPE.md) | Docs archive complete 2026-12-18; live-simulation findings (V111-01–08) and security review register (SEC-01–18); implementation not started |
 | [v1.1.1 Implementation Plan](planning/V1.1.1_PLAN.md) | Planned 2026-12-18; WP0–WP6 sequence, security evidence gates, finding traceability, estimates, and release definition of done |
+| [v1.2 Performance Optimization Plan](v1.2-plan.md) | Planned 2026-12-20; query scaling, indexes, bounded reads, caching, frontend loading, and safe optimistic UI |
 
 ## Archived records
 
