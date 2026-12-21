@@ -92,8 +92,31 @@ frontend baseline evidence is recorded in [FRONTEND_BASELINE.md](FRONTEND_BASELI
   canonicalized in the golden comparison only. Commits `20b6397`
   (backend), `557753b` (frontend), `0fa026f` (benchmark alignment).
   Details in [WP3_BOUNDED_READS.md](WP3_BOUNDED_READS.md).
-- **WP4–WP7: NOT STARTED.** No cache policy, frontend loading change,
-  optimistic UI, or integrated report has been executed.
+- **WP4 (2026-12-21): COMPLETED — cache policy and static headers
+  RECORDED (automated + local evidence).** Every query key now comes from one
+  module (`frontend/src/lib/queryKeys.ts`; zero inline literals, statically
+  enforced), list roots are separated from detail roots, and only stable
+  resources get longer TTLs (trip list/detail 5/30 min, members 10/60 min;
+  financial reads keep the 2 min default; `refetchOnWindowFocus` stays false;
+  in-memory cache only). Invalidation gaps are closed both directions: all
+  five event mutations now also invalidate `trips.lists()`, exact
+  `trips.detail(tripId)`, and member ledgers; member-add invalidates lists,
+  members, exact detail, and balances through one helper (leave stays broad).
+  `vercel.json` gains 5 `Cache-Control` routes matching nginx parity (assets
+  immutable 1 year, favicon 24 h, theme-init/index/SPA fallback no-cache),
+  locked by 3 new header-parity tests. Verification: Vitest **60 files / 457
+  tests passed**, lint/build/bundle green (no-Sentry 568 kB raw WARN / 111.3
+  kB gzip), new Playwright `cache-policy.spec.ts` **7/7** (light-1440; other
+  projects self-skip) proving zero-GET repeat navigation, mutation count
+  refresh, archived cached reads, cross-account no-leak, reload, and forced
+  401 clear; full Playwright suite **149 passed / 79 skipped**. Recorded
+  caveats: no page currently consumes `useMembers` so members list reuse is
+  Vitest-proven (browser proof covers list/detail/balances refresh); one
+  duplicate shape-only test was folded into `queryKeys.test.ts`. **Deferred
+  to WP7:** live deployed Vercel/nginx cache-header verification. Commit
+  `0a6ddbd`. Details in [WP4_CACHE_EVIDENCE.md](WP4_CACHE_EVIDENCE.md).
+- **WP5–WP7: NOT STARTED.** No frontend loading change, optimistic UI, or
+  integrated report has been executed.
 
 Evidence kinds used throughout, never conflated: **local**, **emulated**,
 **automated**, **live** (deployed stack), **provider-console**. Nothing is
@@ -108,6 +131,7 @@ pre-checked; pending and deferred items remain visibly pending.
 | [WP1_QUERY_PROOF.md](WP1_QUERY_PROOF.md) | WP1 query-count proof evidence (commit `e8f4150`): cardinality-independent suite results, per-route inventory dispositions, `trip.findUnique` decision proofs, suite results, benchmark caveat |
 | [WP2_INDEX_EVIDENCE.md](WP2_INDEX_EVIDENCE.md) | WP2 read-index evidence (commit `f1672ac`): per-index EXPLAIN before/after and dispositions, migration SQL verbatim, fresh/current-db migrate results, index sizes, write-path timing, benchmark comparison, `Posting`-index trade-off record |
 | [WP3_BOUNDED_READS.md](WP3_BOUNDED_READS.md) | WP3 bounded-reads evidence (commits `20b6397`/`557753b`/`0fa026f`): differential golden results, EXPLAIN rows-read before/after, query-count changes, compact payload sizes, default-response compatibility proof, suite and benchmark results |
+| [WP4_CACHE_EVIDENCE.md](WP4_CACHE_EVIDENCE.md) | WP4 cache-policy evidence (commit `0a6ddbd`): centralized key map, TTL and invalidation maps, Vercel/nginx header parity, Vitest and Playwright cache-policy proofs (zero-GET repeat navigation, mutation refresh, cross-account, forced 401, reload), deferred live header check |
 
 ## Related
 
