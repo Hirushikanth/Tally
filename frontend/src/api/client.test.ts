@@ -15,6 +15,8 @@ import {
 } from 'axios';
 import { apiClient, SLOW_REQUEST_THRESHOLD_MS } from '@/api/client';
 import { authApi } from '@/api/auth';
+import { queryClient } from '@/lib/queryClient';
+import { queryKeys } from '@/lib/queryKeys';
 import { useAuthStore } from '@/store/auth.store';
 import { useUIStore } from '@/store/ui.store';
 import { mockAuthResponse } from '@/test/fixtures';
@@ -171,6 +173,28 @@ describe('apiClient 401 interceptor', () => {
     expect(window.location.href).toBe(
       'http://localhost/forgot-password',
     );
+  });
+
+  it('forced 401 with failed refresh signs out and clears all cached trips', async () => {
+    useAuthStore.getState().login(mockAuthResponse);
+    queryClient.setQueryData(queryKeys.trips.list('compact'), [
+      { id: 'owner-trip', name: 'Owner private trip' },
+    ]);
+    queryClient.setQueryData(queryKeys.trips.detail('owner-trip'), {
+      id: 'owner-trip',
+      name: 'Owner private trip',
+    });
+    expect(queryClient.getQueryCache().getAll().length).toBeGreaterThan(0);
+
+    apiClient.defaults.adapter = ((config: InternalAxiosRequestConfig) =>
+      rejectWith(config, 401, { message: 'Unauthorized' })) as AxiosAdapter;
+
+    await expect(apiClient.get('/trips')).rejects.toBeDefined();
+
+    expect(useAuthStore.getState().isAuthenticated).toBe(false);
+    expect(useAuthStore.getState().user).toBeNull();
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+    expect(window.location.href).toBe('/login');
   });
 });
 

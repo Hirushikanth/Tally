@@ -12,6 +12,22 @@ export function createTestQueryClient() {
   });
 }
 
+export interface CacheOptions {
+  staleTime?: number;
+  gcTime?: number;
+}
+
+/**
+ * TanStack Query's public `Query.options` type omits staleTime/gcTime, but the
+ * runtime options object carries the merged/resolved values. Test helper to
+ * read them without loosening production types.
+ */
+export function cacheOptions(
+  query: { options: unknown } | undefined,
+): CacheOptions | undefined {
+  return query?.options as CacheOptions | undefined;
+}
+
 interface RenderOptions {
   route?: string;
   queryClient?: QueryClient;

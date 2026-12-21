@@ -8,26 +8,21 @@ import type {
   CreateAdjustmentDto,
   ListView,
 } from '@/api/types';
+import { DEFAULT_EVENT_PAGE_SIZE, queryKeys } from '@/lib/queryKeys';
 
-export const DEFAULT_PAGE_SIZE = 50;
+export const DEFAULT_PAGE_SIZE = DEFAULT_EVENT_PAGE_SIZE;
 
-export const eventKeys = {
-  list: (
-    tripId: string,
-    page = 1,
-    pageSize = DEFAULT_PAGE_SIZE,
-    view: ListView = 'compact',
-  ) => ['trips', tripId, 'events', 'list', view, page, pageSize] as const,
-  infinite: (tripId: string, view: ListView = 'compact') =>
-    ['trips', tripId, 'events', 'infinite', view] as const,
-  detail: (tripId: string, eventId: string) =>
-    ['trips', tripId, 'events', 'detail', eventId] as const,
-};
+export const eventKeys = queryKeys.events;
 
 /** First page of events (compact by default). */
 export function useEvents(tripId: string | null, view: ListView = 'compact') {
   return useQuery({
-    queryKey: eventKeys.list(tripId ?? '', 1, DEFAULT_PAGE_SIZE, view),
+    queryKey: queryKeys.events.list(
+      tripId ?? '',
+      1,
+      DEFAULT_PAGE_SIZE,
+      view,
+    ),
     queryFn: () =>
       eventsApi.getEvents(tripId!, {
         page: 1,
@@ -44,7 +39,7 @@ export function useInfiniteEvents(
   view: ListView = 'compact',
 ) {
   return useInfiniteQuery({
-    queryKey: eventKeys.infinite(tripId ?? '', view),
+    queryKey: queryKeys.events.infinite(tripId ?? '', view),
     queryFn: ({ pageParam }) =>
       eventsApi.getEvents(tripId!, {
         page: pageParam,
@@ -65,20 +60,37 @@ export function useEventDetail(
   enabled = true,
 ) {
   return useQuery({
-    queryKey: eventKeys.detail(tripId ?? '', eventId ?? ''),
+    queryKey: queryKeys.events.detail(tripId ?? '', eventId ?? ''),
     queryFn: () => eventsApi.getEventById(tripId!, eventId!),
     enabled: enabled && Boolean(tripId) && Boolean(eventId),
   });
 }
 
-/** Invalidates events + balances + suggestions + trip summary after any mutation */
+/**
+ * Invalidates every affected read model after any event mutation: events,
+ * balances, member ledgers, suggestions, and summary, plus the trip list root
+ * and exact trip detail row where `_count.businessEvents` activity counts
+ * render. Financial reads keep their short default freshness.
+ */
 function useInvalidateAll(tripId: string) {
   const queryClient = useQueryClient();
   return () => {
-    queryClient.invalidateQueries({ queryKey: ['trips', tripId, 'events'] });
-    queryClient.invalidateQueries({ queryKey: ['trips', tripId, 'balances'] });
-    queryClient.invalidateQueries({ queryKey: ['trips', tripId, 'suggestions'] });
-    queryClient.invalidateQueries({ queryKey: ['trips', tripId, 'summary'] });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.events.all(tripId) });
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.ledger.balances(tripId),
+    });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.ledger.all(tripId) });
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.settlements.suggestions(tripId),
+    });
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.trips.summary(tripId),
+    });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.trips.lists() });
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.trips.detail(tripId),
+      exact: true,
+    });
   };
 }
 

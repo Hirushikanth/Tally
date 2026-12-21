@@ -4,6 +4,7 @@ import type {
   CompactTrip,
   Paginated,
   Trip,
+  TripListItem,
 } from '../../src/api/types';
 import {
   ACTIVE_BALANCES,
@@ -68,7 +69,7 @@ const TRIPS_COMPACT: CompactTrip[] = TRIPS.map(toCompactTrip);
  */
 export function createApiRoutes(): Record<string, ApiFixture> {
   const routes: Record<string, ApiFixture> = {
-    'GET /api/trips': listFixture(TRIPS, TRIPS_COMPACT),
+    'GET /api/trips': listFixture<TripListItem[]>(TRIPS, TRIPS_COMPACT),
 
     [`GET /api/trips/${ACTIVE_TRIP_ID}`]: ACTIVE_TRIP,
     [`GET /api/trips/${ACTIVE_TRIP_ID}/summary`]: ACTIVE_SUMMARY,

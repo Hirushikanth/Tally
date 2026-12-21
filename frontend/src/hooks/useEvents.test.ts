@@ -18,6 +18,7 @@ vi.mock('@/api/events', () => ({
 }));
 
 import { eventsApi } from '@/api/events';
+import { queryKeys } from '@/lib/queryKeys';
 import {
   eventKeys,
   useCreateAdjustment,
@@ -63,55 +64,9 @@ describe('event queries', () => {
       pageSize: 50,
       view: 'compact',
     });
-    expect(eventKeys.list('t1')).toEqual([
-      'trips',
-      't1',
-      'events',
-      'list',
-      'compact',
-      1,
-      50,
-    ]);
-    expect(eventKeys.list('t1', 1, 50, 'full')).toEqual([
-      'trips',
-      't1',
-      'events',
-      'list',
-      'full',
-      1,
-      50,
-    ]);
-    expect(eventKeys.infinite('t1')).toEqual([
-      'trips',
-      't1',
-      'events',
-      'infinite',
-      'compact',
-    ]);
-    expect(eventKeys.infinite('t1', 'full')).toEqual([
-      'trips',
-      't1',
-      'events',
-      'infinite',
-      'full',
-    ]);
-    expect(eventKeys.detail('t1', 'e1')).toEqual([
-      'trips',
-      't1',
-      'events',
-      'detail',
-      'e1',
-    ]);
+    expect(eventKeys).toBe(queryKeys.events);
     expect(
-      queryClient.getQueryData([
-        'trips',
-        't1',
-        'events',
-        'list',
-        'compact',
-        1,
-        50,
-      ]),
+      queryClient.getQueryData(queryKeys.events.list('t1', 1, 50, 'compact')),
     ).toBeDefined();
     expect(noTrip.result.current.fetchStatus).toBe('idle');
   });
@@ -166,7 +121,7 @@ describe('event queries', () => {
     );
     expect(mockedGetEventById).toHaveBeenCalledWith('t1', 'e1');
     expect(
-      queryClient.getQueryData(['trips', 't1', 'events', 'detail', 'e1']),
+      queryClient.getQueryData(queryKeys.events.detail('t1', 'e1')),
     ).toEqual(event);
   });
 });
@@ -201,7 +156,7 @@ describe('event mutations', () => {
   ];
 
   it.each(cases)(
-    '$name mutation invalidates summary and trip event/balance caches on success',
+    '$name mutation invalidates financial read models, trip list, and exact trip detail on success',
     async ({ useHook, apiMethod }) => {
       vi.mocked(apiMethod).mockResolvedValue({ id: 'e1' } as never);
       const { queryClient, wrapper } = setup();
@@ -210,11 +165,28 @@ describe('event mutations', () => {
       const { result } = renderHook(() => useHook('t1'), { wrapper });
       await result.current.mutateAsync({} as never);
 
-      for (const key of ['events', 'balances', 'suggestions', 'summary']) {
-        expect(invalidateSpy).toHaveBeenCalledWith({
-          queryKey: ['trips', 't1', key],
-        });
-      }
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: queryKeys.events.all('t1'),
+      });
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: queryKeys.ledger.balances('t1'),
+      });
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: queryKeys.ledger.all('t1'),
+      });
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: queryKeys.settlements.suggestions('t1'),
+      });
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: queryKeys.trips.summary('t1'),
+      });
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: queryKeys.trips.lists(),
+      });
+      expect(invalidateSpy).toHaveBeenCalledWith({
+        queryKey: queryKeys.trips.detail('t1'),
+        exact: true,
+      });
     },
   );
 });

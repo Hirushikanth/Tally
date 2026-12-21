@@ -1,32 +1,33 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { tripsApi } from '@/api/trips';
 import type { CreateTripDto, ListView } from '@/api/types';
+import { CACHE_TTL } from '@/lib/queryClient';
+import { queryKeys } from '@/lib/queryKeys';
 
-export const tripKeys = {
-  all: ['trips'] as const,
-  list: (view: ListView) => ['trips', 'list', view] as const,
-  detail: (id: string) => ['trips', id] as const,
-  summary: (id: string) => ['trips', id, 'summary'] as const,
-};
+export const tripKeys = queryKeys.trips;
 
 export function useTrips(view: ListView = 'compact') {
   return useQuery({
-    queryKey: tripKeys.list(view),
+    queryKey: queryKeys.trips.list(view),
     queryFn: () => tripsApi.getTrips(view),
+    staleTime: CACHE_TTL.tripStaleTimeMs,
+    gcTime: CACHE_TTL.tripGcTimeMs,
   });
 }
 
 export function useTrip(tripId: string | null) {
   return useQuery({
-    queryKey: tripKeys.detail(tripId ?? ''),
+    queryKey: queryKeys.trips.detail(tripId ?? ''),
     queryFn: () => tripsApi.getTripById(tripId!),
     enabled: Boolean(tripId),
+    staleTime: CACHE_TTL.tripStaleTimeMs,
+    gcTime: CACHE_TTL.tripGcTimeMs,
   });
 }
 
 export function useTripSummary(tripId: string | null) {
   return useQuery({
-    queryKey: tripKeys.summary(tripId ?? ''),
+    queryKey: queryKeys.trips.summary(tripId ?? ''),
     queryFn: () => tripsApi.getSummary(tripId!),
     enabled: Boolean(tripId),
   });
@@ -37,7 +38,8 @@ export function useCreateTrip() {
   return useMutation({
     mutationFn: (dto: CreateTripDto) => tripsApi.createTrip(dto),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: tripKeys.all });
+      // A new trip changes both list views only; no detail cache exists yet.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.trips.lists() });
     },
   });
 }
@@ -47,8 +49,12 @@ export function useArchiveTrip(tripId: string) {
   return useMutation({
     mutationFn: () => tripsApi.archiveTrip(tripId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: tripKeys.all });
-      queryClient.invalidateQueries({ queryKey: tripKeys.detail(tripId) });
+      // Archived status renders from the list cards and the trip detail row.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.trips.lists() });
+      void queryClient.invalidateQueries({
+        queryKey: queryKeys.trips.detail(tripId),
+        exact: true,
+      });
     },
   });
 }

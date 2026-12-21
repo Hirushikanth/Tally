@@ -12,6 +12,7 @@ import { PasswordInput } from '@/components/common/PasswordInput';
 import { getApiErrorMessage } from '@/api/errors';
 import { useDocumentTitle } from '@/hooks/useDocumentTitle';
 import { passwordSchema } from '@/lib/password';
+import { queryKeys } from '@/lib/queryKeys';
 import {
   MIN_SECURITY_ANSWER_LENGTH,
   SECURITY_QUESTIONS,
@@ -81,7 +82,7 @@ export function SettingsPage() {
   const setTheme = useThemeStore((s) => s.setTheme);
 
   const { data: currentQuestions } = useQuery({
-    queryKey: ['security-questions'],
+    queryKey: queryKeys.auth.securityQuestions(),
     queryFn: authApi.getSecurityQuestions,
   });
 

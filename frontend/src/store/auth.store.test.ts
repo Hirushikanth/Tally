@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthStore } from '@/store/auth.store';
 import { queryClient } from '@/lib/queryClient';
+import { queryKeys } from '@/lib/queryKeys';
 import { mockAuthResponse } from '@/test/fixtures';
 
 beforeEach(() => {
@@ -45,32 +46,74 @@ describe('auth.store', () => {
   // C4-03: cached queries from one account must never be served to the next.
   it('logout clears the query cache so the next account sees no prior data', () => {
     useAuthStore.getState().login(mockAuthResponse);
-    queryClient.setQueryData(['trips'], [
+    queryClient.setQueryData(queryKeys.trips.all, [
       { id: 'owner-trip', name: 'Owner trip', description: 'private' },
     ]);
-    queryClient.setQueryData(['trips', 'owner-trip', 'summary'], {
+    queryClient.setQueryData(queryKeys.trips.summary('owner-trip'), {
       totalSpent: 100000,
     });
 
     useAuthStore.getState().logout();
 
-    expect(queryClient.getQueryData(['trips'])).toBeUndefined();
-    expect(queryClient.getQueryData(['trips', 'owner-trip', 'summary'])).toBeUndefined();
+    expect(queryClient.getQueryData(queryKeys.trips.all)).toBeUndefined();
+    expect(
+      queryClient.getQueryData(queryKeys.trips.summary('owner-trip')),
+    ).toBeUndefined();
     expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
   });
 
   it('login clears the query cache before the new account loads its own data', () => {
-    queryClient.setQueryData(['trips'], [{ id: 'owner-trip' }]);
+    queryClient.setQueryData(queryKeys.trips.all, [{ id: 'owner-trip' }]);
     useAuthStore.getState().login(mockAuthResponse);
-    expect(queryClient.getQueryData(['trips'])).toBeUndefined();
+    expect(queryClient.getQueryData(queryKeys.trips.all)).toBeUndefined();
     expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+  });
+
+  // C4-03 with the WP4 trip list/detail keys: switching accounts on the same
+  // tab inside the longer stable-data TTL must never serve the prior user's
+  // cached trips.
+  it('sign-out then sign-in as another account never shows the prior user cached trips', () => {
+    useAuthStore.getState().login(mockAuthResponse);
+    queryClient.setQueryData(queryKeys.trips.list('compact'), [
+      { id: 'alice-trip', name: 'Alice private trip' },
+    ]);
+    queryClient.setQueryData(queryKeys.trips.detail('alice-trip'), {
+      id: 'alice-trip',
+      name: 'Alice private trip',
+    });
+    queryClient.setQueryData(queryKeys.trips.list('full'), [
+      { id: 'alice-trip', name: 'Alice private trip' },
+    ]);
+
+    useAuthStore.getState().logout();
+    expect(
+      queryClient.getQueryData(queryKeys.trips.list('compact')),
+    ).toBeUndefined();
+    expect(
+      queryClient.getQueryData(queryKeys.trips.detail('alice-trip')),
+    ).toBeUndefined();
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+
+    useAuthStore.getState().login({
+      ...mockAuthResponse,
+      accessToken: 'bob-access-token',
+      refreshToken: 'bob-refresh-token',
+      user: { id: 'u2', name: 'Bob', email: 'bob@example.com' },
+    });
+    expect(
+      queryClient.getQueryData(queryKeys.trips.list('compact')),
+    ).toBeUndefined();
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+    expect(useAuthStore.getState().user?.email).toBe('bob@example.com');
   });
 
   it('setAuth (token refresh) keeps cached queries', () => {
     useAuthStore.getState().login(mockAuthResponse);
-    queryClient.setQueryData(['trips'], [{ id: 'my-trip' }]);
+    queryClient.setQueryData(queryKeys.trips.all, [{ id: 'my-trip' }]);
     useAuthStore.getState().setAuth(mockAuthResponse);
-    expect(queryClient.getQueryData(['trips'])).toEqual([{ id: 'my-trip' }]);
+    expect(queryClient.getQueryData(queryKeys.trips.all)).toEqual([
+      { id: 'my-trip' },
+    ]);
   });
 
   it('updateUser replaces the user', () => {

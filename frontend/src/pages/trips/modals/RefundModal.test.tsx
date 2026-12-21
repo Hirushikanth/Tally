@@ -6,6 +6,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { RefundModal } from '@/pages/trips/modals/RefundModal';
 import { useUIStore } from '@/store/ui.store';
 import { createTestQueryClient } from '@/test/testUtils';
+import { queryKeys } from '@/lib/queryKeys';
 import type { BusinessEvent } from '@/api/types';
 
 vi.mock('@/api/events', () => ({
@@ -136,10 +137,13 @@ describe('RefundModal', () => {
     expect(useUIStore.getState().toasts).toEqual([
       expect.objectContaining({ message: 'Refund recorded!', type: 'success' }),
     ]);
-    for (const key of ['events', 'balances', 'suggestions', 'summary']) {
-      expect(invalidateSpy).toHaveBeenCalledWith({
-        queryKey: ['trips', 't1', key],
-      });
+    for (const key of [
+      queryKeys.events.all('t1'),
+      queryKeys.ledger.balances('t1'),
+      queryKeys.settlements.suggestions('t1'),
+      queryKeys.trips.summary('t1'),
+    ]) {
+      expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: key });
     }
   });
 

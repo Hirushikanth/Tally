@@ -57,6 +57,18 @@ function nginxLocationBlocks(): { selector: string; body: string }[] {
   }));
 }
 
+function vercelCacheControlEntries(): { source: string; value: string }[] {
+  return (vercelConfig.headers ?? []).flatMap((header) =>
+    header.headers
+      .filter((entry) => entry.key.toLowerCase() === 'cache-control')
+      .map((entry) => ({ source: header.source, value: entry.value })),
+  );
+}
+
+function nginxCacheControl(body: string): string | undefined {
+  return body.match(/add_header\s+Cache-Control\s+"([^"]+)";/)?.[1];
+}
+
 const EXPECTED_DIRECTIVES: Record<string, string[]> = {
   'default-src': ["'self'"],
   'script-src': ["'self'"],
@@ -181,5 +193,77 @@ describe('Content-Security-Policy deployment configs', () => {
     expect(indexHtml.indexOf('/theme-init.js')).toBeLessThan(
       indexHtml.indexOf('/src/main.tsx'),
     );
+  });
+
+  it('matches nginx static cache policy for hashed assets, favicon, and HTML/SPA/theme-init', () => {
+    const blocks = nginxLocationBlocks();
+    const assets = blocks.find((block) => block.selector === '^~ /assets/');
+    const staticFiles = blocks.find((block) => block.selector.startsWith('~*'));
+    const spaFallback = blocks.find((block) => block.selector === '/');
+
+    expect(assets).toBeDefined();
+    expect(staticFiles).toBeDefined();
+    expect(spaFallback).toBeDefined();
+
+    const nginxPolicy = {
+      assets: nginxCacheControl(assets!.body),
+      staticFiles: nginxCacheControl(staticFiles!.body),
+      // theme-init.js has no image/font extension, so it falls through
+      // nginx's static-file location to the SPA fallback location.
+      spaFallback: nginxCacheControl(spaFallback!.body),
+    };
+    expect(nginxPolicy).toEqual({
+      assets: 'public, max-age=31536000, immutable',
+      staticFiles: 'public, max-age=86400',
+      spaFallback: 'no-cache',
+    });
+
+    const entries = vercelCacheControlEntries();
+    const bySource = new Map(entries.map((entry) => [entry.source, entry.value]));
+
+    expect(bySource.get('/assets/(.*)')).toBe(nginxPolicy.assets);
+    expect(bySource.get('/favicon.svg')).toBe(nginxPolicy.staticFiles);
+    expect(bySource.get('/theme-init.js')).toBe(nginxPolicy.spaFallback);
+    expect(bySource.get('/index.html')).toBe(nginxPolicy.spaFallback);
+
+    const htmlFallbackSource = entries
+      .map((entry) => entry.source)
+      .find((source) => source.startsWith('/((?'));
+    expect(htmlFallbackSource).toBeDefined();
+    expect(bySource.get(htmlFallbackSource!)).toBe(nginxPolicy.spaFallback);
+    expect(htmlFallbackSource).toContain('assets/');
+    expect(htmlFallbackSource).toContain('api/');
+    expect(htmlFallbackSource).toContain('favicon\\.svg');
+    expect(htmlFallbackSource).toContain('theme-init\\.js');
+    expect(htmlFallbackSource).toContain('index\\.html');
+  });
+
+  it('keeps one-year immutable caching confined to hashed /assets on Vercel', () => {
+    const entries = vercelCacheControlEntries();
+    expect(entries).toHaveLength(5);
+    expect(
+      entries.filter((entry) =>
+        /immutable|max-age=31536000/.test(entry.value),
+      ),
+    ).toEqual([
+      {
+        source: '/assets/(.*)',
+        value: 'public, max-age=31536000, immutable',
+      },
+    ]);
+  });
+
+  it('preserves the existing Vercel security header entry untouched alongside route-specific cache headers', () => {
+    const securityEntry = (vercelConfig.headers ?? []).find(
+      (header) => header.source === '/(.*)',
+    );
+    expect(securityEntry?.headers.map((entry) => entry.key)).toEqual([
+      'Content-Security-Policy',
+      'X-Content-Type-Options',
+      'Referrer-Policy',
+    ]);
+    for (const entry of vercelCacheControlEntries()) {
+      expect(entry.source).not.toBe('/(.*)');
+    }
   });
 });

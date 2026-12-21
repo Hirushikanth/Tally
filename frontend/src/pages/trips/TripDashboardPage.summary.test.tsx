@@ -8,6 +8,7 @@ import { useAuthStore } from '@/store/auth.store';
 import { useUIStore } from '@/store/ui.store';
 import { mockAuthResponse, mockMember, mockTrip } from '@/test/fixtures';
 import { createTestQueryClient } from '@/test/testUtils';
+import { queryKeys } from '@/lib/queryKeys';
 import type { BusinessEvent, TripSummaryResponse } from '@/api/types';
 
 vi.mock('@/api/trips', () => ({
@@ -145,9 +146,9 @@ describe('TripDashboardPage summary query', () => {
     const keys = queryClient.getQueryCache().findAll().map((query) => query.queryKey);
     expect(keys).toEqual(
       expect.arrayContaining([
-        ['trips', 't1'],
-        ['trips', 't1', 'summary'],
-        ['trips', 't1', 'balances'],
+        queryKeys.trips.detail('t1'),
+        queryKeys.trips.summary('t1'),
+        queryKeys.ledger.balances('t1'),
       ]),
     );
     expect(keys.some((key) => key[2] === 'events')).toBe(false);

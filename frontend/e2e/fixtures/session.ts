@@ -59,8 +59,13 @@ export async function preparePage(
     ({ themeValue, authenticatedValue, authValue }) => {
       try {
         window.localStorage.setItem('tally-theme', themeValue);
+        // Seed the session once for the initial document. Later navigations
+        // (reload, logout+login, forced-401 redirect) must observe the
+        // persisted auth state the app itself wrote, not be re-seeded.
         if (authenticatedValue) {
-          window.localStorage.setItem('tally-auth', authValue);
+          if (window.localStorage.getItem('tally-auth') === null) {
+            window.localStorage.setItem('tally-auth', authValue);
+          }
         } else {
           window.localStorage.removeItem('tally-auth');
         }

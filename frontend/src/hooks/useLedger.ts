@@ -1,15 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { ledgerApi } from '@/api/ledger';
+import { queryKeys } from '@/lib/queryKeys';
 
-export const ledgerKeys = {
-  balances: (tripId: string) => ['trips', tripId, 'balances'] as const,
-  memberLedger: (tripId: string, memberId: string) =>
-    ['trips', tripId, 'ledger', memberId] as const,
-};
+export const ledgerKeys = queryKeys.ledger;
 
 export function useBalances(tripId: string | null) {
   return useQuery({
-    queryKey: ledgerKeys.balances(tripId ?? ''),
+    queryKey: queryKeys.ledger.balances(tripId ?? ''),
     queryFn: () => ledgerApi.getBalances(tripId!),
     enabled: Boolean(tripId),
     // Refresh every 30 seconds to stay live
@@ -19,7 +16,7 @@ export function useBalances(tripId: string | null) {
 
 export function useMemberLedger(tripId: string, memberId: string) {
   return useQuery({
-    queryKey: ledgerKeys.memberLedger(tripId, memberId),
+    queryKey: queryKeys.ledger.memberLedger(tripId, memberId),
     queryFn: () => ledgerApi.getMemberLedger(tripId, memberId),
     enabled: Boolean(tripId) && Boolean(memberId),
   });
